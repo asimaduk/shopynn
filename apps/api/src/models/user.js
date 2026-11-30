@@ -680,16 +680,23 @@ export const updateUserService = async (payload) => {
         if (!is_active) updates.push(`token_version = token_version + 1`);
     }
     if (warehouse_id !== undefined) { updates.push(`warehouse_id = $${i++}`); values.push(warehouse_id); }
-    
-    if (updates.length === 0) return null;
-    
-    updates.push(`updated_at = $${i++}`);
-    values.push(new Date(), id);
-    
-    const result = await pool.query(
-        `UPDATE users SET ${updates.join(", ")} WHERE id = $${i} RETURNING id`,
-        values
-    );
+
+    let updatedRow = null;
+    if (updates.length > 0) {
+        updates.push(`updated_at = $${i++}`);
+        values.push(new Date(), id);
+        const result = await pool.query(
+            `UPDATE users SET ${updates.join(", ")} WHERE id = $${i} RETURNING id`,
+            values
+        );
+        updatedRow = result.rows[0] || null;
+        if (!updatedRow) return null;
+    } else {
+        // Role-only (or no-op) updates must not 404 — confirm the user exists first.
+        const exists = await pool.query(`SELECT id FROM users WHERE id = $1`, [id]);
+        updatedRow = exists.rows[0] || null;
+        if (!updatedRow) return null;
+    }
 
     // Update user role if role_id is provided and different from the current
     if (role_id) {
@@ -712,7 +719,7 @@ export const updateUserService = async (payload) => {
         }
     }
 
-    return result.rows[0];
+    return updatedRow;
 };
 
 export const deleteUserService = async (payload) => {

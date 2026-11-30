@@ -245,7 +245,7 @@ export default function UserFormPage({ isNew }: UserFormPageProps) {
 
 				let data: SystemUserUpdate;
 				if (baseline) {
-					data = {id: userId};
+					data = {};
 					if (first_name.trim() !== baseline.first_name) data.first_name = first_name.trim();
 					if (last_name.trim() !== baseline.last_name) data.last_name = last_name.trim();
 					if (phoneCur !== baseline.phone) data.phone = phoneCur || null;
@@ -254,7 +254,6 @@ export default function UserFormPage({ isNew }: UserFormPageProps) {
 					if (rCur !== baseline.role_id) data.role_id = rCur;
 				} else {
 					data = {
-						id: userId,
 						first_name: first_name.trim(),
 						last_name: last_name.trim(),
 						phone: phoneCur || null,
