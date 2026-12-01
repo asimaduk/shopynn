@@ -347,17 +347,29 @@ export const defaultThemeOptions = {
 				sizeSmall: {
 					height: 32,
 					minHeight: 32,
-					borderRadius: 8
+					borderRadius: 8,
+					'&.MuiInputBase-multiline': {
+						height: 'auto',
+						minHeight: 32
+					}
 				},
 				sizeMedium: {
 					height: 36,
 					minHeight: 36,
-					borderRadius: 8
+					borderRadius: 8,
+					'&.MuiInputBase-multiline': {
+						height: 'auto',
+						minHeight: 36
+					}
 				},
 				sizeLarge: {
 					height: 40,
 					minHeight: 40,
-					borderRadius: 8
+					borderRadius: 8,
+					'&.MuiInputBase-multiline': {
+						height: 'auto',
+						minHeight: 40
+					}
 				}
 			}
 		},

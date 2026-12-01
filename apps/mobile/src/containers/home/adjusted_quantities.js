@@ -222,7 +222,7 @@ const AdjustedQuantities = ({ navigation }) => {
     };
 
     const generateCSV = () => {
-        const headers = 'Reference,Warehouse,Date,Items,Notes\n';
+        const headers = 'Reference,Store,Date,Items,Notes\n';
         const escapeCSV = (str) => {
             if (str == null) return '';
             const string = String(str);
@@ -490,7 +490,7 @@ const AdjustedQuantities = ({ navigation }) => {
                 <Lucide name="search" size={16} color={colors.textTertiary} />
                 <TextInput
                     style={[localStyles.searchInput, { color: colors.text }]}
-                    placeholder="Search reference, warehouse, or product"
+                    placeholder="Search reference, store, or product"
                     placeholderTextColor={colors.placeholder}
                     value={searchText}
                     onChangeText={handleSearch}

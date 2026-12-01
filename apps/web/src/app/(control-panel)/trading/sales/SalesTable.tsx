@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Paper from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
 import Box from '@mui/material/Box';
@@ -11,6 +11,7 @@ import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
+import TablePagination from '@mui/material/TablePagination';
 import { alpha } from '@mui/material/styles';
 import Link from '@fuse/core/Link';
 import FuseSvgIcon from '@fuse/core/FuseSvgIcon';
@@ -22,8 +23,12 @@ import ResendInvoiceButton from './ResendInvoiceButton';
 import useUser from '@auth/useUser';
 import { hasPermissionCodes } from '@auth/permissions';
 
+const PAGE_SIZE_OPTIONS = [10, 20, 50];
+
 function OrdersTable({ sales }: { sales: Sale[] }) {
 	const [search, setSearch] = useState('');
+	const [page, setPage] = useState(0);
+	const [rowsPerPage, setRowsPerPage] = useState(20);
 	const { data: user } = useUser();
 	const canResendInvoice = hasPermissionCodes(user, 'sales.share_receipt');
 
@@ -38,7 +43,21 @@ function OrdersTable({ sales }: { sales: Sale[] }) {
 		});
 	}, [sales, search]);
 
-	const groups = useMemo(() => groupSalesByDate(filtered), [filtered]);
+	useEffect(() => {
+		setPage(0);
+	}, [search, sales]);
+
+	useEffect(() => {
+		const maxPage = Math.max(0, Math.ceil(filtered.length / rowsPerPage) - 1);
+		if (page > maxPage) setPage(maxPage);
+	}, [filtered.length, rowsPerPage, page]);
+
+	const paged = useMemo(() => {
+		const start = page * rowsPerPage;
+		return filtered.slice(start, start + rowsPerPage);
+	}, [filtered, page, rowsPerPage]);
+
+	const groups = useMemo(() => groupSalesByDate(paged), [paged]);
 
 	return (
 		<Paper
@@ -62,7 +81,7 @@ function OrdersTable({ sales }: { sales: Sale[] }) {
 				/>
 			</Box>
 
-			<Box className="overflow-auto max-h-[calc(100vh-220px)]">
+			<Box className="overflow-auto flex-auto max-h-[calc(100vh-280px)]">
 				{groups.length === 0 ? (
 					<Box className="py-16 text-center">
 						<Typography color="text.secondary">No sales match your search.</Typography>
@@ -93,11 +112,11 @@ function OrdersTable({ sales }: { sales: Sale[] }) {
 							<Table size="small" className="dense">
 								<TableHead>
 									<TableRow>
-										<TableCell>Date</TableCell>
+										<TableCell sx={{ pl: 3 }}>Date</TableCell>
 										<TableCell>Reference</TableCell>
 										<TableCell>Customer</TableCell>
 										<TableCell align="right">Total (GHS)</TableCell>
-										<TableCell align="right">Items</TableCell>
+										<TableCell align="center">Items</TableCell>
 										<TableCell>Attendant</TableCell>
 										<TableCell>Payment</TableCell>
 										{canResendInvoice ? <TableCell align="center">Invoice</TableCell> : null}
@@ -106,7 +125,7 @@ function OrdersTable({ sales }: { sales: Sale[] }) {
 								<TableBody>
 									{group.items.map((row) => (
 										<TableRow key={row.id} hover>
-											<TableCell sx={{ whiteSpace: 'nowrap' }}>
+											<TableCell sx={{ whiteSpace: 'nowrap', pl: 3 }}>
 												{new Date(row.created_at).toLocaleString()}
 											</TableCell>
 											<TableCell>
@@ -128,7 +147,7 @@ function OrdersTable({ sales }: { sales: Sale[] }) {
 											<TableCell align="right" sx={{ fontVariantNumeric: 'tabular-nums' }}>
 												{formatGhsCurrency(Number(String(row.total_amount ?? 0).replace(/,/g, '')), 2, 2)}
 											</TableCell>
-											<TableCell align="right">{row.number_of_items}</TableCell>
+											<TableCell align="center">{row.number_of_items}</TableCell>
 											<TableCell>
 												{`${row.attendant_first_name ?? ''} ${row.attendant_last_name ?? ''}`.trim() || '—'}
 											</TableCell>
@@ -158,6 +177,24 @@ function OrdersTable({ sales }: { sales: Sale[] }) {
 					))
 				)}
 			</Box>
+
+			<TablePagination
+				component="div"
+				className="shrink-0 border-t"
+				count={filtered.length}
+				page={page}
+				onPageChange={(_e, nextPage) => setPage(nextPage)}
+				rowsPerPage={rowsPerPage}
+				onRowsPerPageChange={(e) => {
+					setRowsPerPage(parseInt(e.target.value, 10));
+					setPage(0);
+				}}
+				rowsPerPageOptions={PAGE_SIZE_OPTIONS}
+				sx={{
+					borderColor: 'divider',
+					'.MuiTablePagination-toolbar': { minHeight: 52, px: 2 }
+				}}
+			/>
 		</Paper>
 	);
 }

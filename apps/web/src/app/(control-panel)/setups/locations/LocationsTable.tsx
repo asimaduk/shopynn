@@ -78,7 +78,7 @@ function LocationsTable({ data: locations, isLoading }: LocationsTableProps) {
 			},
 			{
 				id: 'warehousesCount',
-				header: 'Warehouses',
+				header: 'Stores',
 				size: 110,
 				enableColumnFilter: false,
 				accessorFn: (row) => {

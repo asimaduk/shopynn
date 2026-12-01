@@ -159,11 +159,11 @@ const NewTransfer = ({ navigation, route }) => {
 
     const handleSaveTransfer = () => {
         if (!sourceWarehouse || !destinationWarehouse) {
-            AppAlert.alert('Select warehouses', 'Please select both From and To warehouses.');
+            AppAlert.alert('Select stores', 'Please select both From and To stores.');
             return;
         }
         if (sameWarehouse(sourceWarehouse, destinationWarehouse)) {
-            AppAlert.alert('Invalid warehouses', 'From and To must be different warehouses.');
+            AppAlert.alert('Invalid stores', 'From and To must be different stores.');
             return;
         }
         if (orders.length === 0) {
@@ -280,7 +280,7 @@ const NewTransfer = ({ navigation, route }) => {
                             </View>
                             <View style={styles.warehouseTextWrap}>
                                 <AppText label="From" fontSize={12} color={colors.textSecondary} />
-                                <AppText label={sourceWarehouse?.name || 'Select warehouse'} variant={1} fontSize={15} color={colors.text} />
+                                <AppText label={sourceWarehouse?.name || 'Select store'} variant={1} fontSize={15} color={colors.text} />
                             </View>
                             <Lucide name="chevron-down" color={colors.textTertiary} size={20} />
                         </TouchableOpacity>
@@ -304,13 +304,13 @@ const NewTransfer = ({ navigation, route }) => {
                             </View>
                             <View style={styles.warehouseTextWrap}>
                                 <AppText label="To" fontSize={12} color={colors.textSecondary} />
-                                <AppText label={destinationWarehouse?.name || 'Select warehouse'} variant={1} fontSize={15} color={colors.text} />
+                                <AppText label={destinationWarehouse?.name || 'Select store'} variant={1} fontSize={15} color={colors.text} />
                             </View>
                             <Lucide name="chevron-down" color={colors.textTertiary} size={20} />
                         </TouchableOpacity>
                         {warehousesConflict ? (
                             <AppText
-                                label="From and To must be different warehouses."
+                                label="From and To must be different stores."
                                 fontSize={12}
                                 color={colors.error}
                                 style={{ marginTop: 10 }}
@@ -427,13 +427,13 @@ const NewTransfer = ({ navigation, route }) => {
 
                 {/* Source warehouse picker */}
                 <AppModal
-                    title="From warehouse"
+                    title="From store"
                     handleClose={handleSourceClose}
                     onRequestClose={handleSourceClose}
                     visible={showSourcePicker}>
                     <View style={styles.modalContent}>
                         <TextInput
-                            placeholder="Search warehouses..."
+                            placeholder="Search stores..."
                             placeholderTextColor={colors.placeholder}
                             value={sourceSearch}
                             onChangeText={setSourceSearch}
@@ -466,13 +466,13 @@ const NewTransfer = ({ navigation, route }) => {
 
                 {/* Destination warehouse picker */}
                 <AppModal
-                    title="To warehouse"
+                    title="To store"
                     handleClose={handleDestinationClose}
                     onRequestClose={handleDestinationClose}
                     visible={showDestinationPicker}>
                     <View style={styles.modalContent}>
                         <TextInput
-                            placeholder="Search warehouses..."
+                            placeholder="Search stores..."
                             placeholderTextColor={colors.placeholder}
                             value={destinationSearch}
                             onChangeText={setDestinationSearch}

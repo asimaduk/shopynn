@@ -338,11 +338,15 @@ export const getCommissionsForMerchantService = async (merchantId, requestQuery 
     return r.rows;
 };
 
+/**
+ * Legacy manual mark-paid. Prefer the agent payout pipeline. Still available for ops with
+ * merchants.payouts.approve + step-up; does not move money.
+ */
 export const markCommissionPaidService = async (commissionId) => {
     const r = await pool.query(
         `UPDATE merchant_commissions
          SET status = 'paid', paid_at = $1
-         WHERE id = $2 AND status = 'pending'
+         WHERE id = $2 AND status = 'pending' AND payout_id IS NULL
          RETURNING id, merchant_id, tenant_id, commission_amount, status, paid_at`,
         [new Date(), commissionId]
     );

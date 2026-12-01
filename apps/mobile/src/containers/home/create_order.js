@@ -69,7 +69,7 @@ const CreateOrder = ({ navigation }) => {
 
     const submit = async () => {
         if (!warehouseId || !selectedProduct?.id) {
-            AppAlert.alert('Required', 'Warehouse and product are required.');
+            AppAlert.alert('Required', 'Store and product are required.');
             return;
         }
         const q = Number(quantity);
@@ -153,7 +153,7 @@ const CreateOrder = ({ navigation }) => {
                             </View>
                         </>
                     )}
-                    <AppText label="Warehouse ID" fontSize={13} color={colors.textTertiary} style={styles.label} />
+                    <AppText label="Store ID" fontSize={13} color={colors.textTertiary} style={styles.label} />
                     <TouchableOpacity
                         activeOpacity={0.8}
                         onPress={() => setShowStoreModal(true)}

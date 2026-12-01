@@ -21,11 +21,23 @@ import toast from 'react-hot-toast';
 import {
 	useGetBroadcastAudienceQuery,
 	useSendBroadcastMutation,
+	type BroadcastAudienceId,
 	type BroadcastSendResult
 } from '../MarketingApi';
 
+const FALLBACK_AUDIENCES: { id: BroadcastAudienceId; label: string }[] = [
+	{ id: 'myself', label: 'Myself only' },
+	{ id: 'all', label: 'All active staff' },
+	{ id: 'inactive_quiet', label: 'Inactive: went quiet (no sale 14d)' },
+	{ id: 'inactive_never_activated', label: 'Inactive: never activated' },
+	{ id: 'inactive_expired_recent', label: 'Inactive: recently expired' },
+	{ id: 'inactive_expiring_soon', label: 'At risk: expiring within 3 days' },
+	{ id: 'inactive_cold_login', label: 'Inactive: no login 14d' },
+	{ id: 'inactive_all', label: 'All inactive / at-risk shops' }
+];
+
 export default function BroadcastPage() {
-	const [audience, setAudience] = useState<'myself' | 'all'>('myself');
+	const [audience, setAudience] = useState<BroadcastAudienceId>('myself');
 	const [title, setTitle] = useState('');
 	const [body, setBody] = useState('');
 	const [channels, setChannels] = useState({ push: true, email: false, sms: false });
@@ -35,6 +47,9 @@ export default function BroadcastPage() {
 
 	const { data: counts, isFetching: loadingCounts } = useGetBroadcastAudienceQuery({ audience });
 	const [sendBroadcast, { isLoading: sending }] = useSendBroadcastMutation();
+
+	const audienceOptions = counts?.audiences?.length ? counts.audiences : FALLBACK_AUDIENCES;
+	const needsConfirm = audience !== 'myself';
 
 	const canSend = useMemo(() => {
 		const hasChannel = channels.push || channels.email || channels.sms;
@@ -67,7 +82,7 @@ export default function BroadcastPage() {
 				body: body.trim(),
 				channels,
 				audience,
-				confirm_all: audience === 'all',
+				confirm_all: needsConfirm ? true : undefined,
 				create_in_app: createInApp
 			}).unwrap();
 			setLastResult(result);
@@ -91,7 +106,7 @@ export default function BroadcastPage() {
 					Broadcast
 				</Typography>
 				<Typography variant="body2" color="text.secondary" className="mt-1 max-w-2xl">
-					Send a message to yourself or all active staff via push, email, and/or SMS.
+					Send a message to yourself, all staff, or inactive/at-risk shop segments via push, email, and/or SMS.
 				</Typography>
 			</div>
 
@@ -102,12 +117,17 @@ export default function BroadcastPage() {
 							Audience
 						</Typography>
 						<RadioGroup
-							row
 							value={audience}
-							onChange={(e) => setAudience(e.target.value as 'myself' | 'all')}
+							onChange={(e) => setAudience(e.target.value as BroadcastAudienceId)}
 						>
-							<FormControlLabel value="myself" control={<Radio />} label="Myself only" />
-							<FormControlLabel value="all" control={<Radio />} label="All active staff users" />
+							{audienceOptions.map((opt) => (
+								<FormControlLabel
+									key={opt.id}
+									value={opt.id}
+									control={<Radio />}
+									label={opt.label}
+								/>
+							))}
 						</RadioGroup>
 					</div>
 
@@ -180,7 +200,7 @@ export default function BroadcastPage() {
 					<div className="flex justify-end">
 						<Button
 							variant="contained"
-							color={audience === 'all' ? 'warning' : 'primary'}
+							color={needsConfirm ? 'warning' : 'primary'}
 							disabled={!canSend || sending}
 							onClick={openReview}
 						>
@@ -223,6 +243,12 @@ export default function BroadcastPage() {
 								<span>Users</span>
 								<strong>{counts?.recipients ?? 0}</strong>
 							</li>
+							{audience !== 'myself' && audience !== 'all' ? (
+								<li className="flex justify-between gap-3">
+									<span>Shops</span>
+									<strong>{counts?.shops ?? 0}</strong>
+								</li>
+							) : null}
 							<li className="flex justify-between gap-3">
 								<span>Push tokens</span>
 								<strong>{counts?.push ?? 0}</strong>
@@ -243,13 +269,14 @@ export default function BroadcastPage() {
 			<Dialog open={reviewOpen} onClose={closeReview} maxWidth="sm" fullWidth>
 				<DialogTitle>Review broadcast</DialogTitle>
 				<DialogContent className="flex flex-col gap-4 pt-2">
-					{audience === 'all' ? (
-						<Alert severity="warning">
-							This will send to all active staff users ({counts?.recipients ?? 0} people · push{' '}
-							{counts?.push ?? 0} · email {counts?.email ?? 0} · SMS {counts?.sms ?? 0}).
-						</Alert>
-					) : (
+					{audience === 'myself' ? (
 						<Alert severity="info">This will send only to your account.</Alert>
+					) : (
+						<Alert severity="warning">
+							This will send to the selected audience ({counts?.recipients ?? 0} people
+							{counts?.shops != null ? ` · ${counts.shops} shops` : ''} · push {counts?.push ?? 0} ·
+							email {counts?.email ?? 0} · SMS {counts?.sms ?? 0}).
+						</Alert>
 					)}
 
 					<div>
@@ -288,7 +315,7 @@ export default function BroadcastPage() {
 					</Button>
 					<Button
 						variant="contained"
-						color={audience === 'all' ? 'warning' : 'primary'}
+						color={needsConfirm ? 'warning' : 'primary'}
 						onClick={confirmSend}
 						disabled={sending}
 					>

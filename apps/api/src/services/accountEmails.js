@@ -268,3 +268,67 @@ export function buildNewShopSignupNotifyEmail({
             .join("\n"),
     };
 }
+
+/** Soft reminder before a shop's plan ends. */
+export function buildSubscriptionExpiryNudgeEmail({
+    firstName,
+    shopName,
+    planLabel,
+    endsOn,
+    daysLeft,
+}) {
+    const name = firstName || "there";
+    const shop = shopName || "your shop";
+    const plan = planLabel || "your plan";
+    const when = endsOn || "soon";
+    const days =
+        Number.isFinite(Number(daysLeft)) && Number(daysLeft) >= 0
+            ? Math.ceil(Number(daysLeft))
+            : null;
+    const timing =
+        days === 0
+            ? "ends today"
+            : days === 1
+              ? "ends tomorrow"
+              : days != null
+                ? `ends in about ${days} days`
+                : `ends on ${when}`;
+    const billingUrl = `${(process.env.WEB_APP_URL || "https://dashboard.shopynn.app").replace(/\/$/, "")}/billing`;
+
+    return {
+        subject: `Your Shopynn plan ${timing}: ${shop}`,
+        html: renderEmail({
+            heading: "Your Shopynn plan is ending soon",
+            preheader: `${shop}'s ${plan} ${timing}.`,
+            body: [
+                greeting(name),
+                paragraph(
+                    `Just a quick heads-up: <strong>${escapeHtml(shop)}</strong>'s ${escapeHtml(plan)} plan ${escapeHtml(timing)} (${escapeHtml(when)}).`
+                ),
+                paragraph(
+                    "Renew to keep sales, inventory, and staff access running without interruption. If something's blocking you — pricing, setup, or a feature gap — reply to this email and we'll help."
+                ),
+                button(billingUrl, "Review billing"),
+                notice(
+                    "If you already renewed, you can ignore this note.",
+                    "info"
+                ),
+                signoff(),
+            ],
+        }),
+        text: [
+            `Hi ${name},`,
+            "",
+            `Just a quick heads-up: ${shop}'s ${plan} plan ${timing} (${when}).`,
+            "",
+            "Renew to keep sales, inventory, and staff access running without interruption. If something's blocking you — pricing, setup, or a feature gap — reply to this email and we'll help.",
+            "",
+            `Review billing: ${billingUrl}`,
+            "",
+            "If you already renewed, you can ignore this note.",
+            "",
+            "Regards,",
+            "The Shopynn team",
+        ].join("\n"),
+    };
+}

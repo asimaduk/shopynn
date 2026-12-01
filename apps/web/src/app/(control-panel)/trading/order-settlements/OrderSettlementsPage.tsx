@@ -39,7 +39,7 @@ export default function OrderSettlementsPage() {
 
 	return (
 		<PlanFeatureGate requiredFeatures={['payments.view']} requiredPermissions={['payments.view']}>
-			<Box className="flex h-full w-full flex-auto flex-col px-4 pb-8">
+			<Box className="w-full flex-1 min-h-0 overflow-y-auto px-4 pb-8">
 				<div className="flex grow-0 flex-col justify-between gap-4 py-6 sm:flex-row sm:items-start sm:py-8">
 					<motion.span initial={{ x: -20 }} animate={{ x: 0, transition: { delay: 0.2 } }} className="min-w-0 flex-1">
 						<PageBreadcrumb className="mb-2" />
@@ -124,7 +124,8 @@ export default function OrderSettlementsPage() {
 							<Box sx={{ p: 2.5 }}>
 								<Typography variant="body2" color="text.secondary">
 									Card and mobile-money order payments are collected by Shopynn. Cash collected in-store is not
-									included here. Save your payout details and withdraw — funds are sent automatically via Paystack.
+									included here. Save your payout details and request a withdrawal — Shopynn ops reviews and
+									sends funds to your saved MoMo or bank account.
 								</Typography>
 							</Box>
 						</Paper>
@@ -204,15 +205,15 @@ export default function OrderSettlementsPage() {
 															onClick={async () => {
 																try {
 																	await retryWithdrawal(row.id).unwrap();
-																	toast.success('Payout retry started.');
+																	toast.success('Withdrawal re-queued for review.');
 																	refreshSettlements();
 																} catch (err) {
 																	const e = err as { data?: { message?: string }; error?: string };
-																	toast.error(e?.data?.message || e?.error || 'Could not retry the payout.');
+																	toast.error(e?.data?.message || e?.error || 'Could not re-queue the withdrawal.');
 																}
 															}}
 														>
-															Retry payout
+															Re-queue for review
 														</Button>
 													) : null}
 												</Box>

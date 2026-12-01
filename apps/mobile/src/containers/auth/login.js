@@ -83,6 +83,7 @@ const Login = ({ navigation, route }) => {
     const [phoneResendAttempts, setPhoneResendAttempts] = useState(0);
     const [codeSentNotice, setCodeSentNotice] = useState(null);
     const phoneOtpInputRef = useRef(null);
+    const passwordInputRef = useRef(null);
     const [tabWidth, setTabWidth] = useState(0);
     const tabUnderlineX = useRef(new Animated.Value(0)).current;
     const [biometricAvailable, setBiometricAvailable] = useState(false);
@@ -664,6 +665,11 @@ const Login = ({ navigation, route }) => {
                                     textContentType="username"
                                     keyboardType="email-address"
                                     editable={!loading}
+                                    testID="login-email"
+                                    accessibilityLabel="login-email"
+                                    returnKeyType="next"
+                                    blurOnSubmit={false}
+                                    onSubmitEditing={() => passwordInputRef.current?.focus?.()}
                                 />
                             </View>
                         </View>
@@ -672,6 +678,7 @@ const Login = ({ navigation, route }) => {
                             <View style={[styles.inputRow, { borderBottomColor: colors.border }]}>
                                 <Lucide name="lock" size={18} color={colors.placeholder} style={styles.inputIcon} />
                                 <TextInput
+                                    ref={passwordInputRef}
                                     style={[styles.input, { color: colors.text }]}
                                     placeholder="••••••••"
                                     placeholderTextColor={colors.placeholder}
@@ -684,6 +691,10 @@ const Login = ({ navigation, route }) => {
                                     autoComplete="password"
                                     textContentType="password"
                                     editable={!loading}
+                                    testID="login-password"
+                                    accessibilityLabel="login-password"
+                                    returnKeyType="go"
+                                    onSubmitEditing={validateAndLogin}
                                 />
                                 <TouchableOpacity
                                     onPress={() => setShowPassword(!showPassword)}

@@ -50,7 +50,7 @@ function LocationsHeader({
 							<>
 								{locationCount} {locationCount === 1 ? 'location' : 'locations'}
 								<span className="mx-2 opacity-50">·</span>
-								{withWarehouseCount} with warehouses
+								{withWarehouseCount} with stores
 							</>
 						)}
 					</Typography>

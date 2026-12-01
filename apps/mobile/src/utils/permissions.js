@@ -25,7 +25,7 @@ export const PERMISSIONS = {
     reports_view: 'View reports',
     customers_manage: 'Manage customers',
     suppliers_manage: 'Manage suppliers',
-    warehouses_manage: 'Manage warehouses',
+    warehouses_manage: 'Manage stores',
     users_manage: 'Manage users & roles',
     settings_manage: 'App & company settings',
 };

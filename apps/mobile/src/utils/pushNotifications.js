@@ -17,9 +17,38 @@ const ALLOW_PUSH_WITHOUT_PREMIUM_FOR_TEST = false;
 /** @type {null | ((request: object) => void)} */
 let softPromptPresenter = null;
 
+/** True while the custom notification soft-prompt sheet is on screen. */
+let softPromptOpen = false;
+/** @type {Set<(open: boolean) => void>} */
+const softPromptListeners = new Set();
+
 /** Register the React host that renders the custom soft-permission sheet. */
 export function setNotificationSoftPromptPresenter(presenter) {
 	softPromptPresenter = typeof presenter === 'function' ? presenter : null;
+}
+
+/** Used so other post-login UI (e.g. critical announcements) can avoid stacking RN Modals on iOS. */
+export function setNotificationSoftPromptOpen(open) {
+	const next = Boolean(open);
+	if (softPromptOpen === next) return;
+	softPromptOpen = next;
+	softPromptListeners.forEach((listener) => {
+		try {
+			listener(next);
+		} catch (_) {}
+	});
+}
+
+export function isNotificationSoftPromptOpen() {
+	return softPromptOpen;
+}
+
+/** @returns {() => void} unsubscribe */
+export function subscribeNotificationSoftPromptOpen(listener) {
+	if (typeof listener !== 'function') return () => {};
+	softPromptListeners.add(listener);
+	listener(softPromptOpen);
+	return () => softPromptListeners.delete(listener);
 }
 
 /** Push / in-app notification preferences are Premium-plan features. */

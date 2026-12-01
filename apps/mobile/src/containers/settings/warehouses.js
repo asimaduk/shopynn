@@ -52,7 +52,7 @@ const Warehouses = ({ navigation }) => {
 
     return (
         <SafeAreaView edges={['bottom', 'left', 'right']} style={[styles.safe, { backgroundColor: colors.background }]}>
-            <ScreenHeader onPress={() => navigation.goBack()} label="Warehouses / Stores">
+            <ScreenHeader onPress={() => navigation.goBack()} label="Stores">
                 <TouchableOpacity
                     activeOpacity={0.7}
                     onPress={() => navigation.navigate('CreateWarehouse')}
@@ -97,7 +97,7 @@ const Warehouses = ({ navigation }) => {
             {loading ? (
                 <View style={styles.loadingContainer}>
                     <ActivityIndicator size="large" color={config.THEME_COLOR} />
-                    <AppText label="Loading warehouses..." color={colors.textTertiary} style={{ marginTop: 10 }} />
+                    <AppText label="Loading stores..." color={colors.textTertiary} style={{ marginTop: 10 }} />
                 </View>
             ) : (
                 <View style={styles.listWrap}>
@@ -115,14 +115,14 @@ const Warehouses = ({ navigation }) => {
                                     <Lucide name="store" color={colors.textTertiary} size={28} />
                                 </View>
                                 <AppText
-                                    label={filtering ? 'No warehouses match' : 'No warehouses yet'}
+                                    label={filtering ? 'No stores match' : 'No stores yet'}
                                     variant={1}
                                     fontSize={16}
                                     color={colors.text}
                                     style={{ marginTop: 12 }}
                                 />
                                 <AppText
-                                    label={filtering ? 'Try another search' : 'Add a store or warehouse to get started'}
+                                    label={filtering ? 'Try another search' : 'Add a store to get started'}
                                     fontSize={13}
                                     color={colors.textTertiary}
                                     style={{ marginTop: 4, textAlign: 'center' }}
@@ -134,7 +134,7 @@ const Warehouses = ({ navigation }) => {
                                         style={[styles.emptyCta, { backgroundColor: config.THEME_COLOR }]}
                                     >
                                         <Lucide name="plus" size={16} color="#fff" />
-                                        <AppText label="Add warehouse" color="#fff" variant={1} fontSize={14} style={{ marginLeft: 6 }} />
+                                        <AppText label="Add store" color="#fff" variant={1} fontSize={14} style={{ marginLeft: 6 }} />
                                     </TouchableOpacity>
                                 ) : null}
                             </View>

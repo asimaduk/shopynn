@@ -262,9 +262,9 @@ const CreateExpenditure = ({ navigation }) => {
                         colors={colors}
                     />
                     <InputField
-                        label="Warehouse / Branch"
+                        label="Store / Branch"
                         value={selectedWarehouse?.name || ''}
-                        placeholder="Optional: select warehouse"
+                        placeholder="Optional: select store"
                         icon="store"
                         readOnly={true}
                         onPress={() => setShowWarehouseModal(true)}
@@ -319,12 +319,12 @@ const CreateExpenditure = ({ navigation }) => {
             <AppModal
                 visible={showWarehouseModal}
                 handleClose={() => setShowWarehouseModal(false)}
-                title="Select Warehouse / Branch"
+                title="Select Store / Branch"
                 height="60%"
             >
                 <ScrollView contentContainerStyle={{ padding: 20 }}>
                     <TextInput
-                        placeholder="Search warehouses..."
+                        placeholder="Search stores..."
                         value={warehouseSearch}
                         onChangeText={setWarehouseSearch}
                         placeholderTextColor={colors.placeholder}

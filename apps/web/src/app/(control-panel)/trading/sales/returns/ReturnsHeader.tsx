@@ -35,14 +35,14 @@ export default function ReturnsHeader({
 	const isMobile = useThemeMediaQuery((theme) => theme.breakpoints.down('lg'));
 
 	return (
-		<div className="flex grow-0 flex-1 w-full flex-col gap-3 sm:flex-row sm:items-center sm:justify-between py-6 sm:py-8">
+		<div className="flex grow-0 flex-1 w-full flex-col gap-2 sm:flex-row sm:items-center sm:justify-between py-3 sm:py-4">
 			<motion.span initial={{ x: -20 }} animate={{ x: 0, transition: { delay: 0.2 } }}>
 				<div>
-					<PageBreadcrumb className="mb-2" />
-					<Typography className="text-4xl font-extrabold leading-none tracking-tight">
+					<PageBreadcrumb className="mb-1" />
+					<Typography className="text-2xl sm:text-3xl font-extrabold leading-none tracking-tight">
 						Sales returns ({totalCount})
 					</Typography>
-					<Typography variant="body2" color="text.secondary" className="mt-1">
+					<Typography variant="body2" color="text.secondary" className="mt-0.5">
 						History of sales returns
 					</Typography>
 				</div>

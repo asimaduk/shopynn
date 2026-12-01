@@ -42,6 +42,7 @@ import contactRequestroutes from "./contactRequestroutes.js";
 import siteChatroutes from "./siteChatroutes.js";
 import billingroutes from "./billingroutes.js";
 import broadcastroutes from "./broadcastroutes.js";
+import platformAnnouncementRoutes from "./platformAnnouncementRoutes.js";
 import platformSettingsRoutes from "./platformSettingsRoutes.js";
 import demoRoutes from "./demoRoutes.js";
 
@@ -84,6 +85,7 @@ router.use("/billing", billingroutes);
 router.use("/industries", industryroutes);
 router.use("/newsletter", newsletterroutes);
 router.use("/broadcasts", broadcastroutes);
+router.use("/platform-announcements", platformAnnouncementRoutes);
 router.use("/contact-requests", contactRequestroutes);
 router.use("/site-chats", siteChatroutes);
 

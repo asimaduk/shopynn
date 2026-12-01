@@ -57,7 +57,7 @@ const AdjustmentDetails = ({ navigation, route }) => {
 
                     <DetailRow label="Reference" value={refLabel} icon="hash" />
                     <DetailRow label="Date & Time" value={dateStr} icon="calendar" />
-                    <DetailRow label="Warehouse" value={warehouse} icon="map-pin" />
+                    <DetailRow label="Store" value={warehouse} icon="map-pin" />
 
                     {products.length > 0 && (
                         <View style={{ marginTop: 8, marginBottom: 16 }}>

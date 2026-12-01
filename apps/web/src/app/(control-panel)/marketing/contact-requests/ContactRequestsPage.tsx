@@ -42,7 +42,12 @@ export default function ContactRequestsPage() {
 
 	const columns = useMemo<MRT_ColumnDef<ContactRequestRow>[]>(
 		() => [
-			{ accessorKey: 'name', header: 'Name' },
+			{
+				accessorKey: 'name',
+				header: 'Name',
+				muiTableHeadCellProps: { sx: { pl: 3 } },
+				muiTableBodyCellProps: { sx: { pl: 3 } }
+			},
 			{ accessorKey: 'email', header: 'Email' },
 			{
 				accessorKey: 'message',

@@ -195,9 +195,9 @@ const StockCount = ({ navigation }) => {
                         <Lucide name="store" size={18} color={config.THEME_COLOR} />
                     </View>
                     <View style={{ flex: 1, marginLeft: 10 }}>
-                        <AppText label="Warehouse" fontSize={11} color={colors.textTertiary} />
+                        <AppText label="Store" fontSize={11} color={colors.textTertiary} />
                         <AppText
-                            label={warehouseName || 'Select warehouse'}
+                            label={warehouseName || 'Select store'}
                             variant={1}
                             fontSize={14}
                             numberOfLines={1}
@@ -267,7 +267,7 @@ const StockCount = ({ navigation }) => {
                             <AppText
                                 label={
                                     search.trim()
-                                        ? `${uniqueProductFiltered} unique product${uniqueProductFiltered === 1 ? '' : 's'} shown · ${uniqueProductTotal} in warehouse`
+                                        ? `${uniqueProductFiltered} unique product${uniqueProductFiltered === 1 ? '' : 's'} shown · ${uniqueProductTotal} in store`
                                         : `${uniqueProductTotal} unique product${uniqueProductTotal === 1 ? '' : 's'} in this count`
                                 }
                                 fontSize={13}
@@ -341,14 +341,14 @@ const StockCount = ({ navigation }) => {
                 </>
             )}
             <AppModal
-                title="Select warehouse"
+                title="Select store"
                 handleClose={() => setShowWarehousePicker(false)}
                 onRequestClose={() => setShowWarehousePicker(false)}
                 visible={showWarehousePicker}
             >
                 <View style={{ padding: 16, paddingBottom: 0 }}>
                     <TextInput
-                        placeholder="Search warehouses..."
+                        placeholder="Search stores..."
                         placeholderTextColor={colors.placeholder}
                         value={warehouseSearch}
                         onChangeText={setWarehouseSearch}

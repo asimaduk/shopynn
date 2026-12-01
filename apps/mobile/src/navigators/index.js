@@ -14,20 +14,32 @@ import AuthNavigator from './auth';
 import MainNavigator from './main';
 import SubscriptionNavigator from './subscription';
 import { SET_USER, SET_LOGGED_IN } from '../store/actions/user';
-import { products as productsApi, subscriptions as subscriptionsApi, users as usersApi } from '../services/api';
+import {
+    products as productsApi,
+    subscriptions as subscriptionsApi,
+    users as usersApi,
+    platformAnnouncements as platformAnnouncementsApi,
+} from '../services/api';
 import { isTenantSubscriptionActive, subscriptionStateFromResponse } from '../utils/subscriptionAccess';
 import { setSubscriptionPlan, setSubscriptionFeatures } from '../store/actions/appSettings';
 import { syncPendingSales } from '../utils/syncPendingSales';
 import useInactivityTimer from '../hooks/useInactivityTimer';
 import ConfirmDialog from '../components/ConfirmDialog';
 import AppUpdateModal from '../components/AppUpdateModal';
+import AnnouncementModal from '../components/AnnouncementModal';
 import AppAlert from '../utils/appAlert';
 import DeviceBlockedScreen from '../components/DeviceBlockedScreen';
 import AppLockGate from '../components/AppLockGate';
 import { getDeviceBlockReason } from '../utils/deviceSecurity';
 import { clearTokens } from '../utils/secureStorage';
 import { clearSensitiveOfflineData } from '../utils/secureOfflineStorage';
+import {
+    isNotificationSoftPromptOpen,
+    subscribeNotificationSoftPromptOpen,
+} from '../utils/pushNotifications';
 import { TourProvider } from '../features/tour';
+
+const announcementModalSeenKey = (id) => `shopynn.announcement.modal.seen.${id}`;
 
 const ApplicationNavigator = () => {
     const [deviceBlockReason] = useState(getDeviceBlockReason);
@@ -36,6 +48,8 @@ const ApplicationNavigator = () => {
     const [updateReleaseNotes, setUpdateReleaseNotes] = useState('');
     const [latestVersion, setLatestVersion] = useState('');
     const [storeUrlOverride, setStoreUrlOverride] = useState('');
+    const [announcement, setAnnouncement] = useState(null);
+    const [announcementVisible, setAnnouncementVisible] = useState(false);
     const user = useSelector(({ user }) => user);
     const subscriptionActive = useSelector(({ appSettings }) => appSettings?.subscriptionActive !== false);
     const dispatch = useDispatch();
@@ -166,6 +180,80 @@ const ApplicationNavigator = () => {
 
     // Plan changes (paid in-app or on the web) must unlock features without signing in again.
     const isLoggedIn = Boolean(user?.isLoggedIn);
+
+    useEffect(() => {
+        if (!isLoggedIn || !subscriptionActive || forceUpdate) {
+            setAnnouncementVisible(false);
+            setAnnouncement(null);
+            return undefined;
+        }
+        let cancelled = false;
+        let pendingCritical = null;
+
+        const showWhenUnblocked = (row) => {
+            if (cancelled || !row?.id) return;
+            if (isNotificationSoftPromptOpen()) {
+                pendingCritical = row;
+                setAnnouncementVisible(false);
+                return;
+            }
+            pendingCritical = null;
+            setAnnouncement(row);
+            setAnnouncementVisible(true);
+        };
+
+        const loadCriticalAnnouncement = async (attempt = 0) => {
+            try {
+                // Brief delay so login + push soft-prompt can register first.
+                if (attempt === 0) {
+                    await new Promise((r) => setTimeout(r, 900));
+                }
+                if (cancelled) return;
+                const payload = await platformAnnouncementsApi.active();
+                if (cancelled) return;
+                const list = Array.isArray(payload?.announcements) ? payload.announcements : [];
+                const critical = list.find((row) => String(row?.severity).toLowerCase() === 'critical');
+                if (!critical?.id) return;
+                const seen = await AsyncStorage.getItem(announcementModalSeenKey(critical.id));
+                if (cancelled || seen === '1') return;
+                showWhenUnblocked(critical);
+            } catch (err) {
+                if (__DEV__) {
+                    console.warn(
+                        '[announcements] active fetch failed',
+                        err?.response?.status,
+                        err?.response?.data?.code || err?.message
+                    );
+                }
+                if (!cancelled && attempt < 2) {
+                    await new Promise((r) => setTimeout(r, 1200 * (attempt + 1)));
+                    return loadCriticalAnnouncement(attempt + 1);
+                }
+            }
+        };
+
+        loadCriticalAnnouncement();
+        const unsubscribe = subscribeNotificationSoftPromptOpen((open) => {
+            if (cancelled || open) return;
+            if (pendingCritical) showWhenUnblocked(pendingCritical);
+        });
+
+        return () => {
+            cancelled = true;
+            unsubscribe();
+        };
+    }, [isLoggedIn, subscriptionActive, forceUpdate]);
+
+    const dismissAnnouncement = useCallback(async () => {
+        const id = announcement?.id;
+        if (id) {
+            try {
+                await AsyncStorage.setItem(announcementModalSeenKey(id), '1');
+            } catch (_) {}
+        }
+        setAnnouncementVisible(false);
+    }, [announcement?.id]);
+
     useEffect(() => {
         if (!isLoggedIn) return undefined;
         const refreshSubscription = () => {
@@ -296,6 +384,23 @@ const ApplicationNavigator = () => {
                     setSoftUpdateVisible(false);
                 }}
                 onSkip={() => setSoftUpdateVisible(false)}
+            />
+
+            <AnnouncementModal
+                visible={announcementVisible && !forceUpdate && !!isLoggedIn && !!subscriptionActive}
+                title={announcement?.title}
+                body={announcement?.body}
+                imageUri={
+                    announcement?.mobile_image_key || announcement?.web_image_key
+                        ? `${config.BASE_API}/images?id=${encodeURIComponent(
+                              announcement.mobile_image_key || announcement.web_image_key
+                          )}`
+                        : null
+                }
+                ctaLabel={announcement?.cta_label}
+                ctaUrl={announcement?.cta_url}
+                dismissible={announcement?.dismissible !== false}
+                onDismiss={dismissAnnouncement}
             />
 
             <ConfirmDialog

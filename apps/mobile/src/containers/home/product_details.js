@@ -569,7 +569,7 @@ const ProductDetails = ({ navigation, route }) => {
                                 ]}
                             >
                                 <View style={{ flex: 1, marginRight: 12 }}>
-                                    <AppText label={sq.name || sq.warehouse_name || 'Warehouse'} fontSize={14} color={colors.text} />
+                                    <AppText label={sq.name || sq.warehouse_name || 'Store'} fontSize={14} color={colors.text} />
                                     <TouchableOpacity
                                         activeOpacity={0.7}
                                         disabled={!canEditReorder || !sq.id}

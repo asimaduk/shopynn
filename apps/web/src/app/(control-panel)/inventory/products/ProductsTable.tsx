@@ -121,6 +121,8 @@ function ProductsTable() {
 				enableColumnDragging: false,
 				size: 64,
 				enableSorting: false,
+				muiTableHeadCellProps: { sx: { pl: 3 } },
+				muiTableBodyCellProps: { sx: { pl: 3 } },
 				Cell: ({ row }) => (
 					<div className="flex items-center justify-center">
 						{

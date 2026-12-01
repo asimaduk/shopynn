@@ -421,6 +421,15 @@ const navigationConfig: FuseNavItemType[] = [
 				requiredFeatures: ['tenants.directory.view']
 			},
 			{
+				id: 'platform.inactiveShops',
+				title: 'Inactive shops',
+				type: 'item',
+				icon: 'heroicons-outline:user-minus',
+				url: '/tenants-directory/inactive',
+				requiredPermissions: ['tenants.directory.view'],
+				requiredFeatures: ['tenants.directory.view']
+			},
+			{
 				id: 'platform.withdrawalRequests',
 				title: 'Withdrawals',
 				type: 'item',
@@ -467,6 +476,15 @@ const navigationConfig: FuseNavItemType[] = [
 				requiredFeatures: ['tenants.directory.view']
 			},
 			// —— Outreach & inbox ——
+			{
+				id: 'platform.announcements',
+				title: 'Announcements',
+				type: 'item',
+				icon: 'heroicons-outline:speaker-wave',
+				url: '/marketing/announcements',
+				requiredPermissions: ['tenants.directory.view'],
+				requiredFeatures: ['tenants.directory.view']
+			},
 			{
 				id: 'platform.broadcast',
 				title: 'Broadcast',

@@ -115,7 +115,7 @@ const StockCountDetails = ({ navigation, route }) => {
                 <DetailSection title="Summary">
                     <View style={styles.summaryBox}>
                         <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 }}>
-                            <AppText label="Warehouse" fontSize={12} color={colors.textTertiary} />
+                            <AppText label="Store" fontSize={12} color={colors.textTertiary} />
                             <AppText label={stockCount.warehouse_name} fontSize={14} color={colors.text} />
                         </View>
                         <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 }}>

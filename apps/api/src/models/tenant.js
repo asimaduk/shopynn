@@ -9,6 +9,7 @@ import { mergeTenantSettings, projectTenantSettings } from "../utils/bulkDiscoun
 import { sendEmailService } from "./mail.js";
 import { buildNewShopSignupNotifyEmail, buildWelcomeEmail } from "../services/accountEmails.js";
 import { getSignupNotificationEmailsService } from "./platformSettings.js";
+import { TENANT_ACTIVITY_SELECT } from "./tenantEngagement.js";
 
 function planLabelFromSubscription(subscription) {
     return (
@@ -464,7 +465,8 @@ export const listTenantsDirectoryService = async (requestQuery = {}) => {
             s.end_at AS subscription_end_at,
             i.name AS industry_name,
             (SELECT COUNT(*)::int FROM users u WHERE u.tenant_id = t.id AND COALESCE(u.deleted, false) = false) AS user_count,
-            (SELECT COUNT(*)::int FROM warehouses w WHERE w.tenant_id = t.id) AS warehouse_count
+            (SELECT COUNT(*)::int FROM warehouses w WHERE w.tenant_id = t.id) AS warehouse_count,
+            ${TENANT_ACTIVITY_SELECT}
         FROM tenants t
         LEFT JOIN subscriptions s ON t.subscription_id = s.id
         LEFT JOIN industries i ON t.industry_id = i.id
@@ -472,8 +474,10 @@ export const listTenantsDirectoryService = async (requestQuery = {}) => {
         ORDER BY t.created_at DESC
     `;
     const result = await pool.query(query, params);
-    // console.log('result',result.rows);
-    return result.rows;
+    return result.rows.map((row) => ({
+        ...row,
+        has_first_sale: Number(row.sale_count || 0) > 0,
+    }));
 };
 
 /**
@@ -497,7 +501,8 @@ export const getTenantDirectoryDetailService = async (tenantId) => {
                 INNER JOIN merchants m ON m.user_id = u.id
                 WHERE u.tenant_id = t.id
                   AND COALESCE(u.deleted, false) = false
-            ) AS merchant_count
+            ) AS merchant_count,
+            ${TENANT_ACTIVITY_SELECT}
          FROM tenants t
          LEFT JOIN industries i ON t.industry_id = i.id
          LEFT JOIN merchants sm ON sm.id = t.serving_merchant_id

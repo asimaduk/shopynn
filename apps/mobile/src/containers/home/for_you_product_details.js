@@ -322,7 +322,7 @@ const ForYouProductDetails = ({ navigation, route }) => {
                     <View style={styles.locationRow}>
                         <Lucide name="map-pin" size={14} color={colors.textSecondary} />
                         <AppText
-                            label={currentProduct?.warehouse_name || `Warehouse ${warehouseId || ''}`.trim()}
+                            label={currentProduct?.warehouse_name || `Store ${warehouseId || ''}`.trim()}
                             color={colors.textSecondary}
                             fontSize={12}
                             style={{ marginLeft: 6 }}

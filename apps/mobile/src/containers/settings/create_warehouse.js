@@ -100,11 +100,11 @@ const CreateWarehouse = ({ navigation }) => {
     const validateForm = () => {
         const newErrors = {};
         if (!formData.name.trim()) {
-            newErrors.name = 'Warehouse name is required';
+            newErrors.name = 'Store name is required';
         } else if (formData.name.trim().length < 2) {
-            newErrors.name = 'Warehouse name must be at least 2 characters';
+            newErrors.name = 'Store name must be at least 2 characters';
         } else if (formData.name.trim().length > 50) {
-            newErrors.name = 'Warehouse name must be less than 50 characters';
+            newErrors.name = 'Store name must be less than 50 characters';
         }
         if (formData.location_id == null && !formData.location?.trim()) {
             newErrors.location = 'Please select a location';
@@ -137,11 +137,11 @@ const CreateWarehouse = ({ navigation }) => {
                 payload.reference_code = formData.reference_code.trim();
             }
             await warehousesApi.create(payload);
-            AppAlert.alert('Success', 'Warehouse created successfully', [
+            AppAlert.alert('Success', 'Store created successfully', [
                 { text: 'OK', onPress: () => { setHasChanges(false); navigation.goBack(); } },
             ]);
         } catch (error) {
-            const msg = error?.response?.data?.message || error?.message || 'Failed to create warehouse. Please try again.';
+            const msg = error?.response?.data?.message || error?.message || 'Failed to create store. Please try again.';
             AppAlert.alert('Error', msg);
         } finally {
             setIsLoading(false);
@@ -153,7 +153,7 @@ const CreateWarehouse = ({ navigation }) => {
             behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
             style={{ flex: 1 }}>
             <SafeAreaView edges={['bottom', 'left', 'right']} style={{ flex: 1, backgroundColor: colors.background }}>
-                <ScreenHeader onPress={backPress} label="Create Warehouse" />
+                <ScreenHeader onPress={backPress} label="Create Store" />
                 <View style={{ flex: 1 }}>
                     <ScrollView
                         showsVerticalScrollIndicator={false}
@@ -164,7 +164,7 @@ const CreateWarehouse = ({ navigation }) => {
                         <View style={[styles.infoBanner, { backgroundColor: colors.primaryShade }]}>
                             <Lucide name="info" color={config.THEME_COLOR} size={18} />
                             <AppText
-                                label="Fill in the details to create a new warehouse or store location."
+                                label="Fill in the details to create a new store."
                                 fontSize={13}
                                 color={colors.textSecondary}
                                 style={{ flex: 1, marginLeft: 10 }}
@@ -174,7 +174,7 @@ const CreateWarehouse = ({ navigation }) => {
                         {/* Warehouse Name */}
                         <View style={[styles.viewContainer, { marginTop: 15, backgroundColor: colors.surface }]}>
                             <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
-                                <AppText label="Warehouse Name" variant={1} style={{ marginBottom: 0 }} color={colors.text} />
+                                <AppText label="Store Name" variant={1} style={{ marginBottom: 0 }} color={colors.text} />
                                 <AppText label=" *" color={colors.error} />
                             </View>
                             <TextInput
@@ -310,7 +310,7 @@ const CreateWarehouse = ({ navigation }) => {
                         ) : (
                             <>
                                 <Lucide name="plus" color={colors.textInverse} size={18} style={{ marginRight: 8 }} />
-                                <AppText label="Create Warehouse" variant={1} color={colors.textInverse} fontSize={16} />
+                                <AppText label="Create Store" variant={1} color={colors.textInverse} fontSize={16} />
                             </>
                         )}
                     </TouchableOpacity>
@@ -348,7 +348,7 @@ const CreateWarehouse = ({ navigation }) => {
                         {!loadingLocations && !locationsError && locationOptions.length === 0 ? (
                             <View style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 4 }}>
                                 <AppText
-                                    label="No locations yet. Add one to assign this warehouse."
+                                    label="No locations yet. Add one to assign this store."
                                     fontSize={13}
                                     color={colors.textTertiary}
                                     style={{ textAlign: 'center', marginBottom: 8 }}

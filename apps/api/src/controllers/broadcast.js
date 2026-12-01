@@ -1,12 +1,14 @@
 import { handleResponse } from "../util/handleresponse.js";
 import {
+    BROADCAST_AUDIENCES,
     getBroadcastAudienceCountsService,
+    normalizeBroadcastAudience,
     sendBroadcastService,
 } from "../models/broadcast.js";
 
 export const getBroadcastAudienceCounts = async (req, res, next) => {
     try {
-        const audience = req.query?.audience === "all" ? "all" : "myself";
+        const audience = normalizeBroadcastAudience(req.query?.audience);
         const counts = await getBroadcastAudienceCountsService({
             audience,
             user: req.user,
@@ -28,12 +30,13 @@ export const sendBroadcast = async (req, res, next) => {
             create_in_app,
         } = req.body || {};
 
-        const audience = rawAudience === "all" ? "all" : "myself";
-        if (audience === "all" && confirm_all !== true) {
+        const audience = normalizeBroadcastAudience(rawAudience);
+        const meta = BROADCAST_AUDIENCES.find((a) => a.id === audience);
+        if (meta?.needsConfirm && confirm_all !== true) {
             return handleResponse(
                 res,
                 400,
-                "Broadcasting to all users requires confirm_all: true.",
+                "Broadcasting to this audience requires confirm_all: true.",
                 null
             );
         }

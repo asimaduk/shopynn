@@ -22,28 +22,28 @@ const PLANS = [
         title: 'Free',
         amountBold: 'GH₵ 0.00',
         amountSub: '14-day trial',
-        description: 'Try all core features. Up to 3 users and 1 warehouse. Upgrade when you are ready.',
+        description: 'Try all core features. Up to 3 users and 1 store. Upgrade when you are ready.',
     },
     {
         v: 2,
         title: 'Starter',
         amountBold: 'GH₵ 149.00',
         amountSub: 'per month',
-        description: 'Single-store operations with core workflows. Up to 3 users and 1 warehouse.',
+        description: 'Single-store operations with core workflows. Up to 3 users and 1 store.',
     },
     {
         v: 3,
         title: 'Business',
         amountBold: 'GH₵ 349.00',
         amountSub: 'per month',
-        description: 'Multi-store trading and scale. Up to 12 users and 5 warehouses.',
+        description: 'Multi-store trading and scale. Up to 12 users and 5 stores.',
     },
     {
         v: 4,
         title: 'Scale',
         amountBold: 'GH₵ 649.00',
         amountSub: 'per month',
-        description: 'Full feature access for larger teams. Up to 25 users and 10 warehouses. Accept online orders.',
+        description: 'Full feature access for larger teams. Up to 25 users and 10 stores. Accept online orders.',
     },
 ];
 

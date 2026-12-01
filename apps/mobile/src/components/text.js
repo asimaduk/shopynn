@@ -1,9 +1,15 @@
 import { Text } from 'react-native';
 
-const AppText = ({ label, fontSize, variant, color, style, numberOfLines }) => {
+const AppText = ({ label, fontSize, variant, color, style, numberOfLines, accessibilityLabel }) => {
 
     return (
-        <Text numberOfLines={numberOfLines || undefined} style={[{color: color || '#333', fontSize: fontSize || 15, fontFamily: variant==1 ? 'FiraSans-SemiBold':'FiraSans-Regular'}, (style && style)]}>{label}</Text>
+        <Text
+            numberOfLines={numberOfLines || undefined}
+            accessibilityLabel={accessibilityLabel}
+            style={[{color: color || '#333', fontSize: fontSize || 15, fontFamily: variant==1 ? 'FiraSans-SemiBold':'FiraSans-Regular'}, (style && style)]}
+        >
+            {label}
+        </Text>
     )
 }
 

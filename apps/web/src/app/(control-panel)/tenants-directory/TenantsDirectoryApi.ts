@@ -25,6 +25,51 @@ export type TenantDirectoryRow = {
 	industry_name?: string | null;
 	user_count?: number;
 	warehouse_count?: number;
+	last_sale_at?: string | null;
+	sale_count?: number;
+	last_login_at?: string | null;
+	last_seen_at?: string | null;
+	has_first_sale?: boolean;
+	owner_email?: string | null;
+	owner_phone?: string | null;
+	owner_name?: string | null;
+	latest_reason_tag?: string | null;
+	latest_contacted_at?: string | null;
+};
+
+export type EngagementReasonTag = { id: string; label: string };
+export type EngagementSegment = { id: string; label: string; description: string };
+
+export type InactiveTenantRow = TenantDirectoryRow & {
+	activity_segments?: string[];
+	primary_segment?: string | null;
+	last_activity_at?: string | null;
+};
+
+export type InactiveTenantsResponse = {
+	thresholds: {
+		quiet_days: number;
+		cold_login_days: number;
+		expiring_days: number;
+		expired_recent_days: number;
+	};
+	segments: EngagementSegment[];
+	reason_tags: EngagementReasonTag[];
+	counts: Record<string, number>;
+	tenants: InactiveTenantRow[];
+};
+
+export type TenantEngagementNote = {
+	id: string;
+	tenant_id: string;
+	reason_tag: string;
+	note?: string | null;
+	contact_channel?: string | null;
+	contacted_at: string;
+	created_by?: string | null;
+	created_by_first_name?: string | null;
+	created_by_last_name?: string | null;
+	created_at?: string;
 };
 
 export type TenantDirectoryDetailPayment = {
@@ -82,6 +127,61 @@ const TenantsDirectoryApi = api
 				}),
 				providesTags: ['tenantsDirectory']
 			}),
+			getInactiveTenants: build.query<
+				InactiveTenantsResponse,
+				{ segment?: string; q?: string; quiet_days?: number } | void
+			>({
+				query: (arg) => ({
+					url: '/api/tenants/admin/inactive',
+					params:
+						arg && typeof arg === 'object'
+							? {
+									segment: arg.segment || undefined,
+									q: arg.q || undefined,
+									quiet_days: arg.quiet_days || undefined
+								}
+							: undefined
+				}),
+				transformResponse: (raw: any): InactiveTenantsResponse => {
+					const data = raw?.data ?? raw;
+					return {
+						thresholds: data?.thresholds ?? {
+							quiet_days: 14,
+							cold_login_days: 14,
+							expiring_days: 3,
+							expired_recent_days: 14
+						},
+						segments: Array.isArray(data?.segments) ? data.segments : [],
+						reason_tags: Array.isArray(data?.reason_tags) ? data.reason_tags : [],
+						counts: data?.counts ?? {},
+						tenants: Array.isArray(data?.tenants) ? data.tenants : Array.isArray(data) ? data : []
+					};
+				},
+				providesTags: ['tenantsDirectory']
+			}),
+			getTenantEngagementNotes: build.query<TenantEngagementNote[], string>({
+				query: (tenantId) => ({ url: `/api/tenants/admin/${tenantId}/engagement-notes` }),
+				transformResponse: (raw: any) =>
+					Array.isArray(raw) ? raw : raw?.data ?? raw?.notes ?? raw?.list ?? [],
+				providesTags: ['tenantsDirectory']
+			}),
+			createTenantEngagementNote: build.mutation<
+				TenantEngagementNote,
+				{
+					tenantId: string;
+					reason_tag: string;
+					note?: string;
+					contact_channel?: string;
+					contacted_at?: string;
+				}
+			>({
+				query: ({ tenantId, ...body }) => ({
+					url: `/api/tenants/admin/${tenantId}/engagement-notes`,
+					method: 'POST',
+					body
+				}),
+				invalidatesTags: ['tenantsDirectory']
+			}),
 			getTenantDirectoryDetail: build.query<TenantDirectoryDetail, string>({
 				query: (id) => ({ url: `/api/tenants/admin/${id}` }),
 				providesTags: ['tenantsDirectory']
@@ -115,6 +215,14 @@ const TenantsDirectoryApi = api
 					url: `/api/tenants/admin/settlements/${id}/mark-paid`,
 					method: 'PATCH',
 					body
+				}),
+				invalidatesTags: ['tenantsDirectory']
+			}),
+			markAdminSettlementFailed: build.mutation<any, { id: string; reason?: string }>({
+				query: ({ id, reason }) => ({
+					url: `/api/tenants/admin/settlements/${id}/mark-failed`,
+					method: 'PATCH',
+					body: { reason }
 				}),
 				invalidatesTags: ['tenantsDirectory']
 			}),
@@ -179,12 +287,16 @@ export default TenantsDirectoryApi;
 
 export const {
 	useGetTenantsDirectoryListQuery,
+	useGetInactiveTenantsQuery,
+	useGetTenantEngagementNotesQuery,
+	useCreateTenantEngagementNoteMutation,
 	useGetTenantDirectoryDetailQuery,
 	useLazyGetTenantDirectoryDetailQuery,
 	useGetAdminTenantSettlementSummaryQuery,
 	useGetAdminTenantSettlementsQuery,
 	useCreateAdminTenantSettlementMutation,
 	useMarkAdminSettlementPaidMutation,
+	useMarkAdminSettlementFailedMutation,
 	useListAdminWithdrawalRequestsQuery,
 	useApproveAdminSettlementMutation,
 	useRejectAdminSettlementMutation,

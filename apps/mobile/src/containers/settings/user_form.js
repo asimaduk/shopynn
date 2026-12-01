@@ -175,7 +175,7 @@ const UserForm = ({ navigation, route }) => {
 
         const isAdminRole = (form.role || '').toLowerCase() === 'admin';
         if (!isAdminRole && !selectedWarehouse?.name) {
-            AppAlert.alert('Warehouse', 'Please select a warehouse / branch for this user.');
+            AppAlert.alert('Store', 'Please select a store / branch for this user.');
             return;
         }
 
@@ -342,14 +342,14 @@ const UserForm = ({ navigation, route }) => {
 
                         {form.role && form.role.toLowerCase() !== 'admin' && (
                             <View style={styles.inputContainer}>
-                                <AppText label="Branch / Store / Warehouse" fontSize={14} variant={1} style={[styles.inputLabel, { color: colors.text }]} />
+                                <AppText label="Branch / Store" fontSize={14} variant={1} style={[styles.inputLabel, { color: colors.text }]} />
                                 <TouchableOpacity
                                     activeOpacity={0.7}
                                     onPress={() => setShowWarehousePicker(true)}
                                     style={[styles.inputWrapper, styles.pickerTouch, { backgroundColor: colors.inputBackground, borderColor: colors.border }]}>
                                     <Lucide name="store" size={18} color={colors.textTertiary} style={{ marginRight: 10 }} />
                                     <AppText
-                                        label={selectedWarehouse?.name || 'Select warehouse'}
+                                        label={selectedWarehouse?.name || 'Select store'}
                                         fontSize={16}
                                         color={selectedWarehouse ? colors.text : colors.placeholder}
                                         style={{ flex: 1 }}
@@ -441,14 +441,14 @@ const UserForm = ({ navigation, route }) => {
             {/* Role creation and direct permission editing have been moved to a dedicated roles screen. */}
 
             <AppModal
-                title="Select warehouse"
+                title="Select store"
                 visible={showWarehousePicker}
                 handleClose={() => setShowWarehousePicker(false)}
                 onRequestClose={() => setShowWarehousePicker(false)}
             >
                 <View style={{ padding: 16, paddingBottom: 0 }}>
                     <TextInput
-                        placeholder="Search warehouses..."
+                        placeholder="Search stores..."
                         placeholderTextColor={colors.placeholder}
                         value={warehouseSearch}
                         onChangeText={setWarehouseSearch}

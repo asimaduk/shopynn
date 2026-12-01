@@ -613,6 +613,12 @@ export const platformSettings = {
         axios.put('/platform-settings/momo-payment-charge', body).then((res) => getData(res)),
 };
 
+export const platformAnnouncements = {
+    /** Active announcements for signed-in shop users (banner / critical modal). */
+    active: () =>
+        axios.get('/platform-announcements/active', { skipErrorAlert: true }).then((res) => getData(res)),
+};
+
 // —— Audit Logs ——
 export const auditLogs = {
     list: (params) => axios.get('/audit-logs', { params }).then((res) => getData(res)),

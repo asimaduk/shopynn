@@ -5,7 +5,9 @@ export const marketingTagTypes = [
 	'newsletterCampaigns',
 	'contactRequests',
 	'siteChats',
-	'broadcastAudience'
+	'broadcastAudience',
+	'platformAnnouncements',
+	'activePlatformAnnouncements'
 ] as const;
 
 export type NewsletterSubscriber = {
@@ -87,13 +89,25 @@ export type SiteChatSessionDetail = SiteChatSessionRow & {
 	replied_at?: string | null;
 };
 
+export type BroadcastAudienceId =
+	| 'myself'
+	| 'all'
+	| 'inactive_quiet'
+	| 'inactive_never_activated'
+	| 'inactive_expired_recent'
+	| 'inactive_expiring_soon'
+	| 'inactive_cold_login'
+	| 'inactive_all';
+
 export type BroadcastAudienceCounts = {
-	audience: 'myself' | 'all';
+	audience: BroadcastAudienceId | string;
 	recipients: number;
+	shops?: number;
 	push: number;
 	email: number;
 	sms: number;
 	sms_configured: boolean;
+	audiences?: { id: string; label: string; needsConfirm?: boolean }[];
 };
 
 export type BroadcastChannelResult = {
@@ -104,12 +118,55 @@ export type BroadcastChannelResult = {
 };
 
 export type BroadcastSendResult = {
-	audience: 'myself' | 'all';
+	audience: BroadcastAudienceId | string;
 	recipients: number;
 	push: BroadcastChannelResult;
 	email: BroadcastChannelResult;
 	sms: BroadcastChannelResult;
 	in_app: { created: number };
+};
+
+export type AnnouncementImageSpec = {
+	width: number;
+	height: number;
+	label: string;
+	aspect?: string;
+};
+
+export type PlatformAnnouncement = {
+	id: string;
+	title: string;
+	body: string | null;
+	severity: 'info' | 'critical' | string;
+	status: 'draft' | 'published' | 'archived' | string;
+	cta_label: string | null;
+	cta_url: string | null;
+	web_image_key: string | null;
+	mobile_image_key: string | null;
+	dismissible: boolean;
+	starts_at: string;
+	ends_at: string | null;
+	published_at: string | null;
+	created_at: string;
+	updated_at: string;
+	image_specs?: {
+		web: AnnouncementImageSpec;
+		mobile: AnnouncementImageSpec;
+	};
+};
+
+export type PlatformAnnouncementInput = {
+	title: string;
+	body?: string | null;
+	severity?: 'info' | 'critical' | string;
+	status?: 'draft' | 'published' | 'archived' | string;
+	cta_label?: string | null;
+	cta_url?: string | null;
+	web_image_key?: string | null;
+	mobile_image_key?: string | null;
+	dismissible?: boolean;
+	starts_at?: string | null;
+	ends_at?: string | null;
 };
 
 const MarketingApi = api
@@ -246,10 +303,10 @@ const MarketingApi = api
 				}),
 				invalidatesTags: ['siteChats']
 			}),
-			getBroadcastAudience: build.query<BroadcastAudienceCounts, { audience?: 'myself' | 'all' } | void>({
+			getBroadcastAudience: build.query<BroadcastAudienceCounts, { audience?: BroadcastAudienceId | string } | void>({
 				query: (arg) => ({
 					url: '/api/broadcasts/audience',
-					params: { audience: arg?.audience === 'all' ? 'all' : 'myself' }
+					params: { audience: arg?.audience || 'myself' }
 				}),
 				providesTags: ['broadcastAudience']
 			}),
@@ -259,7 +316,7 @@ const MarketingApi = api
 					title: string;
 					body: string;
 					channels: { push?: boolean; email?: boolean; sms?: boolean };
-					audience: 'myself' | 'all';
+					audience: BroadcastAudienceId | string;
 					confirm_all?: boolean;
 					create_in_app?: boolean;
 				}
@@ -270,6 +327,58 @@ const MarketingApi = api
 					body
 				}),
 				invalidatesTags: ['broadcastAudience']
+			}),
+			getPlatformAnnouncements: build.query<
+				{
+					announcements: PlatformAnnouncement[];
+					image_specs: { web: AnnouncementImageSpec; mobile: AnnouncementImageSpec };
+				},
+				{ status?: string } | void
+			>({
+				query: (arg) => ({
+					url: '/api/platform-announcements',
+					params: arg && typeof arg === 'object' ? arg : undefined
+				}),
+				providesTags: ['platformAnnouncements']
+			}),
+			getActivePlatformAnnouncements: build.query<
+				{
+					announcements: PlatformAnnouncement[];
+					image_specs: { web: AnnouncementImageSpec; mobile: AnnouncementImageSpec };
+				},
+				void
+			>({
+				query: () => ({ url: '/api/platform-announcements/active' }),
+				providesTags: ['activePlatformAnnouncements']
+			}),
+			createPlatformAnnouncement: build.mutation<PlatformAnnouncement, PlatformAnnouncementInput>({
+				query: (body) => ({
+					url: '/api/platform-announcements',
+					method: 'POST',
+					body
+				}),
+				invalidatesTags: ['platformAnnouncements', 'activePlatformAnnouncements']
+			}),
+			updatePlatformAnnouncement: build.mutation<
+				PlatformAnnouncement,
+				{ id: string; body: Partial<PlatformAnnouncementInput> }
+			>({
+				query: ({ id, body }) => ({
+					url: `/api/platform-announcements/${id}`,
+					method: 'PUT',
+					body
+				}),
+				invalidatesTags: ['platformAnnouncements', 'activePlatformAnnouncements']
+			}),
+			uploadPlatformAnnouncementImage: build.mutation<
+				{ key: string; target: string; required: AnnouncementImageSpec },
+				FormData
+			>({
+				query: (body) => ({
+					url: '/api/platform-announcements/upload-image',
+					method: 'POST',
+					body
+				})
 			})
 		}),
 		overrideExisting: false
@@ -296,5 +405,10 @@ export const {
 	useUpdateSiteChatMutation,
 	useReplyToSiteChatMutation,
 	useGetBroadcastAudienceQuery,
-	useSendBroadcastMutation
+	useSendBroadcastMutation,
+	useGetPlatformAnnouncementsQuery,
+	useGetActivePlatformAnnouncementsQuery,
+	useCreatePlatformAnnouncementMutation,
+	useUpdatePlatformAnnouncementMutation,
+	useUploadPlatformAnnouncementImageMutation
 } = MarketingApi;

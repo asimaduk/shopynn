@@ -335,6 +335,7 @@ export async function createTransferRecipient(opts) {
     } = opts;
 
     if (!PAYSTACK_SECRET) {
+        assertStubTransfersAllowed("transfer recipient");
         return {
             recipient_code: `RCP_STUB_${Date.now()}`,
             details: { account_number: momo_number || bank_account_number },
@@ -372,11 +373,23 @@ export async function createTransferRecipient(opts) {
  * Initiate a transfer from Paystack balance to a recipient.
  * @returns {Promise<{ transfer_code: string, reference: string, status: string, message?: string }>}
  */
+function assertStubTransfersAllowed(action = "transfer") {
+    const allowStub =
+        process.env.PAYSTACK_ALLOW_STUB === "true" ||
+        (process.env.NODE_ENV !== "production" && process.env.PAYSTACK_AUTO_WITHDRAWAL_STUB === "true");
+    if (!allowStub) {
+        throw new Error(
+            `Paystack is not configured; refusing stub ${action} outside an explicit allow-stub environment.`
+        );
+    }
+}
+
 export async function initiateTransfer(opts) {
     const { amount, recipient_code, reference, reason = "Order revenue payout" } = opts;
     const amountInMinor = Math.round(Number(amount) * 100);
 
     if (!PAYSTACK_SECRET) {
+        assertStubTransfersAllowed("transfer");
         return {
             transfer_code: `TRF_STUB_${Date.now()}`,
             reference: reference || `stub_${Date.now()}`,
@@ -410,6 +423,7 @@ export async function initiateTransfer(opts) {
  */
 export async function verifyTransfer(referenceOrCode) {
     if (!PAYSTACK_SECRET) {
+        assertStubTransfersAllowed("transfer verify");
         return { status: "success", reference: referenceOrCode, transfer_code: referenceOrCode };
     }
     const data = await paystackRequest(`/transfer/verify/${encodeURIComponent(referenceOrCode)}`);
@@ -466,8 +480,28 @@ export function getMinWithdrawalAmount() {
     return Number.isFinite(n) && n > 0 ? n : 1;
 }
 
+/** Per-request max. 0 / unset = no max beyond available balance. */
+export function getMaxWithdrawalAmount() {
+    const raw = process.env.PAYSTACK_MAX_WITHDRAWAL_GHS;
+    if (raw == null || String(raw).trim() === "") return null;
+    const n = Number(raw);
+    return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+export function getWithdrawalLimits() {
+    return {
+        min_amount: getMinWithdrawalAmount(),
+        max_amount: getMaxWithdrawalAmount(),
+        currency: "GHS",
+        auto_withdrawal: isAutoWithdrawalEnabled(),
+    };
+}
+
+/**
+ * Merchant self-serve instant Paystack send. Default OFF — withdrawals stay `requested`
+ * until system ops approve. Opt in only with PAYSTACK_AUTO_WITHDRAWAL=true.
+ */
 export function isAutoWithdrawalEnabled() {
-    if (process.env.PAYSTACK_AUTO_WITHDRAWAL === "false") return false;
-    return isPaystackConfigured() || process.env.PAYSTACK_AUTO_WITHDRAWAL_STUB === "true";
+    return process.env.PAYSTACK_AUTO_WITHDRAWAL === "true";
 }
 

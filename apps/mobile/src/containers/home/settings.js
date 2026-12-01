@@ -71,7 +71,7 @@ const SETTINGS_ITEMS = [
     { section: 'People', title: 'Users', subtitle: 'Create, edit, disable users and assign roles', screen: 'Users', icon: 'user-cog', iconColor: '#6366f1' },
     { section: 'Expenses', title: 'Expenses', subtitle: 'Track business expenses', screen: 'Expenditures', icon: 'wallet', iconColor: '#ef4444' },
     { section: 'Setups', title: 'Go live checklist', subtitle: 'Empty shop → first sale in ~15 min', screen: 'GoLiveWizard', icon: 'rocket', iconColor: '#0ea5e9' },
-    { section: 'Setups', title: 'Stores / Branches', subtitle: 'Manage storage locations', screen: 'Warehouses', icon: 'store', iconColor: '#10b981' },
+    { section: 'Setups', title: 'Stores', subtitle: 'Manage store locations', screen: 'Warehouses', icon: 'store', iconColor: '#10b981' },
     { section: 'Setups', title: 'Suppliers', subtitle: 'Manage supplier information', screen: 'Suppliers', icon: 'truck', iconColor: '#f59e0b' },
     { section: 'Setups', title: 'Invoice & Receipt', subtitle: 'Invoice/receipt details and thermal print agent', screen: 'InvoiceReceiptSettings', icon: 'file-text', iconColor: config.THEME_COLOR },
     { section: 'Setups', title: 'Export products', subtitle: 'Download your catalog as CSV', screen: 'DataExportBackup', icon: 'file-spreadsheet', iconColor: '#10b981' },
@@ -1157,8 +1157,8 @@ const Settings = ({ navigation, route }) => {
                                                 <Lucide name="store" color="#10b981" size={20} />
                                             </View>
                                             <View style={styles.menuContent}>
-                                                <AppText label={'Stores / Branches'} variant={2} color={colors.text} fontSize={15} />
-                                                <AppText label={'Manage storage locations'} variant={2} color={colors.textTertiary} fontSize={12} style={{ marginTop: 2 }} />
+                                                <AppText label={'Stores'} variant={2} color={colors.text} fontSize={15} />
+                                                <AppText label={'Manage store locations'} variant={2} color={colors.textTertiary} fontSize={12} style={{ marginTop: 2 }} />
                                             </View>
                                             {renderPlanGateTrailing(warehousesAccess)}
                                         </TouchableOpacity>

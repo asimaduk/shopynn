@@ -11,14 +11,21 @@ import Typography from '@mui/material/Typography';
 import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
 import Divider from '@mui/material/Divider';
-import LinearProgress from '@mui/material/LinearProgress';
 import dynamic from 'next/dynamic';
 import FuseSvgIcon from '@fuse/core/FuseSvgIcon';
 import Link from 'next/link';
 import { ApexOptions } from 'apexcharts';
 import { useGetDashboardQuery, useGetExpiringQuery, useGetLowStockQuery } from './MobileDashboardApi';
+import { useGetOutstandingArQuery, useGetOutstandingApQuery } from '../../trading/TradingApi';
+import { useGetCashbookQuery, useGetTopProductsQuery } from '../../reports/ReportsApi';
+import { useGetPendingPosMomoPaymentsQuery } from '../../billing/SubscriptionApi';
 import { formatGhsCurrency } from './daily-sales/formatGhsCurrency';
 import useThemeMediaQuery from '@fuse/hooks/useThemeMediaQuery';
+import useUser from '@auth/useUser';
+import { hasFeatureAndPermission, hasPermissionCodes } from '@auth/permissions';
+import { useAppSelector } from 'src/store/hooks';
+import { selectPendingSales } from '../../trading/pending/pendingSalesSlice';
+import { getApiDateRange } from '../../reports/reportDateRange';
 
 const ReactApexChart = dynamic(() => import('react-apexcharts'), { ssr: false });
 
@@ -33,10 +40,29 @@ const Root = styled(FusePageSimple)(({ theme }) => ({
  * Shopynn - Admin Dashboard
  */
 function AnalyticsDashboardApp() {
+	const { data: user } = useUser();
+	const isMobile = useThemeMediaQuery((theme) => theme.breakpoints.down('lg'));
+	const weekRange = React.useMemo(() => getApiDateRange('last_7_days'), []);
+
+	const canViewAr = hasPermissionCodes(user, 'sales.view');
+	const canViewAp = hasPermissionCodes(user, 'purchases.view');
+	const canViewCashbook = hasFeatureAndPermission(user, 'reports.view', undefined, 'reports.view');
+	const canViewTopSellers = hasPermissionCodes(user, 'sales.view');
+	const canViewPendingMomo = hasFeatureAndPermission(user, 'payments.view', undefined, 'payments.view');
+
 	const { data: dash, isLoading } = useGetDashboardQuery({ recentLimit: 5 });
 	const { data: lowStock = [], isFetching: lowStockLoading } = useGetLowStockQuery();
 	const { data: expiring = [], isFetching: expiringLoading } = useGetExpiringQuery({ days: 30 });
-	const isMobile = useThemeMediaQuery((theme) => theme.breakpoints.down('lg'));
+	const { data: arData } = useGetOutstandingArQuery({ group_by: 'customer' }, { skip: !canViewAr });
+	const { data: apData } = useGetOutstandingApQuery({ group_by: 'supplier' }, { skip: !canViewAp });
+	const { data: cashbook } = useGetCashbookQuery(undefined, { skip: !canViewCashbook });
+	const { data: topProductsRaw = [], isFetching: topLoading } = useGetTopProductsQuery(weekRange, {
+		skip: !canViewTopSellers
+	});
+	const { data: pendingMomo = [] } = useGetPendingPosMomoPaymentsQuery(undefined, {
+		skip: !canViewPendingMomo
+	});
+	const pendingSales = useAppSelector(selectPendingSales);
 
 	if (isLoading && !dash) {
 		return <FuseLoading />;
@@ -57,13 +83,36 @@ function AnalyticsDashboardApp() {
 	const highStock = Number(dash?.stockStatus?.highStockTotal ?? 0);
 	const nearLow = Number(dash?.stockStatus?.nearLowTotal ?? 0);
 	const low = Number(dash?.stockStatus?.lowStockTotal ?? 0);
-	const lowStockPressurePct = activeProducts > 0 ? Math.min(100, ((nearLow + low) / activeProducts) * 100) : 0;
-	const healthyStockPct = activeProducts > 0 ? Math.max(0, Math.min(100, (highStock / activeProducts) * 100)) : 0;
-	const profitMarginPct = totalSales > 0 ? (netProfit / totalSales) * 100 : 0;
-	const expenseToSalesPct = totalSales > 0 ? (totalExpenses / totalSales) * 100 : 0;
-	const totalCostBase = totalPurchases + totalExpenses;
 
 	const last7 = Array.isArray(dash?.sales?.last7DaysByDay) ? dash.sales.last7DaysByDay : [];
+	const todayKey = new Date().toISOString().slice(0, 10);
+	const todayRow = last7.find((d: any) => String(d?.date ?? '').slice(0, 10) === todayKey);
+	const todaySales = Number(todayRow?.total ?? 0);
+	const todaySalesCount = Number(todayRow?.count ?? 0);
+	const monthSales = Number(dash?.sales?.monthRevenue ?? 0);
+	const monthSalesCount = Number(dash?.sales?.monthCount ?? 0);
+	const weekSales = last7.reduce((sum: number, d: any) => sum + Number(d?.total ?? d?.value ?? 0), 0);
+	const reorderCount = Array.isArray(lowStock) ? lowStock.length : Number(dash?.products?.lowStockCount ?? low);
+	const expiringCount = Array.isArray(expiring) ? expiring.length : Number(dash?.products?.expiringSoonCount ?? 0);
+	const attentionCount = reorderCount + expiringCount;
+
+	const customersOwed = Number(arData?.total_outstanding ?? 0);
+	const debtorCount = Number(arData?.count ?? (Array.isArray(arData?.customers) ? arData.customers.length : 0));
+	const suppliersOwed = Number(apData?.total_outstanding ?? 0);
+	const creditorCount = Number(apData?.count ?? (Array.isArray(apData?.suppliers) ? apData.suppliers.length : 0));
+
+	const wallets = Array.isArray(cashbook?.wallets) ? cashbook.wallets : [];
+	const cashOnHand = wallets.reduce((sum: number, w: any) => sum + Number(w?.balance ?? 0), 0);
+	const tillBalance = Number(wallets.find((w: any) => String(w?.method).toLowerCase() === 'cash')?.balance ?? 0);
+	const momoBalance = Number(wallets.find((w: any) => String(w?.method).toLowerCase() === 'momo')?.balance ?? 0);
+	const bankBalance = Number(wallets.find((w: any) => String(w?.method).toLowerCase() === 'bank')?.balance ?? 0);
+
+	const pendingSalesCount = Array.isArray(pendingSales) ? pendingSales.length : 0;
+	const pendingMomoCount = Array.isArray(pendingMomo) ? pendingMomo.length : 0;
+	const unfinishedCount = pendingSalesCount + pendingMomoCount;
+
+	const topProducts = Array.isArray(topProductsRaw) ? topProductsRaw.slice(0, 5) : [];
+
 	const chartCategories = last7.map((d: any) => {
 		const dt = d?.date ? new Date(d.date) : null;
 		if (!dt || Number.isNaN(dt.getTime())) return String(d?.label ?? '');
@@ -105,48 +154,334 @@ function AnalyticsDashboardApp() {
 							<Paper className="p-5 rounded-xl shadow-sm border-l-4 border-green-500">
 								<Box className="flex items-start justify-between gap-2">
 									<Box>
-										<Typography variant="caption" color="text.secondary">Total Sales</Typography>
-										<Typography className="text-2xl font-semibold mt-1">{formatGhsCurrency(totalSales, 2, 2)}</Typography>
+										<Typography variant="caption" color="text.secondary">
+											Total Sales
+										</Typography>
+										<Typography className="text-2xl font-semibold mt-1">
+											{formatGhsCurrency(totalSales, 2, 2)}
+										</Typography>
 									</Box>
-									<FuseSvgIcon size={18} color="success">heroicons-solid:arrow-trending-up</FuseSvgIcon>
+									<FuseSvgIcon size={18} color="success">
+										heroicons-solid:arrow-trending-up
+									</FuseSvgIcon>
 								</Box>
 								<Chip size="small" className="mt-3" color="success" label="Sales" />
 							</Paper>
 							{showFinancials && (
-							<>
-							<Paper className="p-5 rounded-xl shadow-sm border-l-4 border-blue-500">
-								<Typography variant="caption" color="text.secondary">Total Purchases</Typography>
-								<Typography className="text-2xl font-semibold mt-1">{formatGhsCurrency(totalPurchases, 2, 2)}</Typography>
-								<Chip size="small" className="mt-3" color="primary" label="Purchases" />
-							</Paper>
-							<Paper className="p-5 rounded-xl shadow-sm border-l-4 border-amber-500">
-								<Typography variant="caption" color="text.secondary">Expenditures</Typography>
-								<Typography className="text-2xl font-semibold mt-1">{formatGhsCurrency(totalExpenses, 2, 2)}</Typography>
-								<Chip size="small" className="mt-3" color="warning" label="Expenses" />
-							</Paper>
-							<Paper className="p-5 rounded-xl shadow-sm border-l-4 border-slate-400">
-								<Box className="flex items-start justify-between gap-2">
-									<Box>
-										<Typography variant="caption" color="text.secondary">Net profit</Typography>
-										<Typography className="text-2xl font-semibold mt-1">{formatGhsCurrency(netProfit, 2, 2)}</Typography>
-										<Typography variant="caption" color="text.secondary" className="block mt-1">
-											Gross {formatGhsCurrency(grossProfit, 2, 2)} − expenses
+								<>
+									<Paper className="p-5 rounded-xl shadow-sm border-l-4 border-blue-500">
+										<Typography variant="caption" color="text.secondary">
+											Total Purchases
 										</Typography>
-									</Box>
-									<FuseSvgIcon size={18} color={netProfit >= 0 ? 'success' : 'error'}>
-										{netProfit >= 0 ? 'heroicons-solid:arrow-trending-up' : 'heroicons-solid:arrow-trending-down'}
-									</FuseSvgIcon>
+										<Typography className="text-2xl font-semibold mt-1">
+											{formatGhsCurrency(totalPurchases, 2, 2)}
+										</Typography>
+										<Chip size="small" className="mt-3" color="primary" label="Purchases" />
+									</Paper>
+									<Paper className="p-5 rounded-xl shadow-sm border-l-4 border-amber-500">
+										<Typography variant="caption" color="text.secondary">
+											Expenditures
+										</Typography>
+										<Typography className="text-2xl font-semibold mt-1">
+											{formatGhsCurrency(totalExpenses, 2, 2)}
+										</Typography>
+										<Chip size="small" className="mt-3" color="warning" label="Expenses" />
+									</Paper>
+									<Paper className="p-5 rounded-xl shadow-sm border-l-4 border-slate-400">
+										<Box className="flex items-start justify-between gap-2">
+											<Box>
+												<Typography variant="caption" color="text.secondary">
+													Net profit
+												</Typography>
+												<Typography className="text-2xl font-semibold mt-1">
+													{formatGhsCurrency(netProfit, 2, 2)}
+												</Typography>
+												<Typography variant="caption" color="text.secondary" className="block mt-1">
+													Gross {formatGhsCurrency(grossProfit, 2, 2)} − expenses
+												</Typography>
+											</Box>
+											<FuseSvgIcon size={18} color={netProfit >= 0 ? 'success' : 'error'}>
+												{netProfit >= 0
+													? 'heroicons-solid:arrow-trending-up'
+													: 'heroicons-solid:arrow-trending-down'}
+											</FuseSvgIcon>
+										</Box>
+										<Chip
+											size="small"
+											className="mt-3"
+											variant={netProfit >= 0 ? 'filled' : 'outlined'}
+											color={netProfit >= 0 ? 'success' : 'error'}
+											label={netProfit >= 0 ? 'Healthy' : 'Needs attention'}
+										/>
+									</Paper>
+								</>
+							)}
+						</div>
+
+						{/* Money in / out / on hand */}
+						{(canViewAr || canViewAp || canViewCashbook) && (
+							<div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+								{canViewAr && (
+									<Paper className="p-5 rounded-xl shadow-sm">
+										<Box className="flex items-center justify-between gap-2">
+											<Typography className="text-base font-semibold">Customers owe you</Typography>
+											<Chip
+												size="small"
+												color={customersOwed > 0 ? 'warning' : 'success'}
+												variant={customersOwed > 0 ? 'filled' : 'outlined'}
+												label={
+													debtorCount === 1 ? '1 customer' : `${debtorCount.toLocaleString()} customers`
+												}
+											/>
+										</Box>
+										<Typography className="text-2xl font-semibold mt-3">
+											{formatGhsCurrency(customersOwed, 2, 2)}
+										</Typography>
+										<Typography variant="body2" color="text.secondary" className="mt-1">
+											Open credit / unpaid balances
+										</Typography>
+										<Button
+											component={Link}
+											href="/trading/sales/outstanding"
+											variant="text"
+											size="small"
+											className="mt-3 px-0"
+											endIcon={<FuseSvgIcon size={16}>heroicons-outline:arrow-right</FuseSvgIcon>}
+										>
+											Customer balances
+										</Button>
+									</Paper>
+								)}
+
+								{canViewAp && (
+									<Paper className="p-5 rounded-xl shadow-sm">
+										<Box className="flex items-center justify-between gap-2">
+											<Typography className="text-base font-semibold">You owe suppliers</Typography>
+											<Chip
+												size="small"
+												color={suppliersOwed > 0 ? 'warning' : 'default'}
+												variant={suppliersOwed > 0 ? 'filled' : 'outlined'}
+												label={
+													creditorCount === 1
+														? '1 supplier'
+														: `${creditorCount.toLocaleString()} suppliers`
+												}
+											/>
+										</Box>
+										<Typography className="text-2xl font-semibold mt-3">
+											{formatGhsCurrency(suppliersOwed, 2, 2)}
+										</Typography>
+										<Typography variant="body2" color="text.secondary" className="mt-1">
+											Unpaid purchase balances
+										</Typography>
+										<Button
+											component={Link}
+											href="/trading/purchases/outstanding"
+											variant="text"
+											size="small"
+											className="mt-3 px-0"
+											endIcon={<FuseSvgIcon size={16}>heroicons-outline:arrow-right</FuseSvgIcon>}
+										>
+											Supplier balances
+										</Button>
+									</Paper>
+								)}
+
+								{canViewCashbook && (
+									<Paper className="p-5 rounded-xl shadow-sm">
+										<Box className="flex items-center justify-between gap-2">
+											<Typography className="text-base font-semibold">Cash on hand</Typography>
+											<Chip size="small" color="primary" variant="outlined" label="Wallets" />
+										</Box>
+										<Typography className="text-2xl font-semibold mt-3">
+											{formatGhsCurrency(cashOnHand, 2, 2)}
+										</Typography>
+										<Box className="mt-2 space-y-1">
+											<Typography variant="body2" color="text.secondary">
+												Till {formatGhsCurrency(tillBalance, 2, 2)} · MoMo{' '}
+												{formatGhsCurrency(momoBalance, 2, 2)} · Bank{' '}
+												{formatGhsCurrency(bankBalance, 2, 2)}
+											</Typography>
+										</Box>
+										<Button
+											component={Link}
+											href="/reports/cashbook"
+											variant="text"
+											size="small"
+											className="mt-3 px-0"
+											endIcon={<FuseSvgIcon size={16}>heroicons-outline:arrow-right</FuseSvgIcon>}
+										>
+											Cashbook
+										</Button>
+									</Paper>
+								)}
+							</div>
+						)}
+
+						{/* Unfinished work */}
+						<Paper className="p-5 rounded-xl shadow-sm">
+							<Box className="flex flex-wrap items-center justify-between gap-2">
+								<Box>
+									<Typography className="text-base font-semibold">Unfinished work</Typography>
+									<Typography variant="body2" color="text.secondary">
+										{unfinishedCount > 0
+											? `${unfinishedCount} item${unfinishedCount === 1 ? '' : 's'} waiting`
+											: 'Nothing parked right now'}
+									</Typography>
 								</Box>
 								<Chip
 									size="small"
-									className="mt-3"
-									variant={netProfit >= 0 ? 'filled' : 'outlined'}
-									color={netProfit >= 0 ? 'success' : 'error'}
-									label={netProfit >= 0 ? 'Healthy' : 'Needs attention'}
+									color={unfinishedCount > 0 ? 'warning' : 'success'}
+									variant={unfinishedCount > 0 ? 'filled' : 'outlined'}
+									label={unfinishedCount > 0 ? 'Action needed' : 'Clear'}
 								/>
+							</Box>
+							<div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+								<Box className="flex items-center justify-between gap-3 rounded-lg border border-divider p-3">
+									<Box>
+										<Typography className="font-medium">Pending sales</Typography>
+										<Typography variant="body2" color="text.secondary">
+											{pendingSalesCount === 1
+												? '1 draft waiting to upload'
+												: `${pendingSalesCount} drafts waiting to upload`}
+										</Typography>
+									</Box>
+									<Button component={Link} href="/trading/pending" size="small" variant="outlined">
+										Open
+									</Button>
+								</Box>
+								<Box className="flex items-center justify-between gap-3 rounded-lg border border-divider p-3">
+									<Box>
+										<Typography className="font-medium">Pending MoMo</Typography>
+										<Typography variant="body2" color="text.secondary">
+											{canViewPendingMomo
+												? pendingMomoCount === 1
+													? '1 payment parked'
+													: `${pendingMomoCount} payments parked`
+												: 'Not available on your role'}
+										</Typography>
+									</Box>
+									{canViewPendingMomo ? (
+										<Button
+											component={Link}
+											href="/trading/pos-momo-payments"
+											size="small"
+											variant="outlined"
+										>
+											Open
+										</Button>
+									) : null}
+								</Box>
+							</div>
+						</Paper>
+
+						{/* Everyday shop snapshot */}
+						<div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+							<Paper className="p-5 rounded-xl shadow-sm">
+								<Box className="flex items-center justify-between gap-2">
+									<Typography className="text-base font-semibold">Today</Typography>
+									<Chip
+										size="small"
+										color={todaySalesCount > 0 ? 'success' : 'default'}
+										variant={todaySalesCount > 0 ? 'filled' : 'outlined'}
+										label={
+											todaySalesCount === 1
+												? '1 sale'
+												: `${todaySalesCount.toLocaleString()} sales`
+										}
+									/>
+								</Box>
+								<Typography className="text-2xl font-semibold mt-3">
+									{formatGhsCurrency(todaySales, 2, 2)}
+								</Typography>
+								<Typography variant="body2" color="text.secondary" className="mt-1">
+									Money taken in sales today
+								</Typography>
+								<Button
+									component={Link}
+									href="/dashboards/analytics/daily-sales"
+									variant="text"
+									size="small"
+									className="mt-3 px-0"
+									endIcon={<FuseSvgIcon size={16}>heroicons-outline:arrow-right</FuseSvgIcon>}
+								>
+									Daily sales
+								</Button>
 							</Paper>
-							</>
-							)}
+
+							<Paper className="p-5 rounded-xl shadow-sm">
+								<Box className="flex items-center justify-between gap-2">
+									<Typography className="text-base font-semibold">This month</Typography>
+									<Chip
+										size="small"
+										color="primary"
+										variant="outlined"
+										label={
+											monthSalesCount === 1
+												? '1 sale'
+												: `${monthSalesCount.toLocaleString()} sales`
+										}
+									/>
+								</Box>
+								<Typography className="text-2xl font-semibold mt-3">
+									{formatGhsCurrency(monthSales, 2, 2)}
+								</Typography>
+								<Typography variant="body2" color="text.secondary" className="mt-1">
+									Last 7 days: {formatGhsCurrency(weekSales, 2, 2)}
+								</Typography>
+								<Button
+									component={Link}
+									href="/trading/sales"
+									variant="text"
+									size="small"
+									className="mt-3 px-0"
+									endIcon={<FuseSvgIcon size={16}>heroicons-outline:arrow-right</FuseSvgIcon>}
+								>
+									All sales
+								</Button>
+							</Paper>
+
+							<Paper className="p-5 rounded-xl shadow-sm">
+								<Box className="flex items-center justify-between gap-2">
+									<Typography className="text-base font-semibold">Needs attention</Typography>
+									<Chip
+										size="small"
+										color={attentionCount > 0 ? 'warning' : 'success'}
+										variant={attentionCount > 0 ? 'filled' : 'outlined'}
+										label={attentionCount > 0 ? `${attentionCount} items` : 'All clear'}
+									/>
+								</Box>
+								<Box className="mt-3 space-y-2">
+									<Box className="flex items-center justify-between gap-2">
+										<Typography variant="body2" color="text.secondary">
+											Below reorder point
+										</Typography>
+										<Typography className="font-semibold">{reorderCount.toLocaleString()}</Typography>
+									</Box>
+									<Box className="flex items-center justify-between gap-2">
+										<Typography variant="body2" color="text.secondary">
+											Expiring in 30 days
+										</Typography>
+										<Typography className="font-semibold">{expiringCount.toLocaleString()}</Typography>
+									</Box>
+									<Box className="flex items-center justify-between gap-2">
+										<Typography variant="body2" color="text.secondary">
+											Near low stock
+										</Typography>
+										<Typography className="font-semibold">{nearLow.toLocaleString()}</Typography>
+									</Box>
+								</Box>
+								<Button
+									component={Link}
+									href="/inventory/reorder"
+									variant="text"
+									size="small"
+									className="mt-3 px-0"
+									endIcon={<FuseSvgIcon size={16}>heroicons-outline:arrow-right</FuseSvgIcon>}
+								>
+									Review stock
+								</Button>
+							</Paper>
 						</div>
 
 						{/* Sales chart */}
@@ -154,7 +489,9 @@ function AnalyticsDashboardApp() {
 							<Box className="flex items-center justify-between gap-3">
 								<Box>
 									<Typography className="text-lg font-semibold">Sales (last 7 days)</Typography>
-									<Typography variant="body2" color="text.secondary">Trend overview</Typography>
+									<Typography variant="body2" color="text.secondary">
+										Trend overview
+									</Typography>
 								</Box>
 								<Button
 									component={Link}
@@ -170,31 +507,96 @@ function AnalyticsDashboardApp() {
 							</Box>
 						</Paper>
 
+						{/* Best sellers */}
+						{canViewTopSellers && (
+							<Paper className="p-5 rounded-xl shadow-sm">
+								<Box className="flex items-center justify-between gap-3">
+									<Box>
+										<Typography className="text-lg font-semibold">Best sellers this week</Typography>
+										<Typography variant="body2" color="text.secondary">
+											Top products by revenue (last 7 days)
+										</Typography>
+									</Box>
+									<Button component={Link} href="/reports/top-products" variant="text">
+										Full report
+									</Button>
+								</Box>
+								<Divider className="my-4" />
+								{topLoading ? (
+									<Typography variant="body2" color="text.secondary">
+										Loading…
+									</Typography>
+								) : topProducts.length === 0 ? (
+									<Typography variant="body2" color="text.secondary">
+										No sales in the last 7 days yet.
+									</Typography>
+								) : (
+									topProducts.map((item: any, index: number) => (
+										<Box
+											key={String(item?.product_id ?? item?.sku ?? item?.product_name ?? index)}
+											className="flex items-center justify-between gap-3 py-2"
+										>
+											<Box className="min-w-0 flex items-center gap-3">
+												<Chip size="small" label={`#${index + 1}`} variant="outlined" />
+												<Box className="min-w-0">
+													<Typography className="font-medium truncate">
+														{item?.product_name ?? '—'}
+													</Typography>
+													<Typography variant="body2" color="text.secondary" className="truncate">
+														{[
+															item?.sku,
+															item?.units_sold != null
+																? `${Number(item.units_sold).toLocaleString()} sold`
+																: null
+														]
+															.filter(Boolean)
+															.join(' · ')}
+													</Typography>
+												</Box>
+											</Box>
+											<Typography className="font-semibold shrink-0">
+												{formatGhsCurrency(Number(item?.total_revenue ?? 0), 2, 2)}
+											</Typography>
+										</Box>
+									))
+								)}
+							</Paper>
+						)}
+
 						{/* Stock valuation + status */}
 						<div className={`grid grid-cols-1 gap-4 ${showFinancials ? 'lg:grid-cols-2' : ''}`}>
 							{showFinancials && (
-							<Paper className="p-5 rounded-xl shadow-sm">
-								<Box className="flex items-center justify-between">
-									<Box>
-										<Typography className="text-lg font-semibold">Stock valuation</Typography>
-										<Typography variant="body2" color="text.secondary">Inventory at cost (actual cost × qty)</Typography>
+								<Paper className="p-5 rounded-xl shadow-sm">
+									<Box className="flex items-center justify-between">
+										<Box>
+											<Typography className="text-lg font-semibold">Stock valuation</Typography>
+											<Typography variant="body2" color="text.secondary">
+												Inventory at cost (actual cost × qty)
+											</Typography>
+										</Box>
+										<Chip
+											size="small"
+											color="primary"
+											variant="outlined"
+											label={`${activeProducts} products`}
+										/>
 									</Box>
-									<Chip size="small" color="primary" variant="outlined" label={`${activeProducts} products`} />
-								</Box>
-								<Typography className="text-3xl font-semibold mt-4">
-									{formatGhsCurrency(stockValue, 2, 2)}
-								</Typography>
-								<Typography variant="body2" color="text.secondary" className="mt-2">
-									Avg per product: {formatGhsCurrency(avgValuePerProduct, 2, 2)}
-								</Typography>
-							</Paper>
+									<Typography className="text-3xl font-semibold mt-4">
+										{formatGhsCurrency(stockValue, 2, 2)}
+									</Typography>
+									<Typography variant="body2" color="text.secondary" className="mt-2">
+										Avg per product: {formatGhsCurrency(avgValuePerProduct, 2, 2)}
+									</Typography>
+								</Paper>
 							)}
 
 							<Paper className="p-5 rounded-xl shadow-sm">
 								<Box className="flex items-center justify-between">
 									<Box>
 										<Typography className="text-lg font-semibold">Stock status</Typography>
-										<Typography variant="body2" color="text.secondary">{activeProducts} active products</Typography>
+										<Typography variant="body2" color="text.secondary">
+											{activeProducts} active products
+										</Typography>
 									</Box>
 									<Button component={Link} href="/inventory/products" variant="text">
 										View inventory
@@ -202,8 +604,12 @@ function AnalyticsDashboardApp() {
 								</Box>
 								<Box className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
 									<Box className="p-3 rounded-lg bg-green-50 border border-green-200">
-										<Typography variant="caption" color="text.secondary">High stock</Typography>
-										<Typography className="text-xl font-semibold">{highStock.toLocaleString()}</Typography>
+										<Typography variant="caption" color="text.secondary">
+											High stock
+										</Typography>
+										<Typography className="text-xl font-semibold">
+											{highStock.toLocaleString()}
+										</Typography>
 										<Typography variant="caption" color="text.secondary">
 											{activeProducts > 0
 												? highStock > 0 && (highStock / activeProducts) * 100 < 1
@@ -213,7 +619,9 @@ function AnalyticsDashboardApp() {
 										</Typography>
 									</Box>
 									<Box className="p-3 rounded-lg bg-amber-50 border border-amber-200">
-										<Typography variant="caption" color="text.secondary">Near low</Typography>
+										<Typography variant="caption" color="text.secondary">
+											Near low
+										</Typography>
 										<Typography className="text-xl font-semibold">{nearLow.toLocaleString()}</Typography>
 										<Typography variant="caption" color="text.secondary">
 											{activeProducts > 0
@@ -224,7 +632,9 @@ function AnalyticsDashboardApp() {
 										</Typography>
 									</Box>
 									<Box className="p-3 rounded-lg bg-red-50 border border-red-200">
-										<Typography variant="caption" color="text.secondary">Low stock</Typography>
+										<Typography variant="caption" color="text.secondary">
+											Low stock
+										</Typography>
 										<Typography className="text-xl font-semibold">{low.toLocaleString()}</Typography>
 										<Typography variant="caption" color="text.secondary">
 											{activeProducts > 0
@@ -254,25 +664,36 @@ function AnalyticsDashboardApp() {
 								</Box>
 								<Divider className="my-4" />
 								{lowStock.slice(0, 4).map((item: any) => (
-									<Box key={String(item?.inventory_id ?? item?.id ?? item?.sku ?? item?.name)} className="flex items-center justify-between py-2">
+									<Box
+										key={String(item?.inventory_id ?? item?.id ?? item?.sku ?? item?.name)}
+										className="flex items-center justify-between py-2"
+									>
 										<Box className="min-w-0">
 											<Typography className="font-medium truncate">{item?.name ?? '—'}</Typography>
 											<Typography variant="body2" color="text.secondary" className="truncate">
 												{[
 													item?.warehouse_name,
 													item?.sku,
-													(item?.inventory ?? item?.current) != null ? `Stock: ${item?.inventory ?? item?.current}` : null,
-													(item?.minimum ?? item?.reorderAt) != null ? `Reorder at ${item?.minimum ?? item?.reorderAt}` : null
+													(item?.inventory ?? item?.current) != null
+														? `Stock: ${item?.inventory ?? item?.current}`
+														: null,
+													(item?.minimum ?? item?.reorderAt) != null
+														? `Reorder at ${item?.minimum ?? item?.reorderAt}`
+														: null
 												]
 													.filter(Boolean)
 													.join(' · ')}
 											</Typography>
 										</Box>
-										<FuseSvgIcon size={18} color="action">heroicons-outline:chevron-right</FuseSvgIcon>
+										<FuseSvgIcon size={18} color="action">
+											heroicons-outline:chevron-right
+										</FuseSvgIcon>
 									</Box>
 								))}
 								{!lowStockLoading && lowStock.length === 0 && (
-									<Typography variant="body2" color="text.secondary">No items below reorder point.</Typography>
+									<Typography variant="body2" color="text.secondary">
+										No items below reorder point.
+									</Typography>
 								)}
 							</Paper>
 
@@ -290,86 +711,33 @@ function AnalyticsDashboardApp() {
 								</Box>
 								<Divider className="my-4" />
 								{expiring.slice(0, 4).map((item: any) => (
-									<Box key={String(item?.id ?? item?.sku ?? item?.name)} className="flex items-center justify-between py-2">
+									<Box
+										key={String(item?.id ?? item?.sku ?? item?.name)}
+										className="flex items-center justify-between py-2"
+									>
 										<Box className="min-w-0">
 											<Typography className="font-medium truncate">{item?.name ?? '—'}</Typography>
 											<Typography variant="body2" color="text.secondary" className="truncate">
-												{[item?.sku, item?.expiryDate ? `Expires ${item.expiryDate}` : null, typeof item?.daysLeft === 'number' ? `${item.daysLeft}d` : null]
+												{[
+													item?.sku,
+													item?.expiryDate ? `Expires ${item.expiryDate}` : null,
+													typeof item?.daysLeft === 'number' ? `${item.daysLeft}d` : null
+												]
 													.filter(Boolean)
 													.join(' · ')}
 											</Typography>
 										</Box>
-										<FuseSvgIcon size={18} color="action">heroicons-outline:chevron-right</FuseSvgIcon>
+										<FuseSvgIcon size={18} color="action">
+											heroicons-outline:chevron-right
+										</FuseSvgIcon>
 									</Box>
 								))}
 								{!expiringLoading && expiring.length === 0 && (
-									<Typography variant="body2" color="text.secondary">No products expiring soon.</Typography>
+									<Typography variant="body2" color="text.secondary">
+										No products expiring soon.
+									</Typography>
 								)}
 							</Paper>
-						</div>
-						{/* Performance snapshot */}
-						<div className={`grid grid-cols-1 gap-4 ${showFinancials ? 'lg:grid-cols-3' : ''}`}>
-							{showFinancials && (
-							<Paper className="p-5 rounded-xl shadow-sm">
-								<Box className="flex items-center justify-between">
-									<Typography className="text-base font-semibold">Profitability</Typography>
-									<Chip
-										size="small"
-										color={profitMarginPct >= 20 ? 'success' : profitMarginPct >= 10 ? 'warning' : 'error'}
-										label={`${profitMarginPct.toFixed(1)}%`}
-									/>
-								</Box>
-								<Typography variant="body2" color="text.secondary" className="mt-3">
-									Net margin (gross profit minus expenses) vs total sales revenue.
-								</Typography>
-								<LinearProgress
-									variant="determinate"
-									value={Math.max(0, Math.min(100, profitMarginPct))}
-									color={profitMarginPct >= 20 ? 'success' : profitMarginPct >= 10 ? 'warning' : 'error'}
-									className="mt-4 h-8 rounded-full"
-								/>
-							</Paper>
-							)}
-							<Paper className="p-5 rounded-xl shadow-sm">
-								<Box className="flex items-center justify-between">
-									<Typography className="text-base font-semibold">Inventory health</Typography>
-									<Chip
-										size="small"
-										color={lowStockPressurePct <= 20 ? 'success' : lowStockPressurePct <= 40 ? 'warning' : 'error'}
-										label={`${(100 - lowStockPressurePct).toFixed(0)}% healthy`}
-									/>
-								</Box>
-								<Typography variant="body2" color="text.secondary" className="mt-3">
-									Share of products not under near-low or low pressure.
-								</Typography>
-								<LinearProgress
-									variant="determinate"
-									value={Math.max(0, Math.min(100, healthyStockPct))}
-									color={healthyStockPct >= 60 ? 'success' : healthyStockPct >= 40 ? 'warning' : 'error'}
-									className="mt-4 h-8 rounded-full"
-								/>
-							</Paper>
-							{showFinancials && (
-							<Paper className="p-5 rounded-xl shadow-sm">
-								<Box className="flex items-center justify-between">
-									<Typography className="text-base font-semibold">Cost efficiency</Typography>
-									<Chip
-										size="small"
-										color={expenseToSalesPct <= 20 ? 'success' : expenseToSalesPct <= 35 ? 'warning' : 'error'}
-										label={`${expenseToSalesPct.toFixed(1)}% expense ratio`}
-									/>
-								</Box>
-								<Typography variant="body2" color="text.secondary" className="mt-3">
-									Operational expenses compared to total sales.
-								</Typography>
-								<Typography className="text-xl font-semibold mt-4">
-									{formatGhsCurrency(totalCostBase, 2, 2)}
-								</Typography>
-								<Typography variant="caption" color="text.secondary">
-									Purchases + expenditures combined
-								</Typography>
-							</Paper>
-							)}
 						</div>
 					</div>
 				</div>

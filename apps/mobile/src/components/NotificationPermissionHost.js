@@ -1,6 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import NotificationPermissionSheet from './NotificationPermissionSheet';
-import { setNotificationSoftPromptPresenter } from '../utils/pushNotifications';
+import {
+	setNotificationSoftPromptOpen,
+	setNotificationSoftPromptPresenter,
+} from '../utils/pushNotifications';
 
 /**
  * Mount once near the app root so util code can show the custom soft prompt.
@@ -12,6 +15,7 @@ export default function NotificationPermissionHost() {
 
 	const finish = useCallback((enabled) => {
 		setVisible(false);
+		setNotificationSoftPromptOpen(false);
 		const onResult = onResultRef.current;
 		onResultRef.current = null;
 		onResult?.(enabled);
@@ -26,9 +30,13 @@ export default function NotificationPermissionHost() {
 				cancelLabel: request.cancelLabel,
 			});
 			onResultRef.current = request.onResult;
+			setNotificationSoftPromptOpen(true);
 			setVisible(true);
 		});
-		return () => setNotificationSoftPromptPresenter(null);
+		return () => {
+			setNotificationSoftPromptPresenter(null);
+			setNotificationSoftPromptOpen(false);
+		};
 	}, []);
 
 	return (

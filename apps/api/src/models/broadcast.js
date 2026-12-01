@@ -4,14 +4,61 @@ import { sendEmailService } from "../models/mail.js";
 import { renderEmail, signoff, textBlock } from "../services/emailLayout.js";
 import { sendSmsService, isSmsConfigured } from "../services/sms.js";
 import { createNotificationService } from "../models/notification.js";
+import {
+    getTenantStaffRecipients,
+    resolveEngagementAudienceTenantIds,
+} from "./tenantEngagement.js";
 
 const FCM_CHUNK = 450;
 
+export const BROADCAST_AUDIENCES = [
+    { id: "myself", label: "Myself only", needsConfirm: false },
+    { id: "all", label: "All active staff", needsConfirm: true },
+    {
+        id: "inactive_quiet",
+        label: "Inactive: went quiet (no sale 14d)",
+        needsConfirm: true,
+    },
+    {
+        id: "inactive_never_activated",
+        label: "Inactive: never activated",
+        needsConfirm: true,
+    },
+    {
+        id: "inactive_expired_recent",
+        label: "Inactive: recently expired",
+        needsConfirm: true,
+    },
+    {
+        id: "inactive_expiring_soon",
+        label: "At risk: expiring within 3 days",
+        needsConfirm: true,
+    },
+    {
+        id: "inactive_cold_login",
+        label: "Inactive: no login 14d",
+        needsConfirm: true,
+    },
+    {
+        id: "inactive_all",
+        label: "All inactive / at-risk shops",
+        needsConfirm: true,
+    },
+];
+
+const AUDIENCE_IDS = new Set(BROADCAST_AUDIENCES.map((a) => a.id));
+
+export function normalizeBroadcastAudience(raw) {
+    const audience = String(raw || "myself").trim().toLowerCase();
+    return AUDIENCE_IDS.has(audience) ? audience : "myself";
+}
+
 /**
- * @param {{ audience: 'myself' | 'all', user: { id: string } }} opts
+ * @param {{ audience: string, user: { id: string } }} opts
  */
 export async function getBroadcastAudienceService({ audience, user }) {
-    if (audience === "myself") {
+    const aud = normalizeBroadcastAudience(audience);
+    if (aud === "myself") {
         const r = await pool.query(
             `SELECT id, email, phone, fcm_token, tenant_id, first_name, last_name
              FROM users
@@ -21,38 +68,48 @@ export async function getBroadcastAudienceService({ audience, user }) {
         return r.rows;
     }
 
-    const r = await pool.query(
-        `SELECT id, email, phone, fcm_token, tenant_id, first_name, last_name
-         FROM users
-         WHERE deleted = false
-           AND is_active = true
-           AND coalesce(user_type, '') <> 'customer'`
-    );
-    return r.rows;
+    if (aud === "all") {
+        const r = await pool.query(
+            `SELECT id, email, phone, fcm_token, tenant_id, first_name, last_name
+             FROM users
+             WHERE deleted = false
+               AND is_active = true
+               AND coalesce(user_type, 0) <> 0`
+        );
+        return r.rows;
+    }
+
+    const tenantIds = await resolveEngagementAudienceTenantIds(aud);
+    return getTenantStaffRecipients(tenantIds || []);
 }
 
 export async function getBroadcastAudienceCountsService({ audience, user }) {
-    const rows = await getBroadcastAudienceService({ audience, user });
+    const aud = normalizeBroadcastAudience(audience);
+    const rows = await getBroadcastAudienceService({ audience: aud, user });
     let push = 0;
     let email = 0;
     let sms = 0;
+    const tenantIds = new Set();
     for (const row of rows) {
         if (String(row.fcm_token || "").trim()) push += 1;
         if (String(row.email || "").trim()) email += 1;
         if (String(row.phone || "").trim()) sms += 1;
+        if (row.tenant_id) tenantIds.add(String(row.tenant_id));
     }
     return {
-        audience,
+        audience: aud,
         recipients: rows.length,
+        shops: tenantIds.size,
         push,
         email,
         sms,
         sms_configured: isSmsConfigured(),
+        audiences: BROADCAST_AUDIENCES,
     };
 }
 
 /**
- * Platform broadcast: push / email / SMS to myself or all staff users.
+ * Platform broadcast: push / email / SMS to myself, all staff, or inactive segments.
  */
 export async function sendBroadcastService({
     audience = "myself",
@@ -74,7 +131,7 @@ export async function sendBroadcastService({
         throw new Error("Select at least one channel: push, email, or sms");
     }
 
-    const aud = audience === "all" ? "all" : "myself";
+    const aud = normalizeBroadcastAudience(audience);
     const recipients = await getBroadcastAudienceService({ audience: aud, user });
 
     const summary = {

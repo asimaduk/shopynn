@@ -22,7 +22,8 @@ import {
 	useListAdminWithdrawalRequestsQuery,
 	useApproveAdminSettlementMutation,
 	useRejectAdminSettlementMutation,
-	useMarkAdminSettlementPaidMutation
+	useMarkAdminSettlementPaidMutation,
+	useMarkAdminSettlementFailedMutation
 } from '../TenantsDirectoryApi';
 import { formatGhsCurrency } from '../../dashboards/analytics/daily-sales/formatGhsCurrency';
 import { formatDate } from '../../merchants/merchantFormatters';
@@ -32,7 +33,7 @@ import {
 	settlementStatusLabel
 } from '../../trading/order-settlements/settlementUtils';
 
-type QueueStatus = 'processing' | 'requested' | 'failed';
+type QueueStatus = 'requested' | 'processing' | 'pending' | 'failed';
 
 const QUEUES: {
 	id: QueueStatus;
@@ -43,22 +44,31 @@ const QUEUES: {
 	icon: string;
 }[] = [
 	{
+		id: 'requested',
+		label: 'Awaiting review',
+		hint: 'Needs ops approve / reject',
+		emptyTitle: 'Nothing waiting for review',
+		emptyBody:
+			'Merchant withdrawal requests land here. Approve to send via Paystack to the frozen payout destination, or reject with a reason.',
+		icon: 'heroicons-outline:clipboard-document-check'
+	},
+	{
 		id: 'processing',
 		label: 'Processing',
 		hint: 'Paystack transfer in flight',
 		emptyTitle: 'No transfers in progress',
 		emptyBody:
-			'When a merchant withdraws and auto-payout is on, requests appear here until Paystack confirms success or failure.',
+			'After ops approval, Paystack transfers appear here until the webhook confirms success or failure.',
 		icon: 'heroicons-outline:arrow-path'
 	},
 	{
-		id: 'requested',
-		label: 'Awaiting review',
-		hint: 'Needs your approve / reject',
-		emptyTitle: 'Nothing waiting for review',
+		id: 'pending',
+		label: 'Manual pay',
+		hint: 'Offline / mark paid',
+		emptyTitle: 'No manual payouts waiting',
 		emptyBody:
-			'Manual-approval withdrawals land here when auto-payout is off. Approve to send via Paystack, or reject with a reason.',
-		icon: 'heroicons-outline:clipboard-document-check'
+			'When Paystack is unavailable, approved withdrawals wait here for offline mark-paid with a reference.',
+		icon: 'heroicons-outline:banknotes'
 	},
 	{
 		id: 'failed',
@@ -66,13 +76,13 @@ const QUEUES: {
 		hint: 'Transfer failed',
 		emptyTitle: 'No failed withdrawals',
 		emptyBody:
-			'Failed Paystack transfers show here. Merchants can fix payout details and retry from Order Settlements.',
+			'Failed transfers show here. Ops can re-approve, or the merchant can fix details and re-queue from Order Settlements.',
 		icon: 'heroicons-outline:exclamation-triangle'
 	}
 ];
 
 function WithdrawalRequestsPageContent() {
-	const [statusFilter, setStatusFilter] = useState<QueueStatus>('processing');
+	const [statusFilter, setStatusFilter] = useState<QueueStatus>('requested');
 	const [payoutRefById, setPayoutRefById] = useState<Record<string, string>>({});
 	const [rejectReasonById, setRejectReasonById] = useState<Record<string, string>>({});
 	const [actionError, setActionError] = useState('');
@@ -82,6 +92,9 @@ function WithdrawalRequestsPageContent() {
 	});
 	const { data: requestedRows = [], refetch: refetchRequested } = useListAdminWithdrawalRequestsQuery({
 		status: 'requested'
+	});
+	const { data: pendingRows = [], refetch: refetchPending } = useListAdminWithdrawalRequestsQuery({
+		status: 'pending'
 	});
 	const { data: failedRows = [], refetch: refetchFailed } = useListAdminWithdrawalRequestsQuery({
 		status: 'failed'
@@ -93,14 +106,16 @@ function WithdrawalRequestsPageContent() {
 	const [approve, { isLoading: approving }] = useApproveAdminSettlementMutation();
 	const [reject, { isLoading: rejecting }] = useRejectAdminSettlementMutation();
 	const [markPaid, { isLoading: markingPaid }] = useMarkAdminSettlementPaidMutation();
+	const [markFailed, { isLoading: markingFailed }] = useMarkAdminSettlementFailedMutation();
 
 	const counts = useMemo(
 		() => ({
-			processing: processingRows.length,
 			requested: requestedRows.length,
+			processing: processingRows.length,
+			pending: pendingRows.length,
 			failed: failedRows.length
 		}),
-		[processingRows.length, requestedRows.length, failedRows.length]
+		[requestedRows.length, processingRows.length, pendingRows.length, failedRows.length]
 	);
 
 	const activeQueue = QUEUES.find((q) => q.id === statusFilter) || QUEUES[0];
@@ -109,14 +124,19 @@ function WithdrawalRequestsPageContent() {
 		refetch();
 		refetchProcessing();
 		refetchRequested();
+		refetchPending();
 		refetchFailed();
 	};
 
 	const handleApprove = async (id: string) => {
 		setActionError('');
 		try {
-			await approve(id).unwrap();
-			toast.success('Withdrawal approved');
+			const result = await approve(id).unwrap();
+			const status = String(result?.status || '').toLowerCase();
+			if (status === 'paid') toast.success('Approved and paid via Paystack');
+			else if (status === 'processing') toast.success('Approved — Paystack transfer started');
+			else if (status === 'pending') toast.success('Approved — mark paid when offline transfer completes');
+			else toast.success('Withdrawal approved');
 			refreshAll();
 		} catch (err: any) {
 			const msg = err?.data?.message || err?.message || 'Could not approve';
@@ -154,6 +174,22 @@ function WithdrawalRequestsPageContent() {
 		}
 	};
 
+	const handleMarkFailed = async (id: string) => {
+		setActionError('');
+		try {
+			await markFailed({
+				id,
+				reason: rejectReasonById[id]?.trim() || undefined
+			}).unwrap();
+			toast.success('Marked failed');
+			refreshAll();
+		} catch (err: any) {
+			const msg = err?.data?.message || err?.message || 'Could not mark failed';
+			setActionError(msg);
+			toast.error(msg);
+		}
+	};
+
 	return (
 		<>
 			<Box className="flex h-full w-full flex-auto flex-col px-4 pb-8 pt-6 sm:px-6 sm:pt-8">
@@ -165,7 +201,7 @@ function WithdrawalRequestsPageContent() {
 							Withdrawal requests
 						</Typography>
 						<Typography variant="body2" color="text.secondary" className="mt-1">
-							Queue for merchant Paystack withdrawals. Auto-payouts usually finish without action here.
+							Ops review queue for merchant withdrawals. Funds are not sent until you approve.
 						</Typography>
 					</Box>
 					<Tooltip title="Refresh queues">
@@ -178,9 +214,9 @@ function WithdrawalRequestsPageContent() {
 				</Box>
 
 				<Alert severity="info" className="mb-4" icon={<FuseSvgIcon size={20}>heroicons-outline:information-circle</FuseSvgIcon>}>
-					<strong>How payouts work:</strong> Merchants withdraw from{' '}
-					<em>Trading → Order Settlements</em>. Paystack sends to their MoMo/bank. Use{' '}
-					<strong>Tenants → tenant details</strong> only for offline/manual payout bookkeeping.
+					<strong>How payouts work:</strong> Merchants request from{' '}
+					<em>Trading → Order Settlements</em>. Ops approve here to send via Paystack to the frozen MoMo/bank
+					destination, or mark paid offline when needed.
 				</Alert>
 
 				{actionError ? (
@@ -207,7 +243,7 @@ function WithdrawalRequestsPageContent() {
 						}}
 						sx={{
 							display: 'grid',
-							gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr 1fr' },
+							gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', lg: '1fr 1fr 1fr 1fr' },
 							gap: 0.5,
 							'& .MuiToggleButton-root': {
 								border: 0,
@@ -376,11 +412,11 @@ function WithdrawalRequestsPageContent() {
 										) : null}
 									</Box>
 
-									{isRequested ? (
+									{isRequested || isFailed ? (
 										<Box className="mt-3 flex flex-wrap items-center gap-2 border-t border-divider pt-3">
 											<TextField
 												size="small"
-												placeholder="Rejection reason (optional)"
+												placeholder={isFailed ? 'Optional note' : 'Rejection reason (optional)'}
 												value={rejectReasonById[row.id] ?? ''}
 												onChange={(e) =>
 													setRejectReasonById((prev) => ({ ...prev, [row.id]: e.target.value }))
@@ -393,17 +429,19 @@ function WithdrawalRequestsPageContent() {
 												disabled={approving}
 												onClick={() => handleApprove(row.id)}
 											>
-												Approve &amp; pay
+												{isFailed ? 'Re-approve & pay' : 'Approve & pay'}
 											</Button>
-											<Button
-												size="small"
-												color="error"
-												variant="outlined"
-												disabled={rejecting}
-												onClick={() => handleReject(row.id)}
-											>
-												Reject
-											</Button>
+											{isRequested ? (
+												<Button
+													size="small"
+													color="error"
+													variant="outlined"
+													disabled={rejecting}
+													onClick={() => handleReject(row.id)}
+												>
+													Reject
+												</Button>
+											) : null}
 										</Box>
 									) : null}
 
@@ -430,16 +468,38 @@ function WithdrawalRequestsPageContent() {
 									) : null}
 
 									{isProcessing ? (
-										<Alert severity="warning" className="mt-3" variant="outlined">
-											Paystack is processing this transfer. Status updates when the webhook arrives —
-											refresh if it looks stuck.
-										</Alert>
+										<Box className="mt-3 flex flex-col gap-2 border-t border-divider pt-3">
+											<Alert severity="warning" variant="outlined">
+												Paystack is processing this transfer. Status updates when the webhook arrives —
+												refresh if it looks stuck.
+											</Alert>
+											<Box className="flex flex-wrap items-center gap-2">
+												<TextField
+													size="small"
+													placeholder="Failure reason (optional)"
+													value={rejectReasonById[row.id] ?? ''}
+													onChange={(e) =>
+														setRejectReasonById((prev) => ({ ...prev, [row.id]: e.target.value }))
+													}
+													sx={{ flex: 1, minWidth: 180 }}
+												/>
+												<Button
+													size="small"
+													color="error"
+													variant="outlined"
+													disabled={markingFailed}
+													onClick={() => handleMarkFailed(row.id)}
+												>
+													Mark failed
+												</Button>
+											</Box>
+										</Box>
 									) : null}
 
 									{isFailed ? (
 										<Alert severity="error" className="mt-3" variant="outlined">
-											Transfer failed. Ask the merchant to check MoMo/bank details on Order Settlements
-											and submit a new withdrawal (or use Retry if available).
+											Transfer failed. Re-approve after checking Paystack, or ask the merchant to update
+											payout details and re-queue from Order Settlements.
 										</Alert>
 									) : null}
 								</Paper>

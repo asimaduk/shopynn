@@ -3,12 +3,10 @@ import {
     createTransferRecipient,
     getMinWithdrawalAmount,
     initiateTransfer,
-    isAutoWithdrawalEnabled,
     isPaystackConfigured,
     listPayoutBanks,
     resolveBankAccount,
 } from "../services/paymentGateway.js";
-import { payoutProfileToSnapshot } from "../models/payoutProfile.js";
 
 const MOMO_NETWORK_ALIASES = {
     mtn: ["mtn"],
@@ -124,31 +122,37 @@ async function getOrCreatePaystackRecipient(tenantId, profile) {
         bank_account_name: profile.bank_account_name || profile.account_holder_name,
     });
 
-    await pool.query(
-        `UPDATE tenant_payout_profiles
-         SET paystack_recipient_code = $2,
-             paystack_bank_code = $3,
-             payout_details_fingerprint = $4,
-             updated_at = now()
-         WHERE tenant_id = $1`,
-        [tenantId, recipient.recipient_code, bankCode, fingerprint]
-    );
+    // Only persist recipient on the live tenant profile when paying that live profile.
+    if (tenantId && profile.persist_recipient !== false) {
+        await pool.query(
+            `UPDATE tenant_payout_profiles
+             SET paystack_recipient_code = $2,
+                 paystack_bank_code = $3,
+                 payout_details_fingerprint = $4,
+                 updated_at = now()
+             WHERE tenant_id = $1`,
+            [tenantId, recipient.recipient_code, bankCode, fingerprint]
+        );
+    }
 
     return recipient.recipient_code;
 }
 
-export async function executePaystackWithdrawal({ tenantId, settlement, profile }) {
-    if (!isAutoWithdrawalEnabled()) {
-        throw new Error("Automatic Paystack withdrawals are not enabled.");
-    }
-
+/**
+ * Send a Paystack transfer for an already-approved / ops-gated settlement.
+ * Does not check isAutoWithdrawalEnabled — that gate is only for merchant self-serve.
+ */
+export async function executePaystackWithdrawal({ tenantId, settlement, profile, persistRecipient = true }) {
     const minAmount = getMinWithdrawalAmount();
     const amount = Number(settlement.amount);
     if (amount < minAmount) {
         throw new Error(`Minimum withdrawal amount is GHS ${minAmount.toFixed(2)}.`);
     }
 
-    const recipientCode = await getOrCreatePaystackRecipient(tenantId, profile);
+    const recipientCode = await getOrCreatePaystackRecipient(tenantId, {
+        ...profile,
+        persist_recipient: persistRecipient,
+    });
     const reference =
         settlement.paystack_transfer_reference ||
         `wd_${String(settlement.id || "").replace(/-/g, "").slice(0, 24)}`;
@@ -174,10 +178,20 @@ export function mapPaystackTransferToSettlementStatus(transferStatus) {
     return "processing";
 }
 
+function toMoney(value) {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return null;
+    return Math.round(n * 100) / 100;
+}
+
+/**
+ * Apply a Paystack transfer outcome. Terminal transitions only from `processing`
+ * so a late failed/reversed webhook cannot reopen balance after funds already left.
+ */
 export async function applyPaystackTransferResult(settlementId, transferResult, { userId = null } = {}) {
     const status = mapPaystackTransferToSettlementStatus(transferResult.status);
     const payoutReference =
-        transferResult.reference || transferResult.transfer_code || transferResult.transfer_code || null;
+        transferResult.reference || transferResult.transfer_code || null;
 
     if (status === "paid") {
         const res = await pool.query(
@@ -190,7 +204,7 @@ export async function applyPaystackTransferResult(settlementId, transferResult, 
                  paid_by = COALESCE(paid_by, $5),
                  paid_at = now(),
                  updated_at = now()
-             WHERE id = $1
+             WHERE id = $1 AND lower(status) = 'processing'
              RETURNING *`,
             [
                 settlementId,
@@ -200,7 +214,9 @@ export async function applyPaystackTransferResult(settlementId, transferResult, 
                 userId,
             ]
         );
-        return res.rows[0];
+        if (res.rows[0]) return res.rows[0];
+        const existing = await pool.query(`SELECT * FROM tenant_settlements WHERE id = $1`, [settlementId]);
+        return existing.rows[0] || null;
     }
 
     if (status === "failed") {
@@ -212,7 +228,7 @@ export async function applyPaystackTransferResult(settlementId, transferResult, 
                  paystack_transfer_reference = COALESCE($3, paystack_transfer_reference),
                  rejection_reason = COALESCE($4, rejection_reason),
                  updated_at = now()
-             WHERE id = $1
+             WHERE id = $1 AND lower(status) = 'processing'
              RETURNING *`,
             [
                 settlementId,
@@ -221,7 +237,30 @@ export async function applyPaystackTransferResult(settlementId, transferResult, 
                 transferResult.message || "Paystack transfer failed.",
             ]
         );
-        return res.rows[0];
+        if (res.rows[0]) return res.rows[0];
+        // Already paid (or otherwise terminal): never downgrade — log for ops reconciliation.
+        const existing = await pool.query(`SELECT * FROM tenant_settlements WHERE id = $1`, [settlementId]);
+        const row = existing.rows[0];
+        if (row && String(row.status).toLowerCase() === "paid") {
+            console.warn(
+                `[paystack-payout] Ignoring ${transferResult.status} webhook for already-paid settlement ${settlementId}`
+            );
+            await pool.query(
+                `UPDATE tenant_settlements
+                 SET note = CASE
+                       WHEN note IS NULL OR note = '' THEN $2
+                       WHEN position($2 in note) > 0 THEN note
+                       ELSE left(note || ' | ' || $2, 500)
+                     END,
+                     updated_at = now()
+                 WHERE id = $1 AND lower(status) = 'paid'`,
+                [
+                    settlementId,
+                    `Paystack reported ${String(transferResult.status || "failed")} after paid — reconcile manually.`,
+                ]
+            );
+        }
+        return row || null;
     }
 
     const res = await pool.query(
@@ -231,20 +270,23 @@ export async function applyPaystackTransferResult(settlementId, transferResult, 
              paystack_transfer_code = COALESCE($2, paystack_transfer_code),
              paystack_transfer_reference = COALESCE($3, paystack_transfer_reference),
              updated_at = now()
-         WHERE id = $1
+         WHERE id = $1 AND lower(status) IN ('processing', 'pending', 'requested')
          RETURNING *`,
         [settlementId, transferResult.transfer_code || null, transferResult.reference || null]
     );
-    return res.rows[0];
+    if (res.rows[0]) return res.rows[0];
+    const existing = await pool.query(`SELECT * FROM tenant_settlements WHERE id = $1`, [settlementId]);
+    return existing.rows[0] || null;
 }
 
+/** Match only Paystack transfer identifiers — never admin free-text payout_reference. */
 export async function findSettlementByTransferReference(reference) {
     if (!reference) return null;
     const res = await pool.query(
         `SELECT * FROM tenant_settlements
          WHERE paystack_transfer_reference = $1
             OR paystack_transfer_code = $1
-            OR payout_reference = $1
+         ORDER BY updated_at DESC
          LIMIT 1`,
         [reference]
     );
@@ -258,6 +300,22 @@ export async function handlePaystackTransferWebhook(data = {}) {
     const settlement = await findSettlementByTransferReference(reference);
     if (!settlement) return null;
 
+    // Defense in depth: Paystack transfer amounts are in minor units (pesewas).
+    const webhookAmount = data.amount != null ? toMoney(Number(data.amount) / 100) : null;
+    if (webhookAmount != null && Math.abs(webhookAmount - toMoney(settlement.amount)) > 0.01) {
+        console.warn(
+            `[paystack-payout] Amount mismatch for settlement ${settlement.id}: webhook=${webhookAmount} row=${settlement.amount}`
+        );
+        return settlement;
+    }
+    const webhookCurrency = data.currency ? String(data.currency).toUpperCase() : null;
+    if (webhookCurrency && webhookCurrency !== String(settlement.currency || "GHS").toUpperCase()) {
+        console.warn(
+            `[paystack-payout] Currency mismatch for settlement ${settlement.id}: webhook=${webhookCurrency} row=${settlement.currency}`
+        );
+        return settlement;
+    }
+
     const status = String(data.status || "").toLowerCase();
     return applyPaystackTransferResult(settlement.id, {
         status,
@@ -266,4 +324,3 @@ export async function handlePaystackTransferWebhook(data = {}) {
         message: data.complete_message || data.reason || null,
     });
 }
-

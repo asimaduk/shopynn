@@ -5,6 +5,8 @@ import FuseLayout from '@fuse/core/FuseLayout';
 import { useEffect, useMemo } from 'react';
 import OfflineBanner from './OfflineBanner';
 import DemoShopBanner from './DemoShopBanner';
+import PlatformAnnouncementBanner from './PlatformAnnouncementBanner';
+import PlatformAnnouncementModal from './PlatformAnnouncementModal';
 import themeLayouts from './theme-layouts/themeLayouts';
 import { endAuthTransition } from 'src/utils/authTransition';
 
@@ -59,6 +61,7 @@ function MainLayout(props: MainLayoutProps) {
 			    `relative` + min-h-0 keeps absolute page shells and POS flex panes working. */}
 			<div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
 				<div className="relative z-20 shrink-0">
+					<PlatformAnnouncementBanner />
 					<DemoShopBanner />
 					<OfflineBanner />
 				</div>
@@ -66,6 +69,7 @@ function MainLayout(props: MainLayoutProps) {
 					{children}
 				</div>
 			</div>
+			<PlatformAnnouncementModal />
 		</FuseLayout>
 	);
 }

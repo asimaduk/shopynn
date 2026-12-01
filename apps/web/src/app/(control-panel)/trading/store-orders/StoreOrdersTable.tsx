@@ -77,6 +77,8 @@ export default function StoreOrdersTable({ orders }: Props) {
 			{
 				accessorKey: 'order_number',
 				header: 'Order #',
+				muiTableHeadCellProps: { sx: { pl: 3 } },
+				muiTableBodyCellProps: { sx: { pl: 3 } },
 				Cell: ({ row }) => (
 					<Link href={`/trading/store-orders/${row.original.id}`} className="text-primary-600 underline">
 						{row.original.order_number || row.original.id}

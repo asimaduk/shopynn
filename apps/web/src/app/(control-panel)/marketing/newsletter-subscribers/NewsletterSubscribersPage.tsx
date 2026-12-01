@@ -39,7 +39,12 @@ export default function NewsletterSubscribersPage() {
 
 	const columns = useMemo<MRT_ColumnDef<NewsletterSubscriber>[]>(
 		() => [
-			{ accessorKey: 'email', header: 'Email' },
+			{
+				accessorKey: 'email',
+				header: 'Email',
+				muiTableHeadCellProps: { sx: { pl: 3 } },
+				muiTableBodyCellProps: { sx: { pl: 3 } }
+			},
 			{
 				accessorKey: 'status',
 				header: 'Status',

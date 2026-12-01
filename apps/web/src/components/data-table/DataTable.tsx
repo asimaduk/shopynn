@@ -5,6 +5,12 @@ import FuseSvgIcon from '@fuse/core/FuseSvgIcon';
 import { Theme } from '@mui/material/styles/createTheme';
 import DataTableTopToolbar from './DataTableTopToolbar';
 
+const NARROW_COLUMN_PINNING = { left: [] as string[], right: [] as string[] };
+const WIDE_COLUMN_PINNING = {
+	left: ['mrt-row-expand', 'mrt-row-select'],
+	right: ['mrt-row-actions']
+};
+
 const tableIcons: Partial<MRT_Icons> = {
 	ArrowDownwardIcon: (props) => (
 		<FuseSvgIcon
@@ -74,6 +80,8 @@ function DataTable<TData>(props: MaterialReactTableProps<TData>) {
 	const isNarrow = useMediaQuery('(max-width:720px)', { noSsr: true });
 
 	// Stable base options — do not depend on `rest` (parents often pass new object literals each render).
+	// Keep enableGrouping false by default: TanStack Table grouping can call setState during render
+	// (React 19 Strict Mode warns: "state update on a component that hasn't mounted yet").
 	const defaults = useMemo(
 		() =>
 			({
@@ -81,12 +89,7 @@ function DataTable<TData>(props: MaterialReactTableProps<TData>) {
 					density: 'spacious',
 					showColumnFilters: false,
 					showGlobalFilter: true,
-					columnPinning: isNarrow
-						? { left: [], right: [] }
-						: {
-								left: ['mrt-row-expand', 'mrt-row-select'],
-								right: ['mrt-row-actions']
-							},
+					columnPinning: isNarrow ? NARROW_COLUMN_PINNING : WIDE_COLUMN_PINNING,
 					pagination: {
 						pageSize: 15
 					},
@@ -95,7 +98,7 @@ function DataTable<TData>(props: MaterialReactTableProps<TData>) {
 				enableFullScreenToggle: false,
 				enableColumnFilterModes: true,
 				enableColumnOrdering: true,
-				enableGrouping: true,
+				enableGrouping: false,
 				enableColumnPinning: !isNarrow,
 				enableFacetedValues: true,
 				enableRowActions: true,
@@ -215,8 +218,15 @@ function DataTable<TData>(props: MaterialReactTableProps<TData>) {
 			...defaults.initialState,
 			...(initialStateFromProps ?? {})
 		}),
-		// eslint-disable-next-line react-hooks/exhaustive-deps -- defaults.initialState is stable from empty-deps memo
-		[initialStateFromProps]
+		[defaults.initialState, initialStateFromProps]
+	);
+
+	const state = useMemo(
+		() => ({
+			...(stateFromProps ?? {}),
+			...(isNarrow ? { columnPinning: NARROW_COLUMN_PINNING } : {})
+		}),
+		[stateFromProps, isNarrow]
 	);
 
 	const tableInstance = useMaterialReactTable<TData>({
@@ -224,10 +234,7 @@ function DataTable<TData>(props: MaterialReactTableProps<TData>) {
 		data: data ?? [],
 		...defaults,
 		...rest,
-		state: {
-			...(stateFromProps ?? {}),
-			...(isNarrow ? { columnPinning: { left: [], right: [] } } : {})
-		},
+		state,
 		initialState
 	});
 

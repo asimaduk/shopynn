@@ -140,7 +140,7 @@ const AboutApp = ({ navigation }) => {
                             <FeatureRow
                                 icon="boxes"
                                 title="Stock Control"
-                                description="Track inventory by warehouse and store."
+                                description="Track inventory by store and branch."
                             />
                             <View style={[styles.divider, { backgroundColor: colors.divider }]} />
                             <FeatureRow

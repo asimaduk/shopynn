@@ -68,7 +68,7 @@ const CreateLocation = ({ navigation }) => {
                         <View style={[styles.infoBanner, { backgroundColor: colors.primaryShade }]}>
                             <Lucide name="map-pin" color={config.THEME_COLOR} size={18} />
                             <AppText
-                                label="Add a new location (e.g. city or area) that you can assign to warehouses."
+                                label="Add a new location (e.g. city or area) that you can assign to stores."
                                 fontSize={13}
                                 color={colors.textSecondary}
                                 style={{ flex: 1, marginLeft: 10 }}

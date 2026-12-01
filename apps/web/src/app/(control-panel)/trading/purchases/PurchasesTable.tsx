@@ -15,6 +15,8 @@ function PurchasesTable({ purchases }) {
 			{
 				accessorKey: 'created_at',
 				header: 'Date',
+				muiTableHeadCellProps: { sx: { pl: 3 } },
+				muiTableBodyCellProps: { sx: { pl: 3 } },
 				accessorFn: (row) => new Date(row.created_at).toLocaleString()
 			},
 			{

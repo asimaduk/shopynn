@@ -158,7 +158,7 @@ const NewAdjustments = ({ navigation, route }) => {
             return;
         }
         if (!selectedStore) {
-            AppAlert.alert('Select store', 'Please select a store / warehouse.');
+            AppAlert.alert('Select store', 'Please select a store.');
             return;
         }
         if (!reason.trim()) {

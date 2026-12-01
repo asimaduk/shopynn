@@ -27,10 +27,17 @@ import {
     approveAdminSettlement,
     rejectAdminSettlement,
     markAdminSettlementPaid,
+    markAdminSettlementFailed,
     requestMyWithdrawal,
     retryMyWithdrawal,
     updateMyPayoutProfile,
 } from "../controllers/settlement.js";
+import {
+    createTenantEngagementNote,
+    getEngagementMeta,
+    listInactiveTenants,
+    listTenantEngagementNotes,
+} from "../controllers/tenantEngagement.js";
 import { blockDemoMoney } from "../middleware/blockDemoMoney.js";
 import { blockDemoSensitive } from "../middleware/blockDemoSensitive.js";
 
@@ -129,6 +136,38 @@ router.get(
     listTenantsDirectory
 );
 router.get(
+    "/admin/inactive",
+    auth,
+    requireActiveSubscription,
+    requireFeature("tenants.directory.view"),
+    requirePermission("tenants.directory.view"),
+    listInactiveTenants
+);
+router.get(
+    "/admin/engagement-meta",
+    auth,
+    requireActiveSubscription,
+    requireFeature("tenants.directory.view"),
+    requirePermission("tenants.directory.view"),
+    getEngagementMeta
+);
+router.get(
+    "/admin/:id/engagement-notes",
+    auth,
+    requireActiveSubscription,
+    requireFeature("tenants.directory.view"),
+    requirePermission("tenants.directory.view"),
+    listTenantEngagementNotes
+);
+router.post(
+    "/admin/:id/engagement-notes",
+    auth,
+    requireActiveSubscription,
+    requireFeature("tenants.directory.view"),
+    requirePermission("tenants.directory.view"),
+    createTenantEngagementNote
+);
+router.get(
     "/admin/withdrawals",
     auth,
     requireActiveSubscription,
@@ -182,6 +221,8 @@ router.post(
     requireActiveSubscription,
     requireFeature("tenants.directory.view"),
     requirePermission("tenants.directory.view"),
+    requireStepUp,
+    blockDemoMoney,
     createAdminTenantSettlement
 );
 router.patch(
@@ -200,6 +241,8 @@ router.patch(
     requireActiveSubscription,
     requireFeature("tenants.directory.view"),
     requirePermission("tenants.directory.view"),
+    requireStepUp,
+    blockDemoMoney,
     rejectAdminSettlement
 );
 router.patch(
@@ -208,7 +251,18 @@ router.patch(
     requireActiveSubscription,
     requireFeature("tenants.directory.view"),
     requirePermission("tenants.directory.view"),
+    requireStepUp,
     blockDemoMoney,
     markAdminSettlementPaid
+);
+router.patch(
+    "/admin/settlements/:id/mark-failed",
+    auth,
+    requireActiveSubscription,
+    requireFeature("tenants.directory.view"),
+    requirePermission("tenants.directory.view"),
+    requireStepUp,
+    blockDemoMoney,
+    markAdminSettlementFailed
 );
 export default router;

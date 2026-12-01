@@ -44,8 +44,8 @@ export function settlementStatusLabel(status?: string) {
 	const s = String(status || '').toLowerCase();
 	if (s === 'paid') return 'Paid';
 	if (s === 'processing') return 'Processing';
-	if (s === 'pending') return 'Processing';
-	if (s === 'requested') return 'Requested';
+	if (s === 'pending') return 'Awaiting manual pay';
+	if (s === 'requested') return 'Awaiting review';
 	if (s === 'failed') return 'Failed';
 	if (s === 'rejected') return 'Rejected';
 	return status || '—';

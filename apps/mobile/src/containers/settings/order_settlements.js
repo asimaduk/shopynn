@@ -46,7 +46,7 @@ const statusMeta = (status) => {
     const s = String(status || '').toLowerCase();
     if (s === 'paid') return { label: 'Paid', bg: '#dcfce7', color: '#16a34a' };
     if (s === 'processing' || s === 'pending') return { label: 'Processing', bg: '#fef3c7', color: '#d97706' };
-    if (s === 'requested') return { label: 'Requested', bg: '#e0e7ff', color: '#4338ca' };
+    if (s === 'requested') return { label: 'Awaiting review', bg: '#e0e7ff', color: '#4338ca' };
     if (s === 'failed' || s === 'rejected') return { label: s === 'failed' ? 'Failed' : 'Rejected', bg: '#fee2e2', color: '#dc2626' };
     return { label: status || '—', bg: '#f3f4f6', color: '#6b7280' };
 };
@@ -280,8 +280,13 @@ const OrderSettlements = ({ navigation }) => {
                                 'Withdrawal failed',
                                 result?.rejection_reason || 'Paystack could not complete this payout.',
                             );
+                        } else if (status === 'requested') {
+                            AppAlert.alert(
+                                'Withdrawal requested',
+                                'Shopynn ops will review and pay out to your saved account.',
+                            );
                         } else {
-                            AppAlert.alert('Withdrawal submitted', 'Paystack is processing your payout.');
+                            AppAlert.alert('Withdrawal submitted', 'Your request is being processed.');
                         }
                     } catch (error) {
                         AppAlert.alert(
@@ -297,29 +302,22 @@ const OrderSettlements = ({ navigation }) => {
     };
 
     const onRetryWithdrawal = (row) => {
-        AppAlert.alert('Retry payout', `Retry Paystack payout of ${formatAmount(row.amount)}?`, [
+        AppAlert.alert('Re-queue withdrawal', `Re-queue ${formatAmount(row.amount)} for ops review?`, [
             { text: 'Cancel', style: 'cancel' },
             {
-                text: 'Retry',
+                text: 'Re-queue',
                 onPress: async () => {
                     setBusy(true);
                     try {
-                        const result = await tenants.retryWithdrawal(row.id);
+                        await tenants.retryWithdrawal(row.id);
                         await load();
-                        const status = String(result?.status || '').toLowerCase();
-                        if (status === 'paid') {
-                            AppAlert.alert('Withdrawal sent', 'Paystack completed your payout.');
-                        } else if (status === 'failed') {
-                            AppAlert.alert(
-                                'Withdrawal failed',
-                                result?.rejection_reason || 'Paystack could not complete this payout.',
-                            );
-                        } else {
-                            AppAlert.alert('Retry submitted', 'Paystack is processing your payout.');
-                        }
+                        AppAlert.alert(
+                            'Re-queued',
+                            'Your withdrawal is waiting for Shopynn ops review again.',
+                        );
                     } catch (error) {
                         AppAlert.alert(
-                            'Could not retry',
+                            'Could not re-queue',
                             error?.response?.data?.message || error?.response?.data?.error || 'Try again.',
                         );
                     } finally {
@@ -509,7 +507,7 @@ const OrderSettlements = ({ navigation }) => {
                         ) : null}
                     </View>
                     <AppText
-                        label="Withdrawals are sent automatically via Paystack to your saved account."
+                        label="Withdrawal requests are reviewed by Shopynn ops before funds are sent to your saved account."
                         fontSize={12}
                         color={colors.textSecondary}
                         style={{ marginTop: 4, marginBottom: 12 }}
@@ -732,7 +730,7 @@ const OrderSettlements = ({ navigation }) => {
                 <View style={localStyles.section}>
                     <AppText label="Withdraw funds" variant={1} fontSize={16} color={colors.text} />
                     <AppText
-                        label={`Available: ${formatAmount(summary?.available_balance)}. Balance is checked and payout is sent via Paystack.`}
+                        label={`Available: ${formatAmount(summary?.available_balance)}. Requests are capped and reviewed by ops before payout.`}
                         fontSize={12}
                         color={colors.textSecondary}
                         style={{ marginTop: 4, marginBottom: 12 }}
@@ -820,7 +818,7 @@ const OrderSettlements = ({ navigation }) => {
                                                     paddingHorizontal: 10,
                                                     paddingVertical: 6,
                                                 }}>
-                                                <AppText label="Retry" fontSize={11} color={colors.text} />
+                                                <AppText label="Re-queue" fontSize={11} color={colors.text} />
                                             </TouchableOpacity>
                                         ) : null}
                                     </View>

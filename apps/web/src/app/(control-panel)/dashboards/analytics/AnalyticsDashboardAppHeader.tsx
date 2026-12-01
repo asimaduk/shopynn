@@ -1,7 +1,6 @@
 import Avatar from '@mui/material/Avatar';
 import Box from '@mui/material/Box';
 import IconButton from '@mui/material/IconButton';
-import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { darken } from '@mui/material/styles';
 import Link from 'next/link';
@@ -57,30 +56,39 @@ function AnalyticsDashboardAppHeader() {
 						</div>
 					</div>
 				</div>
-				<Box className="flex flex-wrap items-center justify-start sm:justify-end gap-0.5 shrink-0">
+				<Box className="flex flex-wrap items-end justify-start sm:justify-end gap-1 sm:gap-2 shrink-0">
 					{canCreateSale && (
-						<Tooltip title="New sale">
+						<Box className="flex flex-col items-center min-w-14">
 							<IconButton component={Link} href="/trading/newsale" color="success" aria-label="New sale">
 								<FuseSvgIcon size={22}>heroicons-outline:shopping-cart</FuseSvgIcon>
 							</IconButton>
-						</Tooltip>
+							<Typography variant="caption" color="text.secondary" className="leading-none mt-0.5">
+								Sale
+							</Typography>
+						</Box>
 					)}
 					{canCreatePurchase && (
-						<Tooltip title="New purchase">
+						<Box className="flex flex-col items-center min-w-14">
 							<IconButton component={Link} href="/trading/newpurchase" color="primary" aria-label="New purchase">
 								<FuseSvgIcon size={22}>heroicons-outline:truck</FuseSvgIcon>
 							</IconButton>
-						</Tooltip>
+							<Typography variant="caption" color="text.secondary" className="leading-none mt-0.5">
+								Purchase
+							</Typography>
+						</Box>
 					)}
 					{canCreateTransfer && (
-						<Tooltip title="New transfer">
+						<Box className="flex flex-col items-center min-w-14">
 							<IconButton component={Link} href="/inventory/newtransfer" color="info" aria-label="New transfer">
 								<FuseSvgIcon size={22}>heroicons-outline:arrow-path</FuseSvgIcon>
 							</IconButton>
-						</Tooltip>
+							<Typography variant="caption" color="text.secondary" className="leading-none mt-0.5">
+								Transfer
+							</Typography>
+						</Box>
 					)}
 					{canCreateAdjustment && (
-						<Tooltip title="Adjust stock">
+						<Box className="flex flex-col items-center min-w-14">
 							<IconButton
 								component={Link}
 								href="/inventory/adjustquantities/new"
@@ -89,7 +97,10 @@ function AnalyticsDashboardAppHeader() {
 							>
 								<FuseSvgIcon size={22}>heroicons-outline:adjustments-horizontal</FuseSvgIcon>
 							</IconButton>
-						</Tooltip>
+							<Typography variant="caption" color="text.secondary" className="leading-none mt-0.5">
+								Adjust
+							</Typography>
+						</Box>
 					)}
 				</Box>
 				{/* <div className="flex items-center mt-6 sm:mt-0 sm:mx-2 space-x-2">

@@ -38,6 +38,8 @@ export default function OrderPaymentsTable({ rows }: { rows: OrderPaymentRow[] }
 			{
 				accessorKey: 'created_at',
 				header: 'Date',
+				muiTableHeadCellProps: { sx: { pl: 3 } },
+				muiTableBodyCellProps: { sx: { pl: 3 } },
 				Cell: ({ row }) => (row.original.created_at ? new Date(row.original.created_at).toLocaleString() : '—')
 			},
 			{

@@ -31,6 +31,8 @@ export default function ReturnsTable({ data }: ReturnsTableProps) {
 				accessorKey: 'reference',
 				header: 'Reference',
 				size: 140,
+				muiTableHeadCellProps: { sx: { pl: 3 } },
+				muiTableBodyCellProps: { sx: { pl: 3 } },
 				Cell: ({ row }) => (
 					<Typography
 						component={Link}
@@ -87,9 +89,12 @@ export default function ReturnsTable({ data }: ReturnsTableProps) {
 			columns={columns}
 			data={data}
 			initialState={{
+				density: 'compact',
 				pagination: { pageSize: 10, pageIndex: 0 },
 				showGlobalFilter: true
 			}}
+			enableRowSelection={false}
+			enableRowActions={false}
 			muiPaginationProps={{ rowsPerPageOptions: [10, 20, 30], showRowsPerPage: true }}
 		/>
 	);

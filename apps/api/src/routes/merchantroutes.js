@@ -208,8 +208,10 @@ router.patch(
     "/commissions/:id/mark-paid",
     auth,
     requireActiveSubscription,
-    requireFeature("merchants.view"),
-    requirePermission("merchants.view"),
+    requireFeature("merchants.payouts.approve"),
+    requirePermission("merchants.payouts.approve"),
+    requireStepUp,
+    blockDemoMoney,
     markCommissionPaid
 );
 

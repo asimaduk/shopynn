@@ -452,17 +452,35 @@ export async function notifyAgentPayoutStatus(payoutId) {
     }
 }
 
+/** Fail only from `processing` so a post-paid reversal cannot reopen commissions for a duplicate send. */
 async function markPayoutFailed(payoutId, reason) {
-    await pool.query(
-        `UPDATE merchant_commissions SET status = 'in_payout', paid_at = NULL WHERE payout_id = $1 AND status = 'paid'`,
-        [payoutId]
-    );
-    const r = await pool.query(
-        `UPDATE merchant_payouts SET status = 'failed', failure_reason = $2, paid_at = NULL, updated_at = now()
-         WHERE id = $1 RETURNING *`,
+    const claim = await pool.query(
+        `UPDATE merchant_payouts
+         SET status = 'failed', failure_reason = $2, paid_at = NULL, updated_at = now()
+         WHERE id = $1 AND status = 'processing'
+         RETURNING *`,
         [payoutId, String(reason || "Transfer failed.").slice(0, 1000)]
     );
-    return r.rows[0];
+    if (!claim.rows[0]) {
+        const existing = await pool.query(`SELECT * FROM merchant_payouts WHERE id = $1`, [payoutId]);
+        const row = existing.rows[0];
+        if (row?.status === "paid") {
+            console.warn(`[agent-payout] Ignoring failure/reversal for already-paid payout ${payoutId}`);
+            await pool.query(
+                `UPDATE merchant_payouts
+                 SET failure_reason = LEFT(COALESCE(failure_reason || ' | ', '') || $2, 1000),
+                     updated_at = now()
+                 WHERE id = $1 AND status = 'paid'`,
+                [
+                    payoutId,
+                    `Paystack reported failure/reversal after paid — reconcile manually. ${reason || ""}`.trim(),
+                ]
+            );
+        }
+        return row || null;
+    }
+    // Commissions stay `in_payout` until paid; keep them linked for a controlled ops retry.
+    return claim.rows[0];
 }
 
 export const applyAgentPayoutTransferResult = async (payoutId, transfer = {}) => {
@@ -471,23 +489,35 @@ export const applyAgentPayoutTransferResult = async (payoutId, transfer = {}) =>
         await pool.query(`UPDATE merchant_payouts SET paystack_transfer_code = $2 WHERE id = $1`, [payoutId, transfer.transfer_code]);
     }
     if (s === "success") {
-        await pool.query(`UPDATE merchant_commissions SET status = 'paid', paid_at = now() WHERE payout_id = $1 AND status = 'in_payout'`, [
-            payoutId,
-        ]);
-        const r = await pool.query(
-            `UPDATE merchant_payouts SET status = 'paid', paid_at = COALESCE(paid_at, now()), failure_reason = NULL, updated_at = now()
-             WHERE id = $1 RETURNING *`,
+        const claim = await pool.query(
+            `UPDATE merchant_payouts
+             SET status = 'paid', paid_at = COALESCE(paid_at, now()), failure_reason = NULL, updated_at = now()
+             WHERE id = $1 AND status = 'processing'
+             RETURNING *`,
             [payoutId]
         );
-        return r.rows[0];
+        if (!claim.rows[0]) {
+            const existing = await pool.query(`SELECT * FROM merchant_payouts WHERE id = $1`, [payoutId]);
+            return existing.rows[0] || null;
+        }
+        await pool.query(
+            `UPDATE merchant_commissions SET status = 'paid', paid_at = now() WHERE payout_id = $1 AND status = 'in_payout'`,
+            [payoutId]
+        );
+        return claim.rows[0];
     }
     if (s === "failed" || s === "reversed") {
         return markPayoutFailed(payoutId, transfer.message || `Paystack transfer ${s}.`);
     }
-    const r = await pool.query(`UPDATE merchant_payouts SET status = 'processing', updated_at = now() WHERE id = $1 RETURNING *`, [
-        payoutId,
-    ]);
-    return r.rows[0];
+    const r = await pool.query(
+        `UPDATE merchant_payouts SET status = 'processing', updated_at = now()
+         WHERE id = $1 AND status IN ('processing', 'pending_approval')
+         RETURNING *`,
+        [payoutId]
+    );
+    if (r.rows[0]) return r.rows[0];
+    const existing = await pool.query(`SELECT * FROM merchant_payouts WHERE id = $1`, [payoutId]);
+    return existing.rows[0] || null;
 };
 
 /** Paystack transfer.* webhook for agent payouts. Returns null when the reference is not ours. */

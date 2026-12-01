@@ -207,8 +207,12 @@ function NewSale() {
 		<>
 			<GlobalStyles
 				styles={() => ({
+					html: { height: '100%', overflow: 'hidden' },
+					body: { height: '100%', overflow: 'hidden' },
 					'#root': {
-						maxHeight: '100vh'
+						height: '100%',
+						maxHeight: '100dvh',
+						overflow: 'hidden'
 					}
 				})}
 			/>
@@ -497,7 +501,7 @@ function NewSale() {
                                 xs: 'repeat(2, minmax(0, 1fr))',
                                 sm: 'repeat(3, minmax(0, 1fr))',
                                 md: 'repeat(4, minmax(0, 1fr))',
-                                lg: 'repeat(5, minmax(0, 1fr))',
+                                lg: 'repeat(6, minmax(0, 1fr))',
                                 xl: 'repeat(6, minmax(0, 1fr))',
                             },
                             gap: 1,
@@ -625,12 +629,13 @@ function NewSale() {
                     </Paper>
                 </Paper>
                 <Paper
-					className={`w-full md:w-2/7 min-h-0 h-full p-3 flex-col flex-1 md:flex-none ${
+					className={`w-full md:w-2/7 min-h-0 h-full overflow-hidden p-3 flex-col flex-1 md:flex-none ${
 						isNarrow && mobilePane !== 'cart' ? 'hidden' : 'flex'
 					}`}
 					style={{ backgroundColor: '#fff' }}
+					data-tour="purchases-cart"
 				>
-                    <div className='flex justify-between'>
+                    <div className='flex justify-between shrink-0'>
                         <h1 className='text-xl'><b>Receive Order</b></h1>
                         {/* <FuseSvgIcon
                             className="mx-3 cursor-pointer"
@@ -641,7 +646,7 @@ function NewSale() {
                         </FuseSvgIcon> */}
                     </div>
                     
-                    <div className='flex items-center py-2'>
+                    <div className='flex items-center py-2 shrink-0'>
                         <img 
                             src='https://img.favpng.com/17/24/10/computer-icons-user-profile-male-avatar-png-favpng-jhVtWQQbMdbcNCahLZztCF5wk.jpg'
                             style={{width:40,height:40,borderRadius:40}}
@@ -652,7 +657,7 @@ function NewSale() {
                         </div>
                     </div>
 
-                    <Paper className="flex h-9 w-full items-center rounded-md shadow-none border border-solid mb-1 px-1.5" sx={{ borderColor: 'divider' }}>
+                    <Paper className="flex h-9 w-full items-center rounded-md shadow-none border border-solid mb-1 px-1.5 shrink-0" sx={{ borderColor: 'divider' }}>
                         <FuseSvgIcon size={16} color="action" className="mx-1 shrink-0">
                             heroicons-outline:magnifying-glass
                         </FuseSvgIcon>
@@ -676,8 +681,8 @@ function NewSale() {
                         ) : null}
                     </Paper>
 
-                    <div className='grow-1 flex flex-col min-h-0 flex-1'>
-                        <div className='grow-1 overflow-y-auto flex-1 min-h-[180px]'>
+                    <div className='grow-1 flex flex-col min-h-0 flex-1 overflow-hidden'>
+                        <div className='grow-1 overflow-y-auto flex-1 min-h-0'>
                             {filteredCurrentOrder.map((product,i)=> (
                                 <div className='flex mb-3 items-center py-2 pr-2' key={product.id ?? i}>
                                     <span
@@ -793,7 +798,7 @@ function NewSale() {
                                 </Typography>
                             )}
                         </div>
-                        <div className='p-4 my-2' style={{backgroundColor:'#eee',borderRadius:4}}>
+                        <div className='p-4 my-2 shrink-0 overflow-y-auto max-h-[45%]' style={{backgroundColor:'#eee',borderRadius:4}}>
                             <div className='flex justify-between mb-2'>
                                 <p>Subtotal</p>
                                 <p>GHS {Number(currentOrder.reduce((pr,c)=> pr + (c.order_quantity*c.unit_price), 0)).toFixed(2).replace(/\d(?=(\d{3})+\.)/g, '$&,')}</p>
@@ -929,7 +934,7 @@ function NewSale() {
                             </div>
                         </div>
                         <Button
-                            className="my-2"
+                            className="my-2 shrink-0"
                             variant="contained"
                             color="secondary"
                             // component={NavLinkAdapter}

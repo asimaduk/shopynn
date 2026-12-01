@@ -899,13 +899,13 @@ const ProductForm = ({ navigation, route }) => {
                                     },
                                 ]}>
                                 <AppText
-                                    label={'Distribute initial stock by warehouse'}
+                                    label={'Distribute initial stock by store'}
                                     style={{ marginBottom: 8 }}
                                     color={colors.text}
                                 />
                                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
                                     <AppText
-                                        label={'Warehouse'}
+                                        label={'Store'}
                                         fontSize={12}
                                         color={colors.textTertiary}
                                     />
@@ -932,7 +932,7 @@ const ProductForm = ({ navigation, route }) => {
                                     >
                                         <View style={{ flex: 1, marginRight: 10 }}>
                                             <AppText
-                                                label={wh.name || wh.code || 'Warehouse'}
+                                                label={wh.name || wh.code || 'Store'}
                                                 color={colors.text}
                                                 numberOfLines={1}
                                             />

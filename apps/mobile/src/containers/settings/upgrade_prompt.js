@@ -15,7 +15,7 @@ const SCREEN_COPY = {
         title: 'Stock transfers',
         plan: 'Business',
         description: 'Move inventory between branches with full transfer history.',
-        bullets: ['Create transfers between warehouses', 'Track in-transit stock', 'Audit trail per branch'],
+        bullets: ['Create transfers between stores', 'Track in-transit stock', 'Audit trail per branch'],
     },
     AdjustedQuantities: {
         title: 'Stock adjustments',
@@ -32,7 +32,7 @@ const SCREEN_COPY = {
     Warehouses: {
         title: 'Multi-store / branches',
         plan: 'Business',
-        description: 'Manage multiple warehouses or branches on one account.',
+        description: 'Manage multiple stores or branches on one account.',
         bullets: ['Branch setup', 'Per-store inventory', 'Transfers between stores'],
     },
     Orders: {

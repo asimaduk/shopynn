@@ -171,6 +171,8 @@ export default function PayoutProfileSection({ availableBalance = 0, onWithdrawa
 				setMessage('Withdrawal submitted. Paystack is processing the transfer.');
 			} else if (status === 'failed') {
 				setError(result?.rejection_reason || 'Paystack could not complete this withdrawal.');
+			} else if (status === 'requested') {
+				setMessage('Withdrawal requested. Shopynn ops will review and pay out to your saved account.');
 			} else {
 				setMessage('Withdrawal submitted.');
 			}
@@ -191,7 +193,7 @@ export default function PayoutProfileSection({ availableBalance = 0, onWithdrawa
 				<Box>
 					<Typography fontWeight={700}>Payout details & withdrawal</Typography>
 					<Typography variant="body2" color="text.secondary" className="mt-1">
-						Save your MoMo or bank details once. Withdrawals are sent automatically through Paystack when you request them.
+						Save your MoMo or bank details once. Withdrawal requests are reviewed by Shopynn ops before funds are sent.
 					</Typography>
 				</Box>
 				{showSummary ? (
@@ -405,7 +407,7 @@ export default function PayoutProfileSection({ availableBalance = 0, onWithdrawa
 						Withdraw funds
 					</Typography>
 					<Typography variant="body2" color="text.secondary" className="mb-2">
-						Available: {formatGhsCurrency(availableBalance, 2, 2)}. We validate your balance and send the payout through Paystack to your saved account.
+						Available: {formatGhsCurrency(availableBalance, 2, 2)}. Requests are capped and reviewed by ops before payout to your saved account.
 					</Typography>
 					<Box className="flex flex-wrap items-end gap-2">
 						<TextField

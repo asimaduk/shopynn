@@ -40,7 +40,12 @@ export default function NewslettersPage() {
 
 	const columns = useMemo<MRT_ColumnDef<NewsletterCampaign>[]>(
 		() => [
-			{ accessorKey: 'subject', header: 'Subject' },
+			{
+				accessorKey: 'subject',
+				header: 'Subject',
+				muiTableHeadCellProps: { sx: { pl: 3 } },
+				muiTableBodyCellProps: { sx: { pl: 3 } }
+			},
 			{
 				accessorKey: 'status',
 				header: 'Status',

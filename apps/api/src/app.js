@@ -8,6 +8,7 @@ import errorhandling from "./middleware/errorhandler.js";
 import indexroute from "./routes/index.js";
 import { requestContextMiddleware } from "./util/requestContext.js";
 import { startSubscriptionStatusJob } from "./jobs/subscriptionStatusJob.js";
+import { startSubscriptionExpiryNudgeJob } from "./jobs/subscriptionExpiryNudgeJob.js";
 import { startDailySalesSummaryNotificationJob } from "./jobs/dailySalesSummaryNotificationJob.js";
 import { startAgentPayoutJob } from "./jobs/agentPayoutJob.js";
 import { startDemoStoreResetJob } from "./jobs/demoStoreResetJob.js";
@@ -74,6 +75,7 @@ app.use('/api',indexroute)
 app.use(errorhandling);
 
 startSubscriptionStatusJob();
+startSubscriptionExpiryNudgeJob();
 startDailySalesSummaryNotificationJob();
 startAgentPayoutJob();
 startDemoStoreResetJob();

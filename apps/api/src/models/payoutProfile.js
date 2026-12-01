@@ -88,6 +88,25 @@ export function payoutProfileToSnapshot(profile) {
         bank_account_number: profile.bank_account_number,
         bank_account_name: profile.bank_account_name,
         account_holder_name: profile.account_holder_name,
+        paystack_bank_code: profile.paystack_bank_code || null,
+    };
+}
+
+/** Rebuild a profile-shaped object from a frozen settlement snapshot (ops payout destination). */
+export function payoutSnapshotToProfile(snapshot) {
+    if (!snapshot || typeof snapshot !== "object") return null;
+    return {
+        payout_method: snapshot.payout_method,
+        momo_network: snapshot.momo_network || null,
+        momo_number: snapshot.momo_number || null,
+        bank_name: snapshot.bank_name || null,
+        bank_account_number: snapshot.bank_account_number || null,
+        bank_account_name: snapshot.bank_account_name || null,
+        account_holder_name: snapshot.account_holder_name || null,
+        paystack_bank_code: snapshot.paystack_bank_code || null,
+        // Never reuse live recipient cache when paying a frozen snapshot.
+        paystack_recipient_code: null,
+        payout_details_fingerprint: null,
     };
 }
 

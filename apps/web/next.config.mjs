@@ -29,12 +29,12 @@ const nextConfig = {
 	async redirects() {
 		return [
 			{
-				source: '/setups/stores',
+				source: '/setups/warehouses',
 				destination: '/setups/stores',
 				permanent: true
 			},
 			{
-				source: '/setups/stores/:path*',
+				source: '/setups/warehouses/:path*',
 				destination: '/setups/stores/:path*',
 				permanent: true
 			}

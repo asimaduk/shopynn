@@ -4,6 +4,7 @@ import {
     getTenantSettlementSummaryService,
     listAdminWithdrawalRequestsService,
     listTenantSettlementsService,
+    markTenantSettlementFailedService,
     markTenantSettlementPaidService,
     rejectTenantSettlementService,
     requestMerchantWithdrawalService,
@@ -107,6 +108,7 @@ export const requestMyWithdrawal = async (req, res, next) => {
             error.message?.includes("exceeds available balance") ||
             error.message?.includes("payout details") ||
             error.message?.includes("Minimum withdrawal") ||
+            error.message?.includes("Maximum withdrawal") ||
             error.message?.includes("Paystack") ||
             error.message?.includes("Unsupported mobile money") ||
             error.message?.includes("Could not match bank") ||
@@ -125,15 +127,18 @@ export const retryMyWithdrawal = async (req, res, next) => {
             req.user.tenant_id,
             req.params.id
         );
-        handleResponse(res, 200, "Withdrawal retried.", updated);
+        handleResponse(res, 200, "Withdrawal re-queued for ops review.", updated);
         await recordAudit(req, "WITHDRAWAL_RETRY", "settlement", req.params.id, { amount: updated?.amount ?? null });
     } catch (error) {
         if (
+            error.status === 409 ||
             error.isPayoutValidation ||
             error.message?.includes("not found") ||
             error.message?.includes("cannot be retried") ||
             error.message?.includes("Only failed") ||
             error.message?.includes("exceeds available balance") ||
+            error.message?.includes("Minimum withdrawal") ||
+            error.message?.includes("Maximum withdrawal") ||
             error.message?.includes("withdrawal in progress") ||
             error.message?.includes("not enabled") ||
             error.message?.includes("Paystack") ||
@@ -185,7 +190,9 @@ export const createAdminTenantSettlement = async (req, res, next) => {
         if (
             error.message?.includes("greater than zero") ||
             error.message?.includes("exceeds available balance") ||
-            error.message?.includes("No available balance")
+            error.message?.includes("No available balance") ||
+            error.message?.includes("Minimum withdrawal") ||
+            error.message?.includes("Maximum withdrawal")
         ) {
             return handleResponse(res, 400, error.message);
         }
@@ -204,7 +211,14 @@ export const approveAdminSettlement = async (req, res, next) => {
             error.status === 409 ||
             error.message?.includes("already marked") ||
             error.message?.includes("cannot be approved") ||
-            error.message?.includes("Rejected")
+            error.message?.includes("Rejected") ||
+            error.message?.includes("Only requested") ||
+            error.message?.includes("exceeds available balance") ||
+            error.message?.includes("Minimum withdrawal") ||
+            error.message?.includes("Maximum withdrawal") ||
+            error.message?.includes("Missing payout") ||
+            error.message?.includes("Paystack") ||
+            error.message?.includes("not configured")
         ) {
             return handleResponse(res, 400, error.message);
         }
@@ -242,7 +256,33 @@ export const markAdminSettlementPaid = async (req, res, next) => {
             error.status === 409 ||
             error.message?.includes("already marked") ||
             error.message?.includes("cannot be marked paid") ||
-            error.message?.includes("Cancelled settlements")
+            error.message?.includes("Cancelled settlements") ||
+            error.message?.includes("still processing") ||
+            error.message?.includes("Approve the withdrawal")
+        ) {
+            return handleResponse(res, 400, error.message);
+        }
+        next(error);
+    }
+};
+
+export const markAdminSettlementFailed = async (req, res, next) => {
+    try {
+        const updated = await markTenantSettlementFailedService(req.user, req.params.id, req.body || {});
+        if (!updated) return handleResponse(res, 404, "Settlement not found.");
+        handleResponse(res, 200, "Settlement marked failed.", updated);
+        await recordAudit(
+            req,
+            "WITHDRAWAL_MARK_FAILED",
+            "settlement",
+            req.params.id,
+            { amount: updated.amount ?? null },
+            updated.tenant_id
+        );
+    } catch (error) {
+        if (
+            error.status === 409 ||
+            error.message?.includes("Only processing")
         ) {
             return handleResponse(res, 400, error.message);
         }

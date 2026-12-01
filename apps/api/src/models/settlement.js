@@ -3,15 +3,21 @@ import { v4 as uuidv4 } from "uuid";
 import {
     assertTenantPayoutProfileComplete,
     payoutProfileToSnapshot,
+    payoutSnapshotToProfile,
 } from "./payoutProfile.js";
 import {
     executePaystackWithdrawal,
     applyPaystackTransferResult,
 } from "../services/paystackPayout.js";
-import { isAutoWithdrawalEnabled } from "../services/paymentGateway.js";
+import {
+    getMaxWithdrawalAmount,
+    getMinWithdrawalAmount,
+    getWithdrawalLimits,
+    isAutoWithdrawalEnabled,
+    isPaystackConfigured,
+} from "../services/paymentGateway.js";
 
 const SUCCESS_STATUSES = new Set(["success", "paid", "completed"]);
-const ACTIVE_SETTLEMENT_STATUSES = new Set(["requested", "pending", "paid"]);
 const RESERVED_SETTLEMENT_STATUSES = new Set(["requested", "pending", "processing"]);
 function settlementChangedError() {
     const err = new Error("This withdrawal was just updated by someone else. Refresh and try again.");
@@ -23,6 +29,17 @@ function toMoney(value) {
     const n = Number(value);
     if (!Number.isFinite(n)) return 0;
     return Math.round(n * 100) / 100;
+}
+
+function assertWithdrawalAmountWithinCaps(amount) {
+    const minAmount = getMinWithdrawalAmount();
+    const maxAmount = getMaxWithdrawalAmount();
+    if (amount < minAmount) {
+        throw new Error(`Minimum withdrawal amount is GHS ${minAmount.toFixed(2)}.`);
+    }
+    if (maxAmount != null && amount > maxAmount + 0.001) {
+        throw new Error(`Maximum withdrawal amount is GHS ${maxAmount.toFixed(2)}.`);
+    }
 }
 
 /**
@@ -121,6 +138,7 @@ export const getTenantSettlementSummaryService = async (tenantId, db = pool) => 
     const reservedPending = await sumSettlements(tenantId, [...RESERVED_SETTLEMENT_STATUSES], db);
     const digitalCollected = toMoney(Math.max(0, grossCollected - momoRefunded));
     const availableBalance = toMoney(Math.max(0, digitalCollected - settledPaid - reservedPending));
+    const limits = getWithdrawalLimits();
     return {
         digital_collected: digitalCollected,
         momo_refunded: momoRefunded,
@@ -128,6 +146,9 @@ export const getTenantSettlementSummaryService = async (tenantId, db = pool) => 
         pending_settlements: reservedPending,
         available_balance: availableBalance,
         currency: "GHS",
+        min_withdrawal: limits.min_amount,
+        max_withdrawal: limits.max_amount,
+        auto_withdrawal: limits.auto_withdrawal,
     };
 };
 
@@ -158,6 +179,7 @@ export const createTenantSettlementService = async (user, tenantId, body = {}) =
     if (!amount || amount <= 0) {
         throw new Error("Settlement amount must be greater than zero.");
     }
+    assertWithdrawalAmountWithinCaps(amount);
     const note = body.note != null ? String(body.note).trim() : "";
     return withTenantSettlementLock(tenantId, async (db) => {
         const summary = await getTenantSettlementSummaryService(tenantId, db);
@@ -200,12 +222,14 @@ export const requestMerchantWithdrawalService = async (user, tenantId, body = {}
     if (!amount || amount <= 0) {
         throw new Error("Withdrawal amount must be greater than zero.");
     }
+    assertWithdrawalAmountWithinCaps(amount);
     const profile = await assertTenantPayoutProfileComplete(tenantId);
     const note = body.note != null ? String(body.note).trim() : "";
     const snapshot = payoutProfileToSnapshot(profile);
     const id = uuidv4();
-    const transferReference = `wd_${id.replace(/-/g, "").slice(0, 24)}`;
+    // Instant merchant Paystack send is opt-in only; default is ops review (`requested`).
     const autoPay = isAutoWithdrawalEnabled();
+    const transferReference = autoPay ? `wd_${id.replace(/-/g, "").slice(0, 24)}` : null;
     const initialStatus = autoPay ? "processing" : "requested";
 
     const settlement = await withTenantSettlementLock(tenantId, async (db) => {
@@ -231,7 +255,7 @@ export const requestMerchantWithdrawalService = async (user, tenantId, body = {}
                 user?.id || null,
                 JSON.stringify(snapshot),
                 autoPay ? "paystack" : "manual",
-                autoPay ? transferReference : null,
+                transferReference,
             ]
         );
         return insertRes.rows[0];
@@ -254,21 +278,22 @@ export const requestMerchantWithdrawalService = async (user, tenantId, body = {}
              SET status = 'failed',
                  rejection_reason = $2,
                  updated_at = now()
-             WHERE id = $1`,
+             WHERE id = $1 AND lower(status) = 'processing'`,
             [settlement.id, String(error.message || "Paystack payout failed.").slice(0, 500)]
         );
         throw error;
     }
 };
 
+/**
+ * Merchant re-queues a failed withdrawal for ops review (does not fire Paystack).
+ * Destination is re-frozen from the current payout profile after step-up.
+ */
 export const retryMerchantWithdrawalService = async (user, tenantId, settlementId) => {
-    if (!isAutoWithdrawalEnabled()) {
-        throw new Error("Automatic Paystack withdrawals are not enabled.");
-    }
     const profile = await assertTenantPayoutProfileComplete(tenantId);
-    const transferReference = `wd_${String(settlementId).replace(/-/g, "").slice(0, 20)}_${Date.now().toString(36).slice(-6)}`;
+    const snapshot = payoutProfileToSnapshot(profile);
 
-    const row = await withTenantSettlementLock(tenantId, async (db) => {
+    return withTenantSettlementLock(tenantId, async (db) => {
         const existing = await db.query(
             `SELECT * FROM tenant_settlements WHERE id = $1 AND tenant_id = $2 LIMIT 1`,
             [settlementId, tenantId]
@@ -284,34 +309,131 @@ export const retryMerchantWithdrawalService = async (user, tenantId, settlementI
 
         await assertNoInFlightMerchantWithdrawal(tenantId, db);
 
+        const amount = toMoney(current.amount);
+        assertWithdrawalAmountWithinCaps(amount);
         const summary = await getTenantSettlementSummaryService(tenantId, db);
-        if (toMoney(current.amount) > summary.available_balance + 0.01) {
+        if (amount > summary.available_balance + 0.01) {
             throw new Error(
                 `Amount exceeds available balance (GHS ${summary.available_balance.toFixed(2)}).`
             );
         }
 
-        await db.query(
+        const res = await db.query(
             `UPDATE tenant_settlements
-             SET status = 'processing',
+             SET status = 'requested',
                  rejection_reason = NULL,
-                 payout_channel = 'paystack',
-                 paystack_transfer_reference = $2,
+                 payout_channel = 'manual',
+                 payout_snapshot = $2::jsonb,
+                 paystack_transfer_reference = NULL,
                  paystack_transfer_code = NULL,
                  payout_reference = NULL,
                  updated_at = now()
-             WHERE id = $1`,
-            [settlementId, transferReference]
+             WHERE id = $1 AND lower(status) = 'failed'
+             RETURNING *`,
+            [settlementId, JSON.stringify(snapshot)]
         );
-        return current;
+        if (!res.rows[0]) throw settlementChangedError();
+        return res.rows[0];
     });
+};
+
+/**
+ * Ops approve: claim requested → processing and send via Paystack using the frozen snapshot.
+ * If Paystack is unavailable, leave as `pending` for offline mark-paid.
+ */
+export const approveTenantSettlementService = async (user, settlementId) => {
+    const existing = await pool.query(`SELECT * FROM tenant_settlements WHERE id = $1 LIMIT 1`, [settlementId]);
+    const row = existing.rows[0];
+    if (!row) return null;
+    const status = String(row.status).toLowerCase();
+    if (status === "paid") throw new Error("Settlement is already marked as paid.");
+    if (status === "rejected") throw new Error("Rejected withdrawals cannot be approved.");
+    if (status !== "requested" && status !== "failed") {
+        throw new Error("Only requested or failed withdrawals can be approved.");
+    }
+
     const amount = toMoney(row.amount);
+    assertWithdrawalAmountWithinCaps(amount);
+
+    const transferReference = `wd_${String(settlementId).replace(/-/g, "").slice(0, 20)}_${Date.now()
+        .toString(36)
+        .slice(-6)}`;
+    const canPaystack =
+        isPaystackConfigured() ||
+        process.env.PAYSTACK_ALLOW_STUB === "true" ||
+        (process.env.NODE_ENV !== "production" && process.env.PAYSTACK_AUTO_WITHDRAWAL_STUB === "true");
+
+    const locked = await withTenantSettlementLock(row.tenant_id, async (db) => {
+        // Failed rows released reservation; re-check balance. Requested rows already reserve the amount.
+        if (status === "failed") {
+            const summary = await getTenantSettlementSummaryService(row.tenant_id, db);
+            if (amount > summary.available_balance + 0.01) {
+                throw new Error(
+                    `Amount exceeds available balance (GHS ${summary.available_balance.toFixed(2)}).`
+                );
+            }
+        }
+
+        if (!canPaystack) {
+            const res = await db.query(
+                `UPDATE tenant_settlements
+                 SET status = 'pending',
+                     created_by = COALESCE(created_by, $2),
+                     payout_channel = COALESCE(payout_channel, 'manual'),
+                     rejection_reason = NULL,
+                     updated_at = now()
+                 WHERE id = $1 AND lower(status) = ANY($3::text[])
+                 RETURNING *`,
+                [settlementId, user?.id || null, [status]]
+            );
+            if (!res.rows[0]) throw settlementChangedError();
+            return { settlement: res.rows[0], payNow: false };
+        }
+
+        const res = await db.query(
+            `UPDATE tenant_settlements
+             SET status = 'processing',
+                 created_by = COALESCE(created_by, $2),
+                 payout_channel = 'paystack',
+                 paystack_transfer_reference = $3,
+                 paystack_transfer_code = NULL,
+                 payout_reference = NULL,
+                 rejection_reason = NULL,
+                 updated_at = now()
+             WHERE id = $1 AND lower(status) = ANY($4::text[])
+             RETURNING *`,
+            [settlementId, user?.id || null, transferReference, [status]]
+        );
+        if (!res.rows[0]) throw settlementChangedError();
+        return { settlement: res.rows[0], payNow: true };
+    });
+
+    if (!locked.payNow) {
+        return locked.settlement;
+    }
+
+    const snapshotProfile = payoutSnapshotToProfile(locked.settlement.payout_snapshot);
+    if (!snapshotProfile?.payout_method) {
+        await pool.query(
+            `UPDATE tenant_settlements
+             SET status = 'failed',
+                 rejection_reason = $2,
+                 updated_at = now()
+             WHERE id = $1 AND lower(status) = 'processing'`,
+            [settlementId, "Missing payout destination snapshot."]
+        );
+        throw new Error("Missing payout destination snapshot.");
+    }
 
     try {
         const transferResult = await executePaystackWithdrawal({
-            tenantId,
-            settlement: { ...row, amount, paystack_transfer_reference: transferReference },
-            profile,
+            tenantId: locked.settlement.tenant_id,
+            settlement: {
+                ...locked.settlement,
+                paystack_transfer_reference: transferReference,
+            },
+            profile: snapshotProfile,
+            persistRecipient: false,
         });
         return applyPaystackTransferResult(settlementId, transferResult, { userId: user?.id || null });
     } catch (error) {
@@ -320,32 +442,11 @@ export const retryMerchantWithdrawalService = async (user, tenantId, settlementI
              SET status = 'failed',
                  rejection_reason = $2,
                  updated_at = now()
-             WHERE id = $1`,
+             WHERE id = $1 AND lower(status) = 'processing'`,
             [settlementId, String(error.message || "Paystack payout failed.").slice(0, 500)]
         );
         throw error;
     }
-};
-
-export const approveTenantSettlementService = async (user, settlementId) => {
-    const existing = await pool.query(`SELECT * FROM tenant_settlements WHERE id = $1 LIMIT 1`, [settlementId]);
-    const row = existing.rows[0];
-    if (!row) return null;
-    const status = String(row.status).toLowerCase();
-    if (status === "paid") throw new Error("Settlement is already marked as paid.");
-    if (status === "rejected") throw new Error("Rejected withdrawals cannot be approved.");
-    if (status !== "requested") throw new Error("Only requested withdrawals can be approved.");
-    const res = await pool.query(
-        `UPDATE tenant_settlements
-         SET status = 'pending',
-             created_by = COALESCE(created_by, $2),
-             updated_at = now()
-         WHERE id = $1 AND lower(status) = 'requested'
-         RETURNING *`,
-        [settlementId, user?.id || null]
-    );
-    if (!res.rows[0]) throw settlementChangedError();
-    return res.rows[0];
 };
 
 export const rejectTenantSettlementService = async (user, settlementId, body = {}) => {
@@ -428,6 +529,31 @@ export const markTenantSettlementPaidService = async (user, settlementId, body =
          WHERE id = $1 AND lower(status) = $5
          RETURNING *`,
         [settlementId, payoutReference, note, user?.id || null, String(row.status).toLowerCase()]
+    );
+    if (!res.rows[0]) throw settlementChangedError();
+    return res.rows[0];
+};
+
+/** Ops: after checking Paystack, mark a stuck `processing` withdrawal failed (releases reserved balance). */
+export const markTenantSettlementFailedService = async (user, settlementId, body = {}) => {
+    const existing = await pool.query(`SELECT * FROM tenant_settlements WHERE id = $1 LIMIT 1`, [settlementId]);
+    const row = existing.rows[0];
+    if (!row) return null;
+    if (String(row.status).toLowerCase() !== "processing") {
+        throw new Error("Only processing payouts can be marked failed after ops review.");
+    }
+    const reason =
+        body.reason != null
+            ? String(body.reason).trim().slice(0, 500)
+            : "Marked failed by ops after checking Paystack.";
+    const res = await pool.query(
+        `UPDATE tenant_settlements
+         SET status = 'failed',
+             rejection_reason = $2,
+             updated_at = now()
+         WHERE id = $1 AND lower(status) = 'processing'
+         RETURNING *`,
+        [settlementId, reason || "Marked failed by ops after checking Paystack."]
     );
     if (!res.rows[0]) throw settlementChangedError();
     return res.rows[0];

@@ -94,7 +94,7 @@ const StockCountHistory = ({ navigation }) => {
                 <Lucide name="search" size={16} color={colors.textTertiary} />
                 <TextInput
                     style={[styles.searchInput, { color: colors.text }]}
-                    placeholder="Search reference, warehouse, or user"
+                    placeholder="Search reference, store, or user"
                     placeholderTextColor={colors.placeholder}
                     value={searchQuery}
                     onChangeText={setSearchQuery}

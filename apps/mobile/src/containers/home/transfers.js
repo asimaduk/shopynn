@@ -546,7 +546,7 @@ const ProductTransfers = ({ navigation }) => {
                 <Lucide name="search" size={16} color={colors.textTertiary} />
                 <TextInput
                     style={[localStyles.searchInput, { color: colors.text }]}
-                    placeholder="Search warehouse, status, or reference"
+                    placeholder="Search store, status, or reference"
                     placeholderTextColor={colors.placeholder}
                     value={searchText}
                     onChangeText={handleSearch}
@@ -600,7 +600,7 @@ const ProductTransfers = ({ navigation }) => {
                                     label={
                                         filtering
                                             ? 'Try another search or date range'
-                                            : 'Create a transfer to move stock between warehouses'
+                                            : 'Create a transfer to move stock between stores'
                                     }
                                     fontSize={13}
                                     color={colors.textTertiary}

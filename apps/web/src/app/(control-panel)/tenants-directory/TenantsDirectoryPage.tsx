@@ -225,6 +225,18 @@ export default function TenantsDirectoryPage() {
 				}
 			},
 			{
+				accessorKey: 'last_sale_at',
+				header: 'Last sale',
+				size: 120,
+				accessorFn: (row) => (row.last_sale_at ? formatDateShort(row.last_sale_at) : 'Never')
+			},
+			{
+				accessorKey: 'last_login_at',
+				header: 'Last login',
+				size: 120,
+				accessorFn: (row) => (row.last_login_at ? formatDateShort(row.last_login_at) : '—')
+			},
+			{
 				accessorKey: 'subscription_end_at',
 				header: 'Renews / ends',
 				size: 120,
