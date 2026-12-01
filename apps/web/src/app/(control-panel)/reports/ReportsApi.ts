@@ -5,13 +5,33 @@ export type ReportDateRangeParams = {
 	endDate?: string;
 };
 
-const ReportsApi = api.injectEndpoints({
+const ReportsApi = api
+	.enhanceEndpoints({ addTagTypes: ['Cashbook'] })
+	.injectEndpoints({
 	endpoints: (build) => ({
 		getProfitAndLoss: build.query<any, ReportDateRangeParams | undefined>({
 			query: (arg) => ({
 				url: '/api/dashboard/profit-and-loss',
 				params: arg?.startDate && arg?.endDate ? { startDate: arg.startDate, endDate: arg.endDate } : undefined
 			})
+		}),
+		getCashbook: build.query<any, ReportDateRangeParams | undefined>({
+			query: (arg) => ({
+				url: '/api/dashboard/cashbook',
+				params: arg?.startDate && arg?.endDate ? { startDate: arg.startDate, endDate: arg.endDate } : undefined
+			}),
+			providesTags: ['Cashbook']
+		}),
+		createCashbookEntry: build.mutation<
+			any,
+			{ direction: 'in' | 'out'; amount: number; method: string; entry_date?: string; note?: string }
+		>({
+			query: (body) => ({
+				url: '/api/dashboard/cashbook/entries',
+				method: 'POST',
+				body
+			}),
+			invalidatesTags: ['Cashbook']
 		}),
 		getStockSummary: build.query<any, void>({
 			query: () => ({ url: '/api/inventories/summary' })
@@ -90,6 +110,8 @@ const ReportsApi = api.injectEndpoints({
 
 export const {
 	useGetProfitAndLossQuery,
+	useGetCashbookQuery,
+	useCreateCashbookEntryMutation,
 	useGetStockSummaryQuery,
 	useGetSalesSummaryQuery,
 	useGetTopProductsQuery,

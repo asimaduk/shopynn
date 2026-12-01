@@ -8,6 +8,7 @@ import {
     getSuppliersSummaryService,
     getPurchaseByIdService,
     updatePurchasePaymentService,
+    getOutstandingApService,
 } from "../models/purchase.js";
 
 export const createPurchase = async (req, res, next) => {
@@ -94,3 +95,12 @@ export const getAllPurchaseDetails = async (req, res, next) => {
         next(error);
     }
 }
+
+export const getOutstandingAp = async (req, res, next) => {
+    try {
+        const result = await getOutstandingApService(req.user, req.query);
+        handleResponse(res, 200, "Supplier outstanding balances.", result);
+    } catch (error) {
+        next(error);
+    }
+};

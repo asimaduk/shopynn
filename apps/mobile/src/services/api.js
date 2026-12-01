@@ -274,6 +274,8 @@ export const dashboard = {
     get: (params) => axios.get('/dashboard', { params }).then((res) => getData(res)),
     profitAndLoss: (params) => axios.get('/dashboard/profit-and-loss', { params }).then((res) => getData(res)),
     cashFlow: (params) => axios.get('/dashboard/cash-flow', { params }).then((res) => getData(res)),
+    cashbook: (params) => axios.get('/dashboard/cashbook', { params }).then((res) => getData(res)),
+    createCashbookEntry: (body) => axios.post('/dashboard/cashbook/entries', body).then((res) => getData(res)),
     exportReportPdf: (body) =>
         axios
             .post('/dashboard/reports/export.pdf', body, { responseType: 'arraybuffer' })
@@ -324,6 +326,7 @@ export const purchases = {
     list: (params) => axios.get('/purchases', { params }).then((res) => getData(res)),
     summary: (params) => axios.get('/purchases/summary', { params }).then((res) => getData(res)),
     bySupplier: (params) => axios.get('/purchases/suppliers-summary', { params }).then((res) => getData(res)),
+    outstanding: (params) => axios.get('/purchases/outstanding', { params }).then((res) => getData(res)),
     get: (id) => axios.get(`/purchases/${id}`).then((res) => getData(res)),
     create: (body) => axios.post('/purchases', body).then((res) => getData(res)),
     updatePayment: (id, body) => axios.patch(`/purchases/${id}/payment`, body).then((res) => getData(res)),

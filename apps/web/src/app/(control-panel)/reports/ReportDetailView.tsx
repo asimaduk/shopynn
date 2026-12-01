@@ -31,9 +31,15 @@ import useNavigate from '@fuse/hooks/useNavigate';
 import PermissionGate from '@auth/PermissionGate';
 import { motion } from 'motion/react';
 import PageBreadcrumb from 'src/components/PageBreadcrumb';
+import Chip from '@mui/material/Chip';
+import Stack from '@mui/material/Stack';
+import useUser from '@auth/useUser';
+import { hasPermissionCodes } from '@auth/permissions';
 import {
+	useCreateCashbookEntryMutation,
 	useGetAdjustmentsSummaryQuery,
 	useGetAuditLogsForRangeQuery,
+	useGetCashbookQuery,
 	useGetCustomersReportQuery,
 	useGetProfitAndLossQuery,
 	useGetPurchasesSuppliersSummaryQuery,
@@ -46,8 +52,10 @@ import {
 import { DATE_PRESET_OPTIONS, DatePresetId, getApiDateRange } from './reportDateRange';
 import { getReportAccentColor } from './reportSections';
 import {
+	formatCurrency,
 	mapAdjustments,
 	mapAuditLogs,
+	mapCashbook,
 	mapCustomersReport,
 	mapProfitLoss,
 	mapPurchasesSuppliers,
@@ -68,8 +76,9 @@ type ReportDetailViewProps = {
 function useReportRows(
 	reportId: string,
 	dateArg: { startDate: string; endDate: string } | undefined
-): { cards: ReportCard[]; rows: ReportRow[]; loading: boolean; isError: boolean } {
+): { cards: ReportCard[]; rows: ReportRow[]; wallets: any[]; loading: boolean; isError: boolean } {
 	const skipPl = reportId !== 'profit-loss';
+	const skipCash = reportId !== 'cashbook';
 	const skipStock = reportId !== 'stock-summary';
 	const skipSales = reportId !== 'sales-summary';
 	const skipTop = reportId !== 'top-products';
@@ -81,6 +90,7 @@ function useReportRows(
 	const skipAudit = reportId !== 'audit-trail';
 
 	const pl = useGetProfitAndLossQuery(dateArg, { skip: skipPl });
+	const cash = useGetCashbookQuery(dateArg, { skip: skipCash });
 	const stock = useGetStockSummaryQuery(undefined, { skip: skipStock });
 	const sales = useGetSalesSummaryQuery(dateArg, { skip: skipSales });
 	const top = useGetTopProductsQuery(dateArg, { skip: skipTop });
@@ -96,65 +106,83 @@ function useReportRows(
 			case 'profit-loss':
 				return {
 					...mapProfitLoss(pl.data),
+					wallets: [],
 					loading: pl.isLoading || pl.isFetching,
 					isError: pl.isError
 				};
+			case 'cashbook': {
+				const mapped = mapCashbook(cash.data);
+				return {
+					...mapped,
+					loading: cash.isLoading || cash.isFetching,
+					isError: cash.isError
+				};
+			}
 			case 'stock-summary':
 				return {
 					...mapStockSummary(stock.data),
+					wallets: [],
 					loading: stock.isLoading || stock.isFetching,
 					isError: stock.isError
 				};
 			case 'sales-summary':
 				return {
 					...mapSalesSummary(sales.data),
+					wallets: [],
 					loading: sales.isLoading || sales.isFetching,
 					isError: sales.isError
 				};
 			case 'top-products':
 				return {
 					...mapTopProducts(top.data),
+					wallets: [],
 					loading: top.isLoading || top.isFetching,
 					isError: top.isError
 				};
 			case 'sales-by-customer':
 				return {
 					...mapCustomersReport(cust.data),
+					wallets: [],
 					loading: cust.isLoading || cust.isFetching,
 					isError: cust.isError
 				};
 			case 'sales-by-staff':
 				return {
 					...mapStaffReport(staff.data),
+					wallets: [],
 					loading: staff.isLoading || staff.isFetching,
 					isError: staff.isError
 				};
 			case 'purchase-summary':
 				return {
 					...mapPurchasesSuppliers(pur.data),
+					wallets: [],
 					loading: pur.isLoading || pur.isFetching,
 					isError: pur.isError
 				};
 			case 'transfers':
 				return {
 					...mapTransfers(tr.data),
+					wallets: [],
 					loading: tr.isLoading || tr.isFetching,
 					isError: tr.isError
 				};
 			case 'adjustments':
 				return {
 					...mapAdjustments(adj.data),
+					wallets: [],
 					loading: adj.isLoading || adj.isFetching,
 					isError: adj.isError
 				};
 			case 'audit-trail':
 				return {
 					...mapAuditLogs(audit.data),
+					wallets: [],
 					loading: audit.isLoading || audit.isFetching,
 					isError: audit.isError
 				};
 			default:
-				return { cards: [], rows: [], loading: false, isError: false };
+				return { cards: [], rows: [], wallets: [], loading: false, isError: false };
 		}
 	}, [
 		reportId,
@@ -162,6 +190,10 @@ function useReportRows(
 		pl.isLoading,
 		pl.isFetching,
 		pl.isError,
+		cash.data,
+		cash.isLoading,
+		cash.isFetching,
+		cash.isError,
 		stock.data,
 		stock.isLoading,
 		stock.isFetching,
@@ -223,10 +255,19 @@ export default function ReportDetailView(props: ReportDetailViewProps) {
 	const accent = getReportAccentColor(reportId);
 	const navigate = useNavigate();
 	const isXs = useMediaQuery(theme.breakpoints.down('sm'));
-	const [preset, setPreset] = useState<DatePresetId>('all_time');
+	const { data: user } = useUser();
+	const [preset, setPreset] = useState<DatePresetId>(reportId === 'cashbook' ? 'last_30_days' : 'all_time');
 	const [customOpen, setCustomOpen] = useState(false);
 	const [customStart, setCustomStart] = useState('');
 	const [customEnd, setCustomEnd] = useState('');
+	const [entryOpen, setEntryOpen] = useState(false);
+	const [entryDirection, setEntryDirection] = useState<'in' | 'out'>('in');
+	const [entryMethod, setEntryMethod] = useState('cash');
+	const [entryAmount, setEntryAmount] = useState('');
+	const [entryDate, setEntryDate] = useState('');
+	const [entryNote, setEntryNote] = useState('');
+	const [createEntry, { isLoading: savingEntry }] = useCreateCashbookEntryMutation();
+	const canAddCashbook = hasPermissionCodes(user, 'expenses.create');
 
 	const dateArg = useMemo(() => {
 		if (reportId === 'stock-summary') return undefined;
@@ -237,7 +278,7 @@ export default function ReportDetailView(props: ReportDetailViewProps) {
 		return getApiDateRange(preset);
 	}, [reportId, preset, customStart, customEnd]);
 
-	const { cards, rows, loading, isError } = useReportRows(reportId, dateArg);
+	const { cards, rows, wallets, loading, isError } = useReportRows(reportId, dateArg);
 
 	const tableColumns = useMemo(() => {
 		if (!rows.length) return [] as string[];
@@ -347,6 +388,21 @@ export default function ReportDetailView(props: ReportDetailViewProps) {
 						>
 							All reports
 						</Button>
+						{reportId === 'cashbook' && canAddCashbook && (
+							<Button
+								variant="contained"
+								color="primary"
+								size="medium"
+								onClick={() => {
+									setEntryDate(todayIso);
+									setEntryOpen(true);
+								}}
+								startIcon={<FuseSvgIcon size={18}>heroicons-outline:plus</FuseSvgIcon>}
+								sx={{ textTransform: 'none', fontWeight: 600 }}
+							>
+								Add till/bank movement
+							</Button>
+						)}
 						<Button
 							variant="outlined"
 							color="inherit"
@@ -541,6 +597,19 @@ export default function ReportDetailView(props: ReportDetailViewProps) {
 							</Paper>
 						)}
 
+						{reportId === 'cashbook' && wallets.length > 0 && (
+							<Stack direction="row" flexWrap="wrap" gap={1} className="mb-4">
+								{wallets.map((w: any) => (
+									<Chip
+										key={w.method}
+										label={`${String(w.method).toUpperCase()} · ${formatCurrency(w.balance)} (period ${formatCurrency(w.period_net)})`}
+										variant="outlined"
+										sx={{ fontWeight: 600 }}
+									/>
+								))}
+							</Stack>
+						)}
+
 						{/* Table panel */}
 						<Paper
 							elevation={0}
@@ -622,6 +691,101 @@ export default function ReportDetailView(props: ReportDetailViewProps) {
 						</Paper>
 					</>
 				)}
+
+				<Dialog
+					open={entryOpen}
+					onClose={() => !savingEntry && setEntryOpen(false)}
+					maxWidth="xs"
+					fullWidth
+					PaperProps={{ sx: { borderRadius: 2 } }}
+				>
+					<DialogTitle className="font-semibold pb-2">Add till/bank movement</DialogTitle>
+					<DialogContent className="flex flex-col gap-3 pt-2">
+						<FormControl fullWidth size="small">
+							<InputLabel id="cb-direction">Direction</InputLabel>
+							<Select
+								labelId="cb-direction"
+								label="Direction"
+								value={entryDirection}
+								onChange={(e) => setEntryDirection(e.target.value as 'in' | 'out')}
+							>
+								<MenuItem value="in">Put in</MenuItem>
+								<MenuItem value="out">Take out</MenuItem>
+							</Select>
+						</FormControl>
+						<FormControl fullWidth size="small">
+							<InputLabel id="cb-method">Method</InputLabel>
+							<Select
+								labelId="cb-method"
+								label="Method"
+								value={entryMethod}
+								onChange={(e) => setEntryMethod(String(e.target.value))}
+							>
+								<MenuItem value="cash">Cash</MenuItem>
+								<MenuItem value="momo">MoMo</MenuItem>
+								<MenuItem value="bank">Bank</MenuItem>
+								<MenuItem value="other">Other</MenuItem>
+							</Select>
+						</FormControl>
+						<TextField
+							label="Amount"
+							type="number"
+							value={entryAmount}
+							onChange={(e) => setEntryAmount(e.target.value)}
+							fullWidth
+							size="small"
+							slotProps={{ htmlInput: { min: 0.01, step: '0.01' } }}
+						/>
+						<TextField
+							label="Date"
+							type="date"
+							value={entryDate || todayIso}
+							onChange={(e) => setEntryDate(e.target.value)}
+							fullWidth
+							size="small"
+							slotProps={{ inputLabel: { shrink: true }, htmlInput: { max: todayIso } }}
+						/>
+						<TextField
+							label="Note"
+							value={entryNote}
+							onChange={(e) => setEntryNote(e.target.value)}
+							fullWidth
+							size="small"
+							multiline
+							minRows={2}
+						/>
+					</DialogContent>
+					<DialogActions className="px-6 pb-5 gap-2">
+						<Button onClick={() => setEntryOpen(false)} color="inherit" disabled={savingEntry}>
+							Cancel
+						</Button>
+						<Button
+							variant="contained"
+							disabled={savingEntry || !(Number(entryAmount) > 0)}
+							sx={{ textTransform: 'none' }}
+							onClick={async () => {
+								const amount = Number(entryAmount);
+								if (!(amount > 0)) return;
+								try {
+									await createEntry({
+										direction: entryDirection,
+										amount,
+										method: entryMethod,
+										entry_date: entryDate || todayIso,
+										note: entryNote.trim() || undefined
+									}).unwrap();
+									setEntryOpen(false);
+									setEntryAmount('');
+									setEntryNote('');
+								} catch {
+									/* RTK error surfaced by UI toast if configured */
+								}
+							}}
+						>
+							Save
+						</Button>
+					</DialogActions>
+				</Dialog>
 			</Box>
 		</PermissionGate>
 	);

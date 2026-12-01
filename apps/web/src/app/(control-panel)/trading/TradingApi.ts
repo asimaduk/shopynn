@@ -68,6 +68,13 @@ const TradingApi = api
 				}),
 				providesTags: ['eCommerce_orders']
 			}),
+			getOutstandingAp: build.query<any, Record<string, string | undefined> | void>({
+				query: (params) => ({
+					url: `/api/purchases/outstanding`,
+					params: params || {}
+				}),
+				providesTags: ['eCommerce_orders']
+			}),
 			sendSaleInvoice: build.mutation<{ sent_to: string; invoice_number: string }, { saleId: string; email?: string }>({
 				query: ({ saleId, email }) => ({
 					url: `/api/sales/${saleId}/send-invoice`,
@@ -428,6 +435,7 @@ export const {
 	useCreateSaleMutation,
 	useRecordSalePaymentMutation,
 	useGetOutstandingArQuery,
+	useGetOutstandingApQuery,
 	useSendSaleInvoiceMutation,
 	useLazyGetSaleInvoicePdfQuery,
 	// useUploadProductImagesMutation,

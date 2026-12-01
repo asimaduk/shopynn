@@ -2,6 +2,8 @@ import pool from "../config/db.js";
 import { v4 as uuidv4 } from 'uuid';
 import { getUserPermissionsService } from "./userRole.js";
 import { defaultMinimumStockLevel } from "../util/reorderLevel.js";
+import { postPurchasePaymentCashbookDelta } from "./cashbook.js";
+import { toMoney } from "./saleCredit.js";
 
 const canViewAllPurchasesForUser = async (user) => {
     if (Number(user.user_type) === 1) return true;
@@ -485,6 +487,21 @@ export const createPurchaseService = async (payload) => {
             await client.query("INSERT INTO purchasedetails (id, purchase_id, product_id, unit_price, quantity, supplier_id, warehouse_id, tenant_id, created_at, creator_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id",[_newId, result.rows[0].id, prod.id, prod.unit_price, prod.quantity, supplier_id, warehouse_id, tenant_id, new Date(), creator_id]);
         }
 
+        if (toMoney(payment.amount_paid) > 0) {
+            await postPurchasePaymentCashbookDelta({
+                client,
+                tenantId: tenant_id,
+                purchaseId: result.rows[0].id,
+                previousAmountPaid: 0,
+                nextAmountPaid: payment.amount_paid,
+                paymentType: payment.payment_type,
+                paymentDate: payment.payment_date,
+                invoiceNumber: invoice_number,
+                creatorId: creator_id,
+                warehouseId: warehouse_id,
+            });
+        }
+
         await client.query('COMMIT');
         // console.log('committed');
         // return result.rows[0];
@@ -512,7 +529,7 @@ export const updatePurchaseService = async (payload) => {
  */
 export const updatePurchasePaymentService = async (user, purchaseId, payload = {}) => {
     const existing = await pool.query(
-        `SELECT id, total_amount, discount_amount, tenant_id
+        `SELECT id, total_amount, discount_amount, amount_paid, tenant_id, invoice_number, warehouse_id
          FROM purchases
          WHERE id = $1 AND tenant_id = $2`,
         [purchaseId, user.tenant_id]
@@ -524,35 +541,163 @@ export const updatePurchasePaymentService = async (user, purchaseId, payload = {
     }
 
     const row = existing.rows[0];
+    const previousAmountPaid = toMoney(row.amount_paid);
     const netTotal = Math.max(0, Number(row.total_amount || 0) - Number(row.discount_amount || 0));
     const payment = normalizePurchasePayment(payload, netTotal);
 
-    await pool.query(
-        `UPDATE purchases
-         SET payment_status = $1,
-             payment_type = $2,
-             amount_paid = $3,
-             payment_reference = $4,
-             payment_number = $5,
-             payment_date = $6,
-             due_date = $7,
-             updated_at = $8
-         WHERE id = $9 AND tenant_id = $10`,
-        [
-            payment.payment_status,
-            payment.payment_type,
-            payment.amount_paid,
-            payment.payment_reference,
-            payment.payment_number,
-            payment.payment_date,
-            payment.due_date,
-            new Date(),
+    const client = await pool.connect();
+    try {
+        await client.query("BEGIN");
+        await client.query(
+            `UPDATE purchases
+             SET payment_status = $1,
+                 payment_type = $2,
+                 amount_paid = $3,
+                 payment_reference = $4,
+                 payment_number = $5,
+                 payment_date = $6,
+                 due_date = $7,
+                 updated_at = $8
+             WHERE id = $9 AND tenant_id = $10`,
+            [
+                payment.payment_status,
+                payment.payment_type,
+                payment.amount_paid,
+                payment.payment_reference,
+                payment.payment_number,
+                payment.payment_date,
+                payment.due_date,
+                new Date(),
+                purchaseId,
+                user.tenant_id,
+            ]
+        );
+
+        await postPurchasePaymentCashbookDelta({
+            client,
+            tenantId: user.tenant_id,
             purchaseId,
-            user.tenant_id,
-        ]
-    );
+            previousAmountPaid,
+            nextAmountPaid: payment.amount_paid,
+            paymentType: payment.payment_type,
+            paymentDate: payment.payment_date,
+            invoiceNumber: row.invoice_number,
+            creatorId: user.id,
+            warehouseId: row.warehouse_id,
+        });
+
+        await client.query("COMMIT");
+    } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+    } finally {
+        client.release();
+    }
 
     return getPurchaseByIdService(purchaseId);
+};
+
+/**
+ * Supplier AP: purchases with balance_due = total - discount - amount_paid > 0.02
+ */
+export const getOutstandingApService = async (user, requestQuery = {}) => {
+    const tenantId = user.tenant_id;
+    const supplierId = requestQuery.supplier_id || requestQuery.supplierId || null;
+    const groupBySupplier =
+        requestQuery.group_by === "supplier" ||
+        requestQuery.groupBy === "supplier" ||
+        requestQuery.by_supplier === "1" ||
+        requestQuery.by_supplier === "true";
+
+    const canViewAll = await canViewAllPurchasesForUser(user);
+    const balanceExpr =
+        `(COALESCE(purchases.total_amount, 0) - COALESCE(purchases.discount_amount, 0) - COALESCE(purchases.amount_paid, 0))`;
+
+    if (groupBySupplier) {
+        const params = [tenantId];
+        let where = `purchases.tenant_id = $1 AND ${balanceExpr} > 0.02 AND purchases.supplier_id IS NOT NULL`;
+        let paramIndex = 2;
+        if (!canViewAll) {
+            where += ` AND purchases.receiver_id = $${paramIndex}`;
+            params.push(user.id);
+            paramIndex += 1;
+        }
+        if (supplierId) {
+            where += ` AND purchases.supplier_id = $${paramIndex}`;
+            params.push(supplierId);
+            paramIndex += 1;
+        }
+        const result = await pool.query(
+            `SELECT
+                purchases.supplier_id,
+                suppliers.name AS supplier_name,
+                suppliers.phone AS supplier_phone,
+                COUNT(purchases.id)::int AS open_purchases,
+                COALESCE(SUM(${balanceExpr}), 0)::numeric AS balance_due,
+                COALESCE(SUM(purchases.amount_paid), 0)::numeric AS amount_paid,
+                COALESCE(SUM(COALESCE(purchases.total_amount, 0) - COALESCE(purchases.discount_amount, 0)), 0)::numeric AS total_amount,
+                MIN(purchases.created_at) AS oldest_purchase_at,
+                MAX(purchases.created_at) AS newest_purchase_at
+             FROM purchases
+             LEFT JOIN suppliers ON suppliers.id = purchases.supplier_id
+             WHERE ${where}
+             GROUP BY purchases.supplier_id, suppliers.name, suppliers.phone
+             ORDER BY balance_due DESC`,
+            params
+        );
+        const suppliers = result.rows.map((r) => ({
+            ...r,
+            balance_due: toMoney(r.balance_due),
+            amount_paid: toMoney(r.amount_paid),
+            total_amount: toMoney(r.total_amount),
+        }));
+        const total_outstanding = toMoney(suppliers.reduce((s, c) => s + c.balance_due, 0));
+        return { suppliers, total_outstanding, count: suppliers.length };
+    }
+
+    const params = [tenantId];
+    let where = `purchases.tenant_id = $1 AND ${balanceExpr} > 0.02`;
+    let paramIndex = 2;
+    if (!canViewAll) {
+        where += ` AND purchases.receiver_id = $${paramIndex}`;
+        params.push(user.id);
+        paramIndex += 1;
+    }
+    if (supplierId) {
+        where += ` AND purchases.supplier_id = $${paramIndex}`;
+        params.push(supplierId);
+        paramIndex += 1;
+    }
+
+    const result = await pool.query(
+        `SELECT
+            purchases.id,
+            purchases.invoice_number,
+            purchases.created_at,
+            purchases.total_amount,
+            purchases.discount_amount,
+            purchases.amount_paid,
+            ${balanceExpr} AS balance_due,
+            purchases.payment_status,
+            purchases.supplier_id,
+            suppliers.name AS supplier,
+            suppliers.phone AS supplier_phone
+         FROM purchases
+         LEFT JOIN suppliers ON suppliers.id = purchases.supplier_id
+         WHERE ${where}
+         ORDER BY purchases.created_at ASC`,
+        params
+    );
+
+    const items = result.rows.map((r) => ({
+        ...r,
+        total_amount: toMoney(r.total_amount),
+        discount_amount: toMoney(r.discount_amount),
+        amount_paid: toMoney(r.amount_paid),
+        balance_due: toMoney(r.balance_due),
+    }));
+    const total_outstanding = toMoney(items.reduce((s, r) => s + r.balance_due, 0));
+    return { items, total_outstanding, count: items.length };
 };
 
 //to be reviewed

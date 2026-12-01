@@ -111,6 +111,12 @@ export const REPORT_SECTIONS: ReportSection[] = [
 				title: 'Profit & loss',
 				description: 'Income, expenses, and net profit',
 				icon: 'heroicons-outline:chart-pie'
+			},
+			{
+				id: 'cashbook',
+				title: 'Cashbook',
+				description: 'Cash in and out by till, MoMo, and bank',
+				icon: 'heroicons-outline:banknotes'
 			}
 		]
 	}

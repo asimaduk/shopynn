@@ -58,7 +58,7 @@ const REPORT_SECTIONS = [
         reports: [
             // { id: 'balance', title: 'Balance / Reconciliation', description: 'Cash and account balance reconciliation', icon: 'wallet' },
             { id: 'profit-loss', title: 'Profit & loss', description: 'Income, expenses, and net profit', icon: 'chart-no-axes-column' },
-            // { id: 'cash-flow', title: 'Cash flow', description: 'Money in and out over time', icon: 'arrow-right-left' },
+            { id: 'cash-flow', title: 'Cashbook', description: 'Money in and out by cash, MoMo and bank', icon: 'arrow-right-left' },
         ],
     },
 ];

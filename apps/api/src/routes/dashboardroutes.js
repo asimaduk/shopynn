@@ -1,5 +1,13 @@
 import express from "express";
-import { getDashboard, getProfitAndLoss, getCashFlow, exportReportPdf, exportReportExcel } from "../controllers/dashboard.js";
+import {
+    getDashboard,
+    getProfitAndLoss,
+    getCashFlow,
+    getCashbook,
+    createCashbookEntry,
+    exportReportPdf,
+    exportReportExcel,
+} from "../controllers/dashboard.js";
 import { getAccountantPack } from "../controllers/accountantPack.js";
 import auth from "../middleware/auth.js";
 import requireActiveSubscription from "../middleware/requireActiveSubscription.js";
@@ -31,6 +39,21 @@ router.get(
     requireFeature("reports.view"),
     requirePermission("reports.view"),
     getCashFlow
+);
+router.get(
+    "/cashbook",
+    auth,
+    requireActiveSubscription,
+    requireFeature("reports.view"),
+    requirePermission("reports.view"),
+    getCashbook
+);
+router.post(
+    "/cashbook/entries",
+    auth,
+    requireActiveSubscription,
+    requirePermission("expenses.create"),
+    createCashbookEntry
 );
 router.post(
     "/reports/export.pdf",

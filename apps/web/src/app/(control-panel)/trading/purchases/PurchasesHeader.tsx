@@ -2,6 +2,7 @@ import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
 import { motion } from 'motion/react';
 import FuseSvgIcon from '@fuse/core/FuseSvgIcon';
+import Link from '@fuse/core/Link';
 import useThemeMediaQuery from '@fuse/hooks/useThemeMediaQuery';
 import PageBreadcrumb from 'src/components/PageBreadcrumb';
 import * as XLSX from 'xlsx';
@@ -11,7 +12,7 @@ import Autocomplete from '@mui/material/Autocomplete';
 import { TextField } from '@mui/material';
 import { useMemo } from 'react';
 import useUser from '@auth/useUser';
-import { hasFeatureAndPermission } from '@auth/permissions';
+import { hasFeatureAndPermission, hasPermissionCodes } from '@auth/permissions';
 import type { Purchase } from '../TradingApi';
 import { formatCurrency } from 'src/app/(control-panel)/reports/reportMappers';
 
@@ -83,6 +84,7 @@ function PurchasesHeader({
 	);
 	const purchaseCount = purchases?.length ?? 0;
 	const canExport = hasFeatureAndPermission(user, 'reports.export', undefined, 'reports.export');
+	const canViewOutstanding = hasPermissionCodes(user, 'purchases.view');
 
 	return (
 		<div className="flex grow-0 flex-1 w-full flex-col gap-3 sm:flex-row sm:items-center sm:justify-between py-6 sm:py-8">
@@ -112,6 +114,18 @@ function PurchasesHeader({
 			</motion.span>
 
 			<div className="flex w-full sm:flex-1 flex-wrap items-center justify-start sm:justify-end gap-2">
+				{canViewOutstanding && (
+					<Button
+						component={Link}
+						to="/trading/purchases/outstanding"
+						variant="outlined"
+						color="inherit"
+						size={isMobile ? 'small' : 'medium'}
+						startIcon={<FuseSvgIcon size={18}>heroicons-outline:scale</FuseSvgIcon>}
+					>
+						Supplier balances
+					</Button>
+				)}
 				<Autocomplete
 					disablePortal
 					id="select-attendant"

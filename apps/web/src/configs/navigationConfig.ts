@@ -125,6 +125,15 @@ const navigationConfig: FuseNavItemType[] = [
 				requiredFeatures: ['purchases.view']
 			},
 			{
+				id: 'trading.supplier-balances',
+				title: 'Supplier balances',
+				type: 'item',
+				icon: 'heroicons-outline:scale',
+				url: '/trading/purchases/outstanding',
+				requiredPermissions: ['purchases.view'],
+				requiredFeatures: ['purchases.view']
+			},
+			{
 				id: 'trading.store-orders',
 				title: 'Online Orders',
 				type: 'item',

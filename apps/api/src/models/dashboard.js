@@ -301,6 +301,22 @@ export const getProfitAndLossService = async (user, requestQuery = {}) => {
     );
     const expenses = Number(expenseResult.rows[0]?.total ?? 0);
 
+    const byCategoryResult = await pool.query(
+        `SELECT COALESCE(NULLIF(TRIM(category), ''), 'Uncategorized') AS category,
+                COALESCE(SUM(amount), 0)::numeric AS total
+         FROM expenses
+         WHERE tenant_id = $1
+           AND COALESCE(expense_date, created_at)::date >= $2::date
+           AND COALESCE(expense_date, created_at)::date < $3::date
+         GROUP BY 1
+         ORDER BY total DESC`,
+        [tenant_id, startDate, endDate]
+    );
+    const expensesByCategory = byCategoryResult.rows.map((r) => ({
+        category: r.category,
+        total: Number(r.total ?? 0),
+    }));
+
     const netProfit = grossProfit - expenses;
     const grossMarginPercent = revenue > 0 ? (grossProfit / revenue) * 100 : 0;
     const netMarginPercent = revenue > 0 ? (netProfit / revenue) * 100 : 0;
@@ -313,6 +329,7 @@ export const getProfitAndLossService = async (user, requestQuery = {}) => {
         grossProfit,
         grossMarginPercent,
         expenses,
+        expensesByCategory,
         netProfit,
         netMarginPercent,
         totalSoldQty,
@@ -322,115 +339,7 @@ export const getProfitAndLossService = async (user, requestQuery = {}) => {
 };
 
 /**
- * Cash flow report for a tenant over a date range.
- * Inflows: sales. Outflows: purchases, expenses.
- * Default: last 30 days. Override via startDate/endDate or from/to.
- * Respects user_type for sales (non-admin sees only own sales).
+ * Cashbook (cash-based). Kept as getCashFlowService for route compatibility.
+ * See models/cashbook.js for true money movements + wallets.
  */
-export const getCashFlowService = async (user, requestQuery = {}) => {
-    const { tenant_id, user_type, id: userId } = user;
-
-    const defaultEnd = new Date();
-    const defaultStart = new Date(defaultEnd.getTime() - 30 * 24 * 60 * 60 * 1000);
-    const startDate =
-        requestQuery.startDate ||
-        requestQuery.from ||
-        defaultStart.toISOString().slice(0, 10);
-    const endDate =
-        requestQuery.endDate ||
-        requestQuery.to ||
-        defaultEnd.toISOString().slice(0, 10);
-
-    const records = [];
-    let totalInflow = 0;
-    let totalOutflow = 0;
-
-    const salesWhere = ["s.tenant_id = $1", "s.created_at::date BETWEEN $2::date AND $3::date"];
-    const salesParams = [tenant_id, startDate, endDate];
-    if (user_type != 1) {
-        salesWhere.push("s.creator_id = $4");
-        salesParams.push(userId);
-    }
-    const salesResult = await pool.query(
-        `SELECT s.id, s.total_amount, s.created_at, s.invoice_number
-         FROM sales s
-         WHERE ${salesWhere.join(" AND ")}
-         ORDER BY s.created_at ASC`,
-        salesParams
-    );
-    for (const row of salesResult.rows) {
-        const amount = Number(row.total_amount || 0);
-        totalInflow += amount;
-        const d = row.created_at;
-        const date = d instanceof Date ? d.toISOString().slice(0, 10) : String(d).slice(0, 10);
-        records.push({
-            id: row.id,
-            date,
-            amount,
-            total: amount,
-            type: "sale",
-            reference: row.invoice_number || null,
-        });
-    }
-
-    const purchasesResult = await pool.query(
-        `SELECT id, total_amount, created_at, invoice_number
-         FROM purchases
-         WHERE tenant_id = $1 AND created_at::date BETWEEN $2::date AND $3::date
-         ORDER BY created_at ASC`,
-        [tenant_id, startDate, endDate]
-    );
-    for (const row of purchasesResult.rows) {
-        const amount = -Number(row.total_amount || 0);
-        totalOutflow += Math.abs(amount);
-        const d = row.created_at;
-        const date = d instanceof Date ? d.toISOString().slice(0, 10) : String(d).slice(0, 10);
-        records.push({
-            id: row.id,
-            date,
-            amount,
-            total: Math.abs(amount),
-            type: "purchase",
-            reference: row.invoice_number || null,
-        });
-    }
-
-    const expensesResult = await pool.query(
-        `SELECT id, amount, COALESCE(expense_date, created_at) AS dt, voucher
-         FROM expenses
-         WHERE tenant_id = $1
-           AND (COALESCE(expense_date, created_at)::date BETWEEN $2::date AND $3::date)
-         ORDER BY dt ASC`,
-        [tenant_id, startDate, endDate]
-    );
-    for (const row of expensesResult.rows) {
-        const amount = -Number(row.amount || 0);
-        totalOutflow += Math.abs(amount);
-        const d = row.dt;
-        const date = d instanceof Date ? d.toISOString().slice(0, 10) : String(d).slice(0, 10);
-        records.push({
-            id: row.id,
-            date,
-            amount,
-            total: Math.abs(amount),
-            type: "expense",
-            reference: row.voucher || null,
-        });
-    }
-
-    records.sort((a, b) => {
-        const c = a.date.localeCompare(b.date);
-        return c !== 0 ? c : (a.id || "").localeCompare(b.id || "");
-    });
-
-    const netFlow = totalInflow - totalOutflow;
-
-    return {
-        startDate,
-        endDate,
-        totalInflow,
-        totalOutflow,
-        netFlow,
-        records,
-    };
-};
+export { getCashbookService as getCashFlowService, getCashbookService } from "./cashbook.js";

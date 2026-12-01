@@ -13,6 +13,11 @@ export type ReportRow = Record<string, string | number | null | undefined>;
 
 export function mapProfitLoss(data: any): { cards: ReportCard[]; rows: ReportRow[] } {
 	if (!data) return { cards: [], rows: [] };
+	const byCategory = Array.isArray(data.expensesByCategory) ? data.expensesByCategory : [];
+	const categoryRows = byCategory.map((c: any) => ({
+		Item: `Expense · ${c.category || 'Uncategorized'}`,
+		Amount: formatCurrency(c.total)
+	}));
 	return {
 		cards: [
 			{ label: 'Revenue', value: formatCurrency(data.revenue), color: '#10b981' },
@@ -22,8 +27,32 @@ export function mapProfitLoss(data: any): { cards: ReportCard[]; rows: ReportRow
 		],
 		rows: [
 			{ Item: 'COGS', Amount: formatCurrency(data.cogs) },
-			{ Item: 'Gross profit', Amount: formatCurrency(data.grossProfit) }
+			{ Item: 'Gross profit', Amount: formatCurrency(data.grossProfit) },
+			...categoryRows
 		]
+	};
+}
+
+export function mapCashbook(data: any): { cards: ReportCard[]; rows: ReportRow[]; wallets: any[] } {
+	if (!data) return { cards: [], rows: [], wallets: [] };
+	const records = Array.isArray(data.records) ? data.records : [];
+	const wallets = Array.isArray(data.wallets) ? data.wallets : [];
+	return {
+		cards: [
+			{ label: 'Inflow', value: formatCurrency(data.totalInflow), color: '#10b981' },
+			{ label: 'Outflow', value: formatCurrency(data.totalOutflow), color: '#ef4444' },
+			{ label: 'Net', value: formatCurrency(data.netFlow), color: '#0ea5e9' }
+		],
+		rows: records.map((r: any) => ({
+			Date: r.date || '—',
+			Direction: r.direction === 'in' ? 'In' : 'Out',
+			Amount: formatCurrency(r.amount),
+			Method: String(r.method || '—').toUpperCase(),
+			Type: String(r.type || '—').replace(/_/g, ' '),
+			Reference: r.reference || '—',
+			Note: r.note || '—'
+		})),
+		wallets
 	};
 }
 

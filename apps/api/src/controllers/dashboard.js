@@ -1,5 +1,6 @@
 import { handleResponse } from "../util/handleresponse.js";
 import { getDashboardDataService, getProfitAndLossService, getCashFlowService } from "../models/dashboard.js";
+import { createManualCashbookEntryService } from "../models/cashbook.js";
 import { buildReportPdfBuffer } from "../utils/reportPdf.js";
 import { buildReportExcelBuffer } from "../utils/reportExcel.js";
 import pool from "../config/db.js";
@@ -46,8 +47,22 @@ export const getProfitAndLoss = async (req, res, next) => {
 export const getCashFlow = async (req, res, next) => {
     try {
         const report = await getCashFlowService(req.user, req.query);
-        handleResponse(res, 200, "Cash flow.", report);
+        handleResponse(res, 200, "Cashbook.", report);
     } catch (error) {
+        next(error);
+    }
+};
+
+export const getCashbook = getCashFlow;
+
+export const createCashbookEntry = async (req, res, next) => {
+    try {
+        const entry = await createManualCashbookEntryService(req.user, req.body || {});
+        handleResponse(res, 201, "Cashbook entry created.", entry);
+    } catch (error) {
+        if (error.status === 400 || error.message?.includes("Amount")) {
+            return handleResponse(res, 400, error.message || "Invalid cashbook entry.");
+        }
         next(error);
     }
 };

@@ -10,7 +10,8 @@ const VALID_REPORT_IDS = new Set([
 	'transfers',
 	'adjustments',
 	'audit-trail',
-	'profit-loss'
+	'profit-loss',
+	'cashbook'
 ]);
 
 export function isValidReportId(id: string): boolean {

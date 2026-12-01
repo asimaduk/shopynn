@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useEffect } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, View, TouchableOpacity, ActivityIndicator, Platform } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, View, TouchableOpacity, ActivityIndicator, Platform, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
 import { Lucide } from '@react-native-vector-icons/lucide';
@@ -256,6 +256,28 @@ const dateRanges = [
 
 const VALUATION_LABELS = { fifo: 'FIFO', lifo: 'LIFO', weighted_average: 'Weighted average' };
 
+const CASHBOOK_TYPE_LABELS = {
+    sale_payment: 'Sale payment',
+    expense: 'Expense',
+    purchase_payment: 'Supplier payment',
+    manual: 'Manual entry',
+};
+const CASHBOOK_METHODS = [
+    { value: 'cash', label: 'Cash', icon: 'banknote' },
+    { value: 'momo', label: 'MoMo', icon: 'smartphone' },
+    { value: 'bank', label: 'Bank', icon: 'landmark' },
+    { value: 'other', label: 'Other', icon: 'wallet' },
+];
+const cashbookMethodLabel = (method) =>
+    CASHBOOK_METHODS.find((m) => m.value === method)?.label || (method ? String(method) : 'Other');
+const cashbookMethodIcon = (method) => CASHBOOK_METHODS.find((m) => m.value === method)?.icon || 'wallet';
+const formatCashbookDate = (value) => {
+    if (!value) return '';
+    const d = new Date(value);
+    if (Number.isNaN(d.getTime())) return String(value);
+    return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+};
+
 const ReportDetail = ({ navigation, route }) => {
     const { colors } = useTheme();
     const appSettings = useSelector((s) => s.appSettings) || {};
@@ -285,6 +307,13 @@ const ReportDetail = ({ navigation, route }) => {
     const [reportData, setReportData] = useState({cards: [], rows: []});
     const [selectedStaff, setSelectedStaff] = useState('all');
     const canExport = hasPermission(user, ['reports.export']) && hasFeature(user, ['reports.export'], subscriptionFeatures);
+    const canAddCashEntry = hasPermission(user, 'expenses.create');
+    const [showEntryModal, setShowEntryModal] = useState(false);
+    const [savingEntry, setSavingEntry] = useState(false);
+    const [entryDirection, setEntryDirection] = useState('in');
+    const [entryMethod, setEntryMethod] = useState('cash');
+    const [entryAmount, setEntryAmount] = useState('');
+    const [entryNote, setEntryNote] = useState('');
 
     const getInclusiveRange = useCallback(() => {
         const now = new Date();
@@ -368,13 +397,43 @@ const ReportDetail = ({ navigation, route }) => {
                     setReportData(data);
                 }
             } 
-            // else if (reportId === 'cash-flow') {
-            //     const res = await dashboardApi.cashFlow(params);
-            //     if (res && (res.cards || res.rows)) setReportData(res);
-            // } else if (reportId === 'cogs') {
-            //     const res = await salesApi.cogs(params);
-            //     if (res && (res.cards || res.rows)) setReportData(res);
-            // } 
+            else if (reportId === 'cash-flow') {
+                const res = await dashboardApi.cashFlow(params);
+                if (res) {
+                    const net = Number(res.netFlow) || 0;
+                    const records = Array.isArray(res.records) ? res.records : [];
+                    setReportData({
+                        cards: [
+                            {
+                                label: 'Net cash flow',
+                                value: formatCurrency(net),
+                                icon: 'arrow-right-left',
+                                color: net < 0 ? '#ef4444' : config.THEME_COLOR,
+                            },
+                            { label: 'Money in', value: formatCurrency(res.totalInflow || 0), icon: 'arrow-down-left', color: '#10b981' },
+                            { label: 'Money out', value: formatCurrency(res.totalOutflow || 0), icon: 'arrow-up-right', color: '#ef4444' },
+                        ],
+                        wallets: Array.isArray(res.wallets) ? res.wallets : [],
+                        rows: records.map((rec) => {
+                            const amt = Number(rec.amount) || 0;
+                            return {
+                                id: rec.id,
+                                date: rec.date,
+                                direction: rec.direction,
+                                method: rec.method,
+                                kind: rec.type,
+                                ref: rec.reference,
+                                note: rec.note,
+                                amount: amt,
+                                // Plain fields so CSV / Excel / PDF exports stay readable
+                                type: CASHBOOK_TYPE_LABELS[rec.type] || rec.type,
+                                in: rec.direction === 'in' ? amt : 0,
+                                out: rec.direction === 'out' ? amt : 0,
+                            };
+                        }),
+                    });
+                }
+            }
             else if (reportId === 'stock-summary') {
                 console.log('stock summary params', params);
                 const res = await inventoryApi.summary();
@@ -727,6 +786,17 @@ const ReportDetail = ({ navigation, route }) => {
             value: c.value,
         }));
         const exportRows = rows.map((row) => {
+            if (reportId === 'cash-flow') {
+                return {
+                    date: formatCashbookDate(row.date),
+                    type: row.type,
+                    method: cashbookMethodLabel(row.method),
+                    ref: row.ref || '',
+                    note: row.note || '',
+                    in: row.in,
+                    out: row.out,
+                };
+            }
             const next = { ...row };
             delete next._raw;
             return next;
@@ -771,6 +841,38 @@ const ReportDetail = ({ navigation, route }) => {
                 setExporting(false);
             }
         }, 300);
+    };
+
+    const openEntryModal = () => {
+        setEntryDirection('in');
+        setEntryMethod('cash');
+        setEntryAmount('');
+        setEntryNote('');
+        setShowEntryModal(true);
+    };
+
+    const handleSaveEntry = async () => {
+        const amount = Number(String(entryAmount).replace(/,/g, ''));
+        if (!Number.isFinite(amount) || amount <= 0) {
+            AppAlert.alert('Amount needed', 'Enter an amount greater than zero.');
+            return;
+        }
+        setSavingEntry(true);
+        try {
+            await dashboardApi.createCashbookEntry({
+                direction: entryDirection,
+                amount,
+                method: entryMethod,
+                entry_date: toLocalYmd(new Date()),
+                note: entryNote.trim() || undefined,
+            });
+            setShowEntryModal(false);
+            await loadData();
+        } catch (_) {
+            // API client surfaces the error alert
+        } finally {
+            setSavingEntry(false);
+        }
     };
 
     const handleExport = () => {
@@ -921,8 +1023,107 @@ const ReportDetail = ({ navigation, route }) => {
                     </View>
                 )}
 
+                {/* Cashbook: wallets, add entry, movements */}
+                {reportId === 'cash-flow' && (
+                    <>
+                        {(data.wallets || []).length > 0 && (
+                            <>
+                                <View style={styles.detailsSectionHeader}>
+                                    <Lucide name="wallet" size={18} color={config.THEME_COLOR} />
+                                    <AppText label="Balances" variant={1} fontSize={16} color={colors.text} style={{ marginLeft: 8 }} />
+                                </View>
+                                <ScrollView
+                                    horizontal
+                                    showsHorizontalScrollIndicator={false}
+                                    contentContainerStyle={styles.metricPillsContent}
+                                    style={styles.metricPillsScroll}>
+                                    {data.wallets.map((w) => {
+                                        const balance = Number(w.balance) || 0;
+                                        return (
+                                            <View key={w.method} style={[styles.metricPill, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                                                <View style={[styles.metricPillIcon, { backgroundColor: config.THEME_COLOR + '20' }]}>
+                                                    <Lucide name={cashbookMethodIcon(w.method)} size={18} color={config.THEME_COLOR} />
+                                                </View>
+                                                <AppText
+                                                    label={formatCurrency(balance)}
+                                                    variant={1}
+                                                    fontSize={15}
+                                                    color={balance < 0 ? '#ef4444' : colors.text}
+                                                    numberOfLines={1}
+                                                />
+                                                <AppText label={cashbookMethodLabel(w.method)} fontSize={11} color={colors.textSecondary} numberOfLines={1} style={{ marginTop: 2 }} />
+                                                <AppText
+                                                    label={`${Number(w.period_net) >= 0 ? '+' : '-'}${formatCurrency(Math.abs(Number(w.period_net) || 0))} this period`}
+                                                    fontSize={10}
+                                                    color={colors.textTertiary}
+                                                    numberOfLines={1}
+                                                    style={{ marginTop: 2 }}
+                                                />
+                                            </View>
+                                        );
+                                    })}
+                                </ScrollView>
+                            </>
+                        )}
+
+                        {canAddCashEntry && (
+                            <TouchableOpacity
+                                activeOpacity={0.8}
+                                onPress={openEntryModal}
+                                style={[styles.addEntryButton, { backgroundColor: config.THEME_COLOR }]}>
+                                <Lucide name="plus" size={18} color={colors.textInverse} />
+                                <AppText label="Add cash entry" variant={1} fontSize={15} color={colors.textInverse} style={{ marginLeft: 8 }} />
+                            </TouchableOpacity>
+                        )}
+
+                        {rows.length > 0 && (
+                            <>
+                                <View style={styles.detailsSectionHeader}>
+                                    <Lucide name="list" size={18} color={config.THEME_COLOR} />
+                                    <AppText label="Movements" variant={1} fontSize={16} color={colors.text} style={{ marginLeft: 8 }} />
+                                    <View style={[styles.countBadge, { backgroundColor: config.THEME_COLOR }]}>
+                                        <AppText label={rows.length} fontSize={11} color={colors.textInverse} variant={1} />
+                                    </View>
+                                </View>
+                                <View style={[styles.detailsList, { backgroundColor: colors.surface }]}>
+                                    {rows.map((row, i) => {
+                                        const isIn = row.direction === 'in';
+                                        const tint = isIn ? '#10b981' : '#ef4444';
+                                        const subtitle = [cashbookMethodLabel(row.method), row.ref ? `#${row.ref}` : null]
+                                            .filter(Boolean)
+                                            .join(' · ');
+                                        return (
+                                            <View
+                                                key={row.id || i}
+                                                style={[styles.row, { borderBottomColor: colors.border }, i === rows.length - 1 && styles.rowLast]}>
+                                                <View style={[styles.cashRowIcon, { backgroundColor: tint + '20' }]}>
+                                                    <Lucide name={isIn ? 'arrow-down-left' : 'arrow-up-right'} size={16} color={tint} />
+                                                </View>
+                                                <View style={styles.rowContent}>
+                                                    <AppText label={row.type || (isIn ? 'Money in' : 'Money out')} variant={2} fontSize={14} numberOfLines={1} color={colors.text} />
+                                                    <AppText label={subtitle} fontSize={12} color={colors.textTertiary} numberOfLines={1} style={{ marginTop: 2 }} />
+                                                    {row.note ? (
+                                                        <AppText label={row.note} fontSize={12} color={colors.textSecondary} numberOfLines={2} style={{ marginTop: 2 }} />
+                                                    ) : null}
+                                                    <AppText label={formatCashbookDate(row.date)} fontSize={11} color={colors.textTertiary} style={{ marginTop: 2 }} />
+                                                </View>
+                                                <AppText
+                                                    label={`${isIn ? '+' : '-'}${formatCurrency(row.amount)}`}
+                                                    fontSize={14}
+                                                    variant={1}
+                                                    color={tint}
+                                                />
+                                            </View>
+                                        );
+                                    })}
+                                </View>
+                            </>
+                        )}
+                    </>
+                )}
+
                 {/* Details Section */}
-                {rows.length > 0 && (
+                {reportId !== 'cash-flow' && rows.length > 0 && (
                     <>
                         <View style={styles.detailsSectionHeader}>
                             <Lucide name="list" size={18} color={config.THEME_COLOR} />
@@ -1127,12 +1328,105 @@ const ReportDetail = ({ navigation, route }) => {
                 {rows.length === 0 && (
                     <View style={[styles.emptyState, { backgroundColor: colors.surface }]}>
                         <Lucide name="file-text" size={48} color={colors.textTertiary} />
-                        <AppText label="No data available" color={colors.textSecondary} style={{ marginTop: 12 }} />
+                        <AppText label={reportId === 'cash-flow' ? 'No cash movements for this period' : 'No data available'} color={colors.textSecondary} style={{ marginTop: 12 }} />
                     </View>
                 )}
                 <View style={{ height: 24 }} />
             </ScrollView>
             )}
+
+            {/* Cashbook manual entry */}
+            <AppModal
+                visible={showEntryModal}
+                handleClose={() => !savingEntry && setShowEntryModal(false)}
+                title="Add cash entry"
+                onRequestClose={() => !savingEntry && setShowEntryModal(false)}>
+                <ScrollView
+                    style={{ backgroundColor: colors.surface }}
+                    contentContainerStyle={{ padding: 16 }}
+                    keyboardShouldPersistTaps="handled"
+                    showsVerticalScrollIndicator={false}>
+                    <View style={[styles.entrySegment, { backgroundColor: colors.surfaceSecondary }]}>
+                        {[
+                            { value: 'in', label: 'Money in', color: '#10b981' },
+                            { value: 'out', label: 'Money out', color: '#ef4444' },
+                        ].map((opt) => {
+                            const active = entryDirection === opt.value;
+                            return (
+                                <TouchableOpacity
+                                    key={opt.value}
+                                    activeOpacity={0.75}
+                                    onPress={() => setEntryDirection(opt.value)}
+                                    style={[styles.entrySegmentBtn, active && { backgroundColor: opt.color + '20', borderColor: opt.color }]}>
+                                    <AppText
+                                        label={opt.label}
+                                        fontSize={14}
+                                        variant={active ? 1 : 2}
+                                        color={active ? opt.color : colors.textSecondary}
+                                    />
+                                </TouchableOpacity>
+                            );
+                        })}
+                    </View>
+
+                    <AppText label="Amount" fontSize={13} color={colors.textSecondary} style={{ marginBottom: 8 }} />
+                    <TextInput
+                        value={entryAmount}
+                        onChangeText={setEntryAmount}
+                        keyboardType="decimal-pad"
+                        placeholder="0.00"
+                        placeholderTextColor={colors.placeholder}
+                        style={[styles.entryInput, { backgroundColor: colors.inputBackground, borderColor: colors.border, color: colors.text }]}
+                    />
+
+                    <AppText label="Method" fontSize={13} color={colors.textSecondary} style={{ marginTop: 16, marginBottom: 8 }} />
+                    <View style={styles.entryMethodRow}>
+                        {CASHBOOK_METHODS.map((m) => {
+                            const active = entryMethod === m.value;
+                            return (
+                                <TouchableOpacity
+                                    key={m.value}
+                                    activeOpacity={0.75}
+                                    onPress={() => setEntryMethod(m.value)}
+                                    style={[
+                                        styles.staffChip,
+                                        { borderColor: colors.border, marginBottom: 8 },
+                                        active && { backgroundColor: config.THEME_COLOR + '20', borderColor: config.THEME_COLOR },
+                                    ]}>
+                                    <AppText
+                                        label={m.label}
+                                        fontSize={13}
+                                        variant={active ? 1 : 2}
+                                        color={active ? config.THEME_COLOR : colors.textSecondary}
+                                    />
+                                </TouchableOpacity>
+                            );
+                        })}
+                    </View>
+
+                    <AppText label="Note (optional)" fontSize={13} color={colors.textSecondary} style={{ marginTop: 8, marginBottom: 8 }} />
+                    <TextInput
+                        value={entryNote}
+                        onChangeText={setEntryNote}
+                        placeholder="e.g. Owner top-up, bank deposit"
+                        placeholderTextColor={colors.placeholder}
+                        maxLength={500}
+                        style={[styles.entryInput, { backgroundColor: colors.inputBackground, borderColor: colors.border, color: colors.text }]}
+                    />
+
+                    <TouchableOpacity
+                        activeOpacity={0.8}
+                        disabled={savingEntry}
+                        onPress={handleSaveEntry}
+                        style={[styles.applyDateButton, { backgroundColor: config.THEME_COLOR, marginTop: 20 }, savingEntry && { opacity: 0.6 }]}>
+                        {savingEntry ? (
+                            <ActivityIndicator size="small" color={colors.textInverse} />
+                        ) : (
+                            <AppText label="Save entry" fontSize={16} variant={1} color={colors.textInverse} />
+                        )}
+                    </TouchableOpacity>
+                </ScrollView>
+            </AppModal>
 
             {/* Date Filter Modal */}
             <AppModal
@@ -1780,6 +2074,47 @@ const styles = StyleSheet.create({
     },
     exportOptionContent: {
         flex: 1,
+    },
+    addEntryButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingVertical: 14,
+        borderRadius: 999,
+        marginBottom: 20,
+    },
+    cashRowIcon: {
+        width: 32,
+        height: 32,
+        borderRadius: 16,
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginRight: 12,
+    },
+    entrySegment: {
+        flexDirection: 'row',
+        borderRadius: 12,
+        padding: 4,
+        marginBottom: 16,
+    },
+    entrySegmentBtn: {
+        flex: 1,
+        alignItems: 'center',
+        paddingVertical: 10,
+        borderRadius: 10,
+        borderWidth: 1,
+        borderColor: 'transparent',
+    },
+    entryInput: {
+        borderWidth: 1,
+        borderRadius: 8,
+        paddingHorizontal: 12,
+        paddingVertical: 12,
+        fontSize: 15,
+    },
+    entryMethodRow: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
     },
 });
 
