@@ -46,13 +46,14 @@ const navigationConfig: FuseNavItemType[] = [
 	{
 		id: 'trading',
 		title: 'Trading',
-		subtitle: 'Sales & purchases',
+		subtitle: 'Sales, purchases & orders',
 		type: 'group',
 		icon: 'heroicons-outline:shopping-cart',
 		children: [
+			// —— Sales ——
 			{
 				id: 'trading.new-sale',
-				title: 'New Sale',
+				title: 'New sale',
 				type: 'item',
 				icon: 'heroicons-outline:plus-circle',
 				url: '/trading/newsale',
@@ -61,7 +62,7 @@ const navigationConfig: FuseNavItemType[] = [
 			},
 			{
 				id: 'trading.local-sales',
-				title: 'Pending Sales',
+				title: 'Pending sales',
 				type: 'item',
 				icon: 'heroicons-outline:clock',
 				url: '/trading/pending',
@@ -78,28 +79,19 @@ const navigationConfig: FuseNavItemType[] = [
 				requiredFeatures: ['sales.create']
 			},
 			{
-				id: 'trading.pos-sale-payments',
-				title: 'POS MoMo payments',
-				type: 'item',
-				icon: 'heroicons-outline:banknotes',
-				url: '/trading/pos-sale-payments',
-				requiredPermissions: ['sales.view'],
-				requiredFeatures: ['sales.view']
-			},
-			{
 				id: 'trading.sales-list',
-				title: 'Sales List',
+				title: 'Sales',
 				type: 'item',
 				icon: 'heroicons-outline:queue-list',
 				url: '/trading/sales',
-				// exact so /trading/sales/returns does not also highlight Sales List
+				// exact so /trading/sales/returns and /outstanding do not also highlight Sales
 				exact: true,
 				requiredPermissions: ['sales.view'],
 				requiredFeatures: ['sales.view']
 			},
 			{
 				id: 'trading.sales-returns',
-				title: 'Sales Returns',
+				title: 'Sales returns',
 				type: 'item',
 				icon: 'heroicons-outline:arrow-uturn-left',
 				url: '/trading/sales/returns',
@@ -107,8 +99,27 @@ const navigationConfig: FuseNavItemType[] = [
 				requiredFeatures: ['returns.view']
 			},
 			{
+				id: 'trading.customer-balances',
+				title: 'Customer balances',
+				type: 'item',
+				icon: 'heroicons-outline:scale',
+				url: '/trading/sales/outstanding',
+				requiredPermissions: ['sales.view'],
+				requiredFeatures: ['sales.view']
+			},
+			{
+				id: 'trading.pos-sale-payments',
+				title: 'Sale MoMo payments',
+				type: 'item',
+				icon: 'heroicons-outline:banknotes',
+				url: '/trading/pos-sale-payments',
+				requiredPermissions: ['sales.view'],
+				requiredFeatures: ['sales.view']
+			},
+			// —— Purchases ——
+			{
 				id: 'trading.new-purchase',
-				title: 'New Purchase',
+				title: 'New purchase',
 				type: 'item',
 				icon: 'heroicons-outline:arrow-down-tray',
 				url: '/trading/newpurchase',
@@ -117,11 +128,11 @@ const navigationConfig: FuseNavItemType[] = [
 			},
 			{
 				id: 'trading.purchases-list',
-				title: 'Purchases List',
+				title: 'Purchases',
 				type: 'item',
 				icon: 'heroicons-outline:rectangle-stack',
 				url: '/trading/purchases',
-				// exact so /trading/purchases/outstanding does not also highlight Purchases List
+				// exact so /trading/purchases/outstanding does not also highlight Purchases
 				exact: true,
 				requiredPermissions: ['purchases.view'],
 				requiredFeatures: ['purchases.view']
@@ -135,9 +146,10 @@ const navigationConfig: FuseNavItemType[] = [
 				requiredPermissions: ['purchases.view'],
 				requiredFeatures: ['purchases.view']
 			},
+			// —— Online store ——
 			{
 				id: 'trading.store-orders',
-				title: 'Online Orders',
+				title: 'Online orders',
 				type: 'item',
 				icon: 'heroicons-outline:shopping-bag',
 				url: '/trading/store-orders',
@@ -146,16 +158,16 @@ const navigationConfig: FuseNavItemType[] = [
 			},
 			{
 				id: 'trading.order-payments',
-				title: 'Order Payments',
+				title: 'Order payments',
 				type: 'item',
-				icon: 'heroicons-outline:banknotes',
+				icon: 'heroicons-outline:credit-card',
 				url: '/trading/order-payments',
 				requiredPermissions: ['payments.view'],
 				requiredFeatures: ['payments.view']
 			},
 			{
 				id: 'trading.order-settlements',
-				title: 'Order Settlements',
+				title: 'Order settlements',
 				type: 'item',
 				icon: 'heroicons-outline:building-library',
 				url: '/trading/order-settlements',
@@ -200,7 +212,7 @@ const navigationConfig: FuseNavItemType[] = [
 			},
 			{
 				id: 'inventory.adjust.quantities',
-				title: 'Adjustments (stock)',
+				title: 'Stock adjustments',
 				type: 'item',
 				icon: 'heroicons-outline:adjustments-vertical',
 				url: '/inventory/adjustquantities',
@@ -209,7 +221,7 @@ const navigationConfig: FuseNavItemType[] = [
 			},
 			{
 				id: 'inventory.stock-count',
-				title: 'Stock count / Audit',
+				title: 'Stock count',
 				type: 'item',
 				icon: 'heroicons-outline:clipboard-document-check',
 				url: '/inventory/stock-count',
@@ -218,7 +230,7 @@ const navigationConfig: FuseNavItemType[] = [
 			},
 			{
 				id: 'inventory.reorder',
-				title: 'Reorder List',
+				title: 'Reorder',
 				type: 'item',
 				icon: 'heroicons-outline:exclamation-triangle',
 				url: '/inventory/reorder',
@@ -227,7 +239,7 @@ const navigationConfig: FuseNavItemType[] = [
 			},
 			{
 				id: 'inventory.expiring',
-				title: 'Expiring List',
+				title: 'Expiring',
 				type: 'item',
 				icon: 'heroicons-outline:calendar-days',
 				url: '/inventory/expiring',
@@ -236,7 +248,7 @@ const navigationConfig: FuseNavItemType[] = [
 			},
 			{
 				id: 'inventory.transactions',
-				title: 'Transactions',
+				title: 'Stock movements',
 				type: 'item',
 				icon: 'heroicons-outline:arrow-path',
 				url: '/inventory/transactions',
@@ -263,7 +275,7 @@ const navigationConfig: FuseNavItemType[] = [
 			},
 			{
 				id: 'people.users',
-				title: 'Users',
+				title: 'Staff',
 				type: 'item',
 				icon: 'heroicons-outline:user-circle',
 				url: '/users/staff',
@@ -275,13 +287,13 @@ const navigationConfig: FuseNavItemType[] = [
 	{
 		id: 'expenses',
 		title: 'Expenses',
-		subtitle: 'Costs & expenditures',
+		subtitle: 'Shop costs',
 		type: 'group',
 		icon: 'heroicons-outline:banknotes',
 		children: [
 			{
 				id: 'expenses.list',
-				title: 'Expenses',
+				title: 'All expenses',
 				type: 'item',
 				icon: 'heroicons-outline:banknotes',
 				url: '/expenses',
@@ -292,14 +304,14 @@ const navigationConfig: FuseNavItemType[] = [
 	},
 	{
 		id: 'setups',
-		title: 'Setups',
-		subtitle: 'Locations, stores & documents',
+		title: 'Setup',
+		subtitle: 'Shop, stores & documents',
 		type: 'group',
 		icon: 'heroicons-outline:cog-6-tooth',
 		children: [
 			{
 				id: 'setups.goLive',
-				title: 'Go live checklist',
+				title: 'Go-live checklist',
 				type: 'item',
 				icon: 'heroicons-outline:rocket-launch',
 				url: '/setup/go-live',
@@ -317,7 +329,7 @@ const navigationConfig: FuseNavItemType[] = [
 			},
 			{
 				id: 'setups.locations',
-				title: 'Locations / Towns',
+				title: 'Locations',
 				type: 'item',
 				icon: 'heroicons-outline:map-pin',
 				url: '/setups/locations',
@@ -326,7 +338,7 @@ const navigationConfig: FuseNavItemType[] = [
 			},
 			{
 				id: 'setups.stores',
-				title: 'Stores / Branches',
+				title: 'Stores',
 				type: 'item',
 				icon: 'heroicons-outline:building-storefront',
 				url: '/setups/warehouses',
@@ -344,7 +356,7 @@ const navigationConfig: FuseNavItemType[] = [
 			},
 			{
 				id: 'setups.invoiceReceipt',
-				title: 'Invoice & Receipt',
+				title: 'Invoice & receipt',
 				type: 'item',
 				icon: 'heroicons-outline:document-text',
 				url: '/apps/settings/receipt-settings',
@@ -392,25 +404,26 @@ const navigationConfig: FuseNavItemType[] = [
 	{
 		id: 'platform',
 		title: 'Platform',
-		subtitle: 'Tenants, billing & marketing',
+		subtitle: 'Shops, billing & outreach',
 		type: 'group',
 		icon: 'heroicons-outline:building-office-2',
 		requiredPermissions: ['tenants.directory.view', 'merchants.view', 'merchants.operate', 'newsletter.subscribers.view', 'newsletter.campaigns.view', 'contact_requests.view', 'site_chat.sessions.view', 'broadcasts.send'],
 		children: [
+			// —— Channel & shops ——
 			{
 				id: 'platform.merchants',
 				title: 'Agents',
 				type: 'item',
-				icon: 'heroicons-outline:building-office-2',
+				icon: 'heroicons-outline:user-group',
 				url: '/merchants',
 				requiredPermissions: ['merchants.view', 'merchants.operate'],
 				requiredFeatures: ['merchants.operate']
 			},
 			{
 				id: 'platform.tenantsDirectory',
-				title: 'Tenants',
+				title: 'Shops',
 				type: 'item',
-				icon: 'heroicons-outline:building-library',
+				icon: 'heroicons-outline:building-storefront',
 				url: '/tenants-directory',
 				exact: true,
 				requiredPermissions: ['tenants.directory.view'],
@@ -418,16 +431,26 @@ const navigationConfig: FuseNavItemType[] = [
 			},
 			{
 				id: 'platform.withdrawalRequests',
-				title: 'Withdrawal requests',
+				title: 'Withdrawals',
 				type: 'item',
 				icon: 'heroicons-outline:banknotes',
 				url: '/tenants-directory/withdrawals',
 				requiredPermissions: ['tenants.directory.view'],
 				requiredFeatures: ['tenants.directory.view']
 			},
+			// —— Billing & config ——
+			{
+				id: 'platform.billingCatalog',
+				title: 'Plans & pricing',
+				type: 'item',
+				icon: 'heroicons-outline:currency-dollar',
+				url: '/billing-catalog',
+				requiredPermissions: ['tenants.directory.view'],
+				requiredFeatures: ['tenants.directory.view']
+			},
 			{
 				id: 'platform.platformMomoCharge',
-				title: 'MoMo platform charge',
+				title: 'Platform MoMo fee',
 				type: 'item',
 				icon: 'heroicons-outline:calculator',
 				url: '/tenants-directory/payment-charge',
@@ -436,39 +459,31 @@ const navigationConfig: FuseNavItemType[] = [
 			},
 			{
 				id: 'platform.signupNotifyEmails',
-				title: 'Signup notifications',
+				title: 'Signup alerts',
 				type: 'item',
-				icon: 'heroicons-outline:envelope',
+				icon: 'heroicons-outline:bell-alert',
 				url: '/tenants-directory/signup-notifications',
 				requiredPermissions: ['tenants.directory.view'],
 				requiredFeatures: ['tenants.directory.view']
 			},
 			{
 				id: 'platform.mobileAppVersions',
-				title: 'Mobile app versions',
+				title: 'App versions',
 				type: 'item',
 				icon: 'heroicons-outline:device-phone-mobile',
 				url: '/tenants-directory/mobile-app-versions',
 				requiredPermissions: ['tenants.directory.view'],
 				requiredFeatures: ['tenants.directory.view']
 			},
+			// —— Outreach & inbox ——
 			{
-				id: 'platform.billingCatalog',
-				title: 'Billing catalog',
+				id: 'platform.broadcast',
+				title: 'Broadcast',
 				type: 'item',
-				icon: 'heroicons-outline:currency-dollar',
-				url: '/billing-catalog',
-				requiredPermissions: ['tenants.directory.view'],
-				requiredFeatures: ['tenants.directory.view']
-			},
-			{
-				id: 'platform.newsletterSubscribers',
-				title: 'Newsletter subscribers',
-				type: 'item',
-				icon: 'heroicons-outline:envelope',
-				url: '/marketing/newsletter-subscribers',
-				requiredPermissions: ['newsletter.subscribers.view'],
-				requiredFeatures: ['newsletter.subscribers.view']
+				icon: 'heroicons-outline:megaphone',
+				url: '/marketing/broadcast',
+				requiredPermissions: ['tenants.directory.view', 'broadcasts.send'],
+				requiredFeatures: ['tenants.directory.view', 'broadcasts.send']
 			},
 			{
 				id: 'platform.newsletters',
@@ -480,17 +495,17 @@ const navigationConfig: FuseNavItemType[] = [
 				requiredFeatures: ['newsletter.campaigns.view']
 			},
 			{
-				id: 'platform.broadcast',
-				title: 'Broadcast',
+				id: 'platform.newsletterSubscribers',
+				title: 'Subscribers',
 				type: 'item',
-				icon: 'heroicons-outline:megaphone',
-				url: '/marketing/broadcast',
-				requiredPermissions: ['tenants.directory.view', 'broadcasts.send'],
-				requiredFeatures: ['tenants.directory.view', 'broadcasts.send']
+				icon: 'heroicons-outline:envelope',
+				url: '/marketing/newsletter-subscribers',
+				requiredPermissions: ['newsletter.subscribers.view'],
+				requiredFeatures: ['newsletter.subscribers.view']
 			},
 			{
 				id: 'platform.contactRequests',
-				title: 'Talk to us',
+				title: 'Contact requests',
 				type: 'item',
 				icon: 'heroicons-outline:chat-bubble-left-right',
 				url: '/marketing/contact-requests',

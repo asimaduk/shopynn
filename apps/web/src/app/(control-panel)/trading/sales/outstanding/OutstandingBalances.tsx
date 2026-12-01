@@ -47,7 +47,7 @@ function OutstandingBalancesPage() {
 					</motion.div>
 					<div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
 						<div>
-							<Typography className="text-3xl font-extrabold tracking-tight">Balances owed</Typography>
+							<Typography className="text-3xl font-extrabold tracking-tight">Customer balances</Typography>
 							<Typography color="text.secondary" className="mt-1">
 								{formatGhsCurrency(total, 2, 2)} outstanding
 							</Typography>

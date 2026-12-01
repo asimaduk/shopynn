@@ -119,7 +119,7 @@ function SalesHeader({
 					color="inherit"
 					startIcon={<FuseSvgIcon size={18}>heroicons-outline:wallet</FuseSvgIcon>}
 				>
-					Balances owed
+					Customer balances
 				</Button>
 				{user.role==='admin' && (
 					<Autocomplete
