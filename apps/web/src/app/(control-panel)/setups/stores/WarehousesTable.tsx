@@ -52,7 +52,7 @@ function WarehousesTable({ data: warehouses, isLoading }: WarehousesTableProps) 
 				accessorFn: (row) => row.name ?? '',
 				Cell: ({ row }) => (
 					<Link
-						to={`/setups/warehouses/${row.original.id}/view`}
+						to={`/setups/stores/${row.original.id}/view`}
 						className="font-medium"
 						sx={{ textDecoration: 'underline' }}
 					>
@@ -148,7 +148,7 @@ function WarehousesTable({ data: warehouses, isLoading }: WarehousesTableProps) 
 					<MenuItem
 						key="view"
 						onClick={() => {
-							navigate(`/setups/warehouses/${row.original.id}/view`);
+							navigate(`/setups/stores/${row.original.id}/view`);
 							closeMenu();
 						}}
 					>
@@ -160,7 +160,7 @@ function WarehousesTable({ data: warehouses, isLoading }: WarehousesTableProps) 
 					<MenuItem
 						key="edit"
 						onClick={() => {
-							navigate(`/setups/warehouses/${row.original.id}`);
+							navigate(`/setups/stores/${row.original.id}`);
 							closeMenu();
 						}}
 					>

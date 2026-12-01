@@ -1,28 +1,19 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import GlobalStyles from '@mui/material/GlobalStyles';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Checkbox from '@mui/material/Checkbox';
-import Chip from '@mui/material/Chip';
 import CircularProgress from '@mui/material/CircularProgress';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
 import FormControlLabel from '@mui/material/FormControlLabel';
-import IconButton from '@mui/material/IconButton';
-import Paper from '@mui/material/Paper';
-import Table from '@mui/material/Table';
-import TableBody from '@mui/material/TableBody';
-import TableCell from '@mui/material/TableCell';
-import TableHead from '@mui/material/TableHead';
-import TableRow from '@mui/material/TableRow';
-import InputAdornment from '@mui/material/InputAdornment';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { alpha, useTheme } from '@mui/material/styles';
-import FuseSvgIcon from '@fuse/core/FuseSvgIcon';
+import FuseLoading from '@fuse/core/FuseLoading';
 import useUser from '@auth/useUser';
 import { hasPermissionCodes } from '@auth/permissions';
 import { useSnackbar } from 'notistack';
@@ -36,20 +27,21 @@ import {
 	useDeleteRoleMutation
 } from './RolesPermissionsApi';
 import { appConfirm } from '@/utils/appConfirm';
+import RolesPermissionsHeader from './RolesPermissionsHeader';
+import RolesPermissionsTable, { type RoleRowAction } from './RolesPermissionsTable';
 
 /** Built-in roles the API refuses to edit or delete. */
 const isSystemRole = (role: { name?: string | null }) =>
 	['super admin', 'customer'].includes(String(role?.name ?? '').trim().toLowerCase());
 
-/** Parity with `cheqstock/src/containers/settings/roles.js` — `/api/roles`, `/api/permissions`. */
+/** Parity with mobile Admin → Roles & Permissions — `/api/roles`, `/api/permissions`. */
 export default function RolesPermissionsTab() {
-	const theme = useTheme();
 	const { data: user } = useUser();
 	const { enqueueSnackbar } = useSnackbar();
-	const { data: roles = [], isLoading: rolesLoading, refetch: refetchRoles } = useGetRolesQuery();
+	const { data: roles = [], isLoading: rolesLoading, isFetching: rolesFetching, refetch: refetchRoles } =
+		useGetRolesQuery();
 	const { data: allPermissions = [], isLoading: permsLoading } = useGetPermissionsQuery();
 
-	const [search, setSearch] = useState('');
 	const [editorOpen, setEditorOpen] = useState(false);
 	const [editingRole, setEditingRole] = useState<Role | null>(null);
 	const [roleName, setRoleName] = useState('');
@@ -70,17 +62,6 @@ export default function RolesPermissionsTab() {
 	const canUpdate = hasPermissionCodes(user, ['roles.update', 'users.roles.update']);
 	const canDelete = hasPermissionCodes(user, ['roles.delete', 'users.roles.delete']);
 
-	const filteredRoles = useMemo(() => {
-		const q = search.trim().toLowerCase();
-		if (!q) return roles;
-		return roles.filter((r) => {
-			const label = String(r?.name ?? '').toLowerCase();
-			const id = String(r?.id ?? '').toLowerCase();
-			const desc = String(r?.description ?? '').toLowerCase();
-			return label.includes(q) || id.includes(q) || desc.includes(q);
-		});
-	}, [roles, search]);
-
 	const filteredPermissions = useMemo(() => {
 		const q = permSearch.trim().toLowerCase();
 		if (!q) return allPermissions;
@@ -92,22 +73,33 @@ export default function RolesPermissionsTab() {
 	}, [allPermissions, permSearch]);
 
 	const openCreate = useCallback(() => {
+		if (!canCreate) {
+			enqueueSnackbar('You cannot create roles.', { variant: 'warning' });
+			return;
+		}
 		setEditingRole(null);
 		setRoleName('');
 		setRoleDescription('');
 		setSelectedIds([]);
 		setPermSearch('');
 		setEditorOpen(true);
-	}, []);
+	}, [canCreate, enqueueSnackbar]);
 
-	const openEdit = useCallback((role: Role) => {
-		setEditingRole(role);
-		setRoleName(String(role?.name ?? '').trim());
-		setRoleDescription(String(role?.description ?? '').trim());
-		setSelectedIds([]);
-		setPermSearch('');
-		setEditorOpen(true);
-	}, []);
+	const openEdit = useCallback(
+		(role: Role) => {
+			if (!canUpdate) {
+				enqueueSnackbar('You cannot update roles.', { variant: 'warning' });
+				return;
+			}
+			setEditingRole(role);
+			setRoleName(String(role?.name ?? '').trim());
+			setRoleDescription(String(role?.description ?? '').trim());
+			setSelectedIds([]);
+			setPermSearch('');
+			setEditorOpen(true);
+		},
+		[canUpdate, enqueueSnackbar]
+	);
 
 	useEffect(() => {
 		if (!editorOpen) return;
@@ -204,180 +196,59 @@ export default function RolesPermissionsTab() {
 		[canDelete, deleteRole, refetchRoles, enqueueSnackbar]
 	);
 
+	const handleAction = useCallback(
+		(action: RoleRowAction, row: Role) => {
+			if (action === 'edit') openEdit(row);
+			else if (action === 'delete') remove(row);
+		},
+		[openEdit, remove]
+	);
+
 	const loading = rolesLoading || permsLoading;
 	const saving = creating || updating;
 
 	if (loading) {
 		return (
-			<Box className="mx-auto flex min-h-[320px] w-full max-w-6xl items-center justify-center px-4 pb-12 sm:px-6">
-				<CircularProgress />
+			<Box className="flex min-h-[320px] items-center justify-center p-8">
+				<FuseLoading />
 			</Box>
 		);
 	}
 
 	return (
-		<Box className="mx-auto w-full max-w-6xl flex-auto flex-col px-4 pb-12 sm:px-6">
-			{/* Hero — aligned with `reports/ReportsListPage.tsx` */}
-			<Paper
-				elevation={0}
-				className="mb-8 overflow-hidden rounded-2xl sm:mb-10"
-				sx={{
-					background:
-						theme.palette.mode === 'dark'
-							? `linear-gradient(135deg, ${alpha(theme.palette.primary.main, 0.2)} 0%, ${alpha(theme.palette.secondary.main, 0.12)} 100%)`
-							: `linear-gradient(135deg, ${alpha(theme.palette.primary.main, 0.12)} 0%, ${alpha(theme.palette.secondary.main, 0.08)} 100%)`,
-					border: `1px solid ${alpha(theme.palette.primary.main, 0.15)}`
-				}}
-			>
-				<Box className="px-4 py-8 sm:px-10 sm:py-10">
-					<Box className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
-						<Box className="max-w-2xl">
-							<Typography
-								variant="overline"
-								className="mb-2 block font-semibold tracking-widest"
-								sx={{ color: theme.palette.primary.main }}
-							>
-								Administration
-							</Typography>
-							<Typography variant="h4" className="font-bold tracking-tight">
-								Roles & permissions
-							</Typography>
-							<Typography className="text-secondary mt-3 text-base leading-relaxed">
-								Create role definitions and map permissions—aligned with the mobile Admin → Roles & Permissions
-								screen.
-							</Typography>
-						</Box>
-						<Box className="flex flex-wrap items-center gap-2 self-start sm:justify-end">
-							<Chip
-								size="medium"
-								label={`${roles.length} role${roles.length === 1 ? '' : 's'}`}
-								sx={{
-									fontWeight: 600,
-									bgcolor: alpha(theme.palette.background.paper, theme.palette.mode === 'dark' ? 0.15 : 0.85),
-									border: `1px solid ${alpha(theme.palette.divider, 0.5)}`
-								}}
-							/>
-							<Chip
-								size="medium"
-								label={`${allPermissions.length} permission${allPermissions.length === 1 ? '' : 's'}`}
-								sx={{
-									fontWeight: 600,
-									bgcolor: alpha(theme.palette.background.paper, theme.palette.mode === 'dark' ? 0.15 : 0.85),
-									border: `1px solid ${alpha(theme.palette.divider, 0.5)}`
-								}}
-							/>
-							<Button
-								variant="contained"
-								color="secondary"
-								startIcon={<FuseSvgIcon>heroicons-outline:plus</FuseSvgIcon>}
-								onClick={
-									canCreate ? openCreate : () => enqueueSnackbar('You cannot create roles.', { variant: 'warning' })
-								}
-								disabled={!canCreate}
-							>
-								New role
-							</Button>
-						</Box>
-					</Box>
+		<>
+			<GlobalStyles
+				styles={() => ({
+					'#root': {
+						maxHeight: '100vh'
+					}
+				})}
+			/>
+			<div className="w-full h-full flex flex-col px-4">
+				<RolesPermissionsHeader
+					roleCount={roles.length}
+					permissionCount={allPermissions.length}
+					isLoading={rolesFetching}
+					canCreate={canCreate}
+					onCreate={openCreate}
+				/>
 
-					<TextField
-						className="mt-8 w-full max-w-xl"
-						size="medium"
-						placeholder="Search roles by name or id…"
-						value={search}
-						onChange={(e) => setSearch(e.target.value)}
-						autoComplete="off"
-						InputProps={{
-							startAdornment: (
-								<InputAdornment position="start">
-									<FuseSvgIcon size={22} color="action">
-										heroicons-outline:magnifying-glass
-									</FuseSvgIcon>
-								</InputAdornment>
-							),
-							endAdornment: search ? (
-								<InputAdornment position="end">
-									<IconButton
-										size="small"
-										aria-label="Clear search"
-										onClick={() => setSearch('')}
-										edge="end"
-									>
-										<FuseSvgIcon size={18}>heroicons-outline:x-mark</FuseSvgIcon>
-									</IconButton>
-								</InputAdornment>
-							) : null,
-							sx: {
-								borderRadius: 3,
-								bgcolor: alpha(theme.palette.background.paper, theme.palette.mode === 'dark' ? 0.4 : 0.95)
-							}
-						}}
+				<Typography color="text.secondary" className="mb-3 max-w-2xl text-sm">
+					Create roles and map permissions for staff. System roles like Owner are locked.
+				</Typography>
+
+				<div className="flex flex-auto flex-col min-h-0">
+					<RolesPermissionsTable
+						data={roles}
+						isLoading={rolesFetching}
+						canUpdate={canUpdate}
+						canDelete={canDelete}
+						busy={deleting}
+						isSystemRole={isSystemRole}
+						onAction={handleAction}
 					/>
-				</Box>
-			</Paper>
-
-			<Paper className="overflow-hidden rounded-lg">
-				<Table size="small">
-					<TableHead>
-						<TableRow>
-							<TableCell>Role</TableCell>
-							<TableCell align="right">Users</TableCell>
-							<TableCell align="right" className="w-120">
-								Actions
-							</TableCell>
-						</TableRow>
-					</TableHead>
-					<TableBody>
-						{filteredRoles.length === 0 && (
-							<TableRow>
-								<TableCell colSpan={3}>
-									<Typography color="text.secondary">No roles match your search.</Typography>
-								</TableCell>
-							</TableRow>
-						)}
-						{filteredRoles.map((row) => (
-							<TableRow key={row.id} hover>
-								<TableCell>
-									<Typography className="font-medium">{row.name || row.id}</Typography>
-									{row.description ? (
-										<Typography variant="caption" color="text.secondary" display="block">
-											{row.description}
-										</Typography>
-									) : null}
-								</TableCell>
-								<TableCell align="right">{row.user_count ?? '—'}</TableCell>
-								<TableCell align="right">
-									{isSystemRole(row) ? (
-										<Typography variant="caption" color="text.secondary">
-											{String(row.name).trim().toLowerCase() === 'super admin' ? 'Owner · not editable' : 'Not editable'}
-										</Typography>
-									) : (
-									<>
-									<IconButton
-										size="small"
-										onClick={canUpdate ? () => openEdit(row) : () => enqueueSnackbar('You cannot update roles.', { variant: 'warning' })}
-										disabled={!canUpdate}
-										aria-label="Edit role"
-									>
-										<FuseSvgIcon size={20}>heroicons-outline:pencil</FuseSvgIcon>
-									</IconButton>
-									<IconButton
-										size="small"
-										color="error"
-										onClick={() => remove(row)}
-										disabled={!canDelete || deleting}
-										aria-label="Delete role"
-									>
-										<FuseSvgIcon size={20}>heroicons-outline:trash</FuseSvgIcon>
-									</IconButton>
-									</>
-									)}
-								</TableCell>
-							</TableRow>
-						))}
-					</TableBody>
-				</Table>
-			</Paper>
+				</div>
+			</div>
 
 			<Dialog open={editorOpen} onClose={() => setEditorOpen(false)} maxWidth="sm" fullWidth scroll="paper">
 				<DialogTitle>{editingRole ? 'Edit role' : 'New role'}</DialogTitle>
@@ -400,7 +271,6 @@ export default function RolesPermissionsTab() {
 							fullWidth
 							margin="none"
 							size="small"
-							// multiline
 							minRows={2}
 							placeholder="Optional — what this role is for"
 							inputProps={{ maxLength: 255 }}
@@ -409,9 +279,12 @@ export default function RolesPermissionsTab() {
 					</Box>
 					<Box className="flex flex-col gap-1">
 						<Box className="flex items-center justify-between gap-8">
-							<Typography variant="subtitle2">Permissions ({allPermissions.filter((p) => selectedIds.includes(p.id)).length} selected)</Typography>
+							<Typography variant="subtitle2">
+								Permissions ({allPermissions.filter((p) => selectedIds.includes(p.id)).length} selected)
+							</Typography>
 							<Button size="small" onClick={toggleAll}>
-								{filteredPermissions.length > 0 && filteredPermissions.every((p) => selectedIds.includes(p.id))
+								{filteredPermissions.length > 0 &&
+								filteredPermissions.every((p) => selectedIds.includes(p.id))
 									? 'Clear all'
 									: 'Select all'}
 							</Button>
@@ -465,6 +338,6 @@ export default function RolesPermissionsTab() {
 					</Button>
 				</DialogActions>
 			</Dialog>
-		</Box>
+		</>
 	);
 }

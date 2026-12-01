@@ -11,7 +11,7 @@ import PermissionGate from '@auth/PermissionGate';
 import FeatureUnavailable from '../../parity/FeatureUnavailable';
 import { useEffect, useMemo, useState } from 'react';
 import { useGetStoreOrdersQuery } from '../TradingApi';
-import { useGetWarehousesQuery } from '../../setups/warehouses/WarehouseApi';
+import { useGetWarehousesQuery } from '../../setups/stores/WarehouseApi';
 import useUser from '@auth/useUser';
 import { hasFeatureAndPermission, hasPermissionCodes } from '@auth/permissions';
 

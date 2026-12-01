@@ -23,7 +23,7 @@ import FuseSvgIcon from '@fuse/core/FuseSvgIcon';
 import Link from '@fuse/core/Link';
 import FuseLoading from '@fuse/core/FuseLoading';
 import PageBreadcrumb from 'src/components/PageBreadcrumb';
-import { useGetWarehousesQuery } from 'src/app/(control-panel)/setups/warehouses/WarehouseApi';
+import { useGetWarehousesQuery } from 'src/app/(control-panel)/setups/stores/WarehouseApi';
 import {
 	useGetRolesQuery,
 	useGetUserQuery,

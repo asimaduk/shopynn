@@ -1,195 +1,113 @@
 'use client';
 
-import FusePageCarded from '@fuse/core/FusePageCarded';
-import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import ToggleButton from '@mui/material/ToggleButton';
-import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
-import { motion } from 'motion/react';
-import Link from '@fuse/core/Link';
-import PageBreadcrumb from 'src/components/PageBreadcrumb';
-import FuseLoading from '@fuse/core/FuseLoading';
 import { useMemo, useState } from 'react';
+import GlobalStyles from '@mui/material/GlobalStyles';
+import Paper from '@mui/material/Paper';
+import Tab from '@mui/material/Tab';
+import Tabs from '@mui/material/Tabs';
 import { useGetOutstandingArQuery } from '../../TradingApi';
-import { formatGhsCurrency } from '../../../dashboards/analytics/daily-sales/formatGhsCurrency';
-import useThemeMediaQuery from '@fuse/hooks/useThemeMediaQuery';
+import OutstandingBalancesHeader from './OutstandingBalancesHeader';
+import OutstandingBalancesTable, {
+	type OutstandingCustomerRow,
+	type OutstandingSaleRow
+} from './OutstandingBalancesTable';
+
+type BalancesTab = 'customer' | 'sales';
 
 /**
  * Outstanding AR balances for POS credit / partial sales.
  */
 function OutstandingBalancesPage() {
-	const isMobile = useThemeMediaQuery((theme) => theme.breakpoints.down('lg'));
-	const [mode, setMode] = useState<'customer' | 'sales'>('customer');
+	const [tab, setTab] = useState<BalancesTab>('customer');
 	const [customerFilter, setCustomerFilter] = useState<string | undefined>();
+	const [customerFilterName, setCustomerFilterName] = useState<string | undefined>();
 
 	const queryArg = useMemo(() => {
-		if (mode === 'customer' && !customerFilter) {
+		if (tab === 'customer' && !customerFilter) {
 			return { group_by: 'customer' };
 		}
 		return customerFilter ? { customer_id: customerFilter } : {};
-	}, [mode, customerFilter]);
+	}, [tab, customerFilter]);
 
 	const { data, isLoading, isFetching } = useGetOutstandingArQuery(queryArg);
 
-	const customers = data?.customers || [];
-	const items = data?.items || [];
+	const customers = (data?.customers || []) as OutstandingCustomerRow[];
+	const items = (data?.items || []) as OutstandingSaleRow[];
 	const total = Number(data?.total_outstanding) || 0;
+	const showingCustomers = tab === 'customer' && !customerFilter;
+	const rowCount = showingCustomers ? customers.length : items.length;
+	const busy = isLoading || isFetching;
+
+	const clearFilter = () => {
+		setCustomerFilter(undefined);
+		setCustomerFilterName(undefined);
+		setTab('customer');
+	};
+
+	const viewCustomerSales = (row: OutstandingCustomerRow) => {
+		setCustomerFilter(row.customer_id);
+		setCustomerFilterName(row.customer_name || 'Customer');
+		setTab('sales');
+	};
 
 	return (
-		<FusePageCarded
-			header={
-				<div className="flex flex-1 flex-col py-8">
-					<motion.div
-						initial={{ x: 20, opacity: 0 }}
-						animate={{ x: 0, opacity: 1, transition: { delay: 0.2 } }}
+		<>
+			<GlobalStyles
+				styles={() => ({
+					'#root': {
+						maxHeight: '100vh'
+					}
+				})}
+			/>
+			<div className="w-full h-full flex flex-col px-4">
+				<OutstandingBalancesHeader
+					totalOutstanding={total}
+					rowCount={rowCount}
+					isLoading={busy}
+					filterLabel={customerFilterName ? `Sales for ${customerFilterName}` : null}
+					onClearFilter={customerFilter ? clearFilter : undefined}
+				/>
+
+				<Paper
+					className="flex flex-auto flex-col overflow-hidden rounded-t-lg shadow-1 rounded-b-none"
+					elevation={0}
+				>
+					<Tabs
+						value={customerFilter ? 'sales' : tab}
+						onChange={(_, v: BalancesTab) => {
+							setTab(v);
+							if (v === 'customer') {
+								setCustomerFilter(undefined);
+								setCustomerFilterName(undefined);
+							}
+						}}
+						className="border-b border-divider px-2"
+						variant="scrollable"
+						scrollButtons="auto"
 					>
-						<PageBreadcrumb className="mb-2" />
-					</motion.div>
-					<div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-						<div>
-							<Typography className="text-3xl font-extrabold tracking-tight">Customer balances</Typography>
-							<Typography color="text.secondary" className="mt-1">
-								{formatGhsCurrency(total, 2, 2)} outstanding
-							</Typography>
-						</div>
-						<div className="flex items-center gap-2">
-							<ToggleButtonGroup
-								size="small"
-								exclusive
-								value={mode}
-								onChange={(_e, v) => {
-									if (!v) return;
-									setMode(v);
-									setCustomerFilter(undefined);
-								}}
-							>
-								<ToggleButton value="customer">By customer</ToggleButton>
-								<ToggleButton value="sales">By sale</ToggleButton>
-							</ToggleButtonGroup>
-							<Button component={Link} to="/trading/sales" variant="outlined">
-								All sales
-							</Button>
-						</div>
-					</div>
-				</div>
-			}
-			content={
-				<div className="p-4 sm:p-6 w-full">
-					{isLoading || isFetching ? (
-						<FuseLoading />
-					) : mode === 'customer' && !customerFilter ? (
-						customers.length === 0 ? (
-							<Typography color="text.secondary">No outstanding balances.</Typography>
+						<Tab value="customer" label="By customer" />
+						<Tab value="sales" label="By sale" />
+					</Tabs>
+
+					<div className="flex flex-auto flex-col min-h-0">
+						{showingCustomers ? (
+							<OutstandingBalancesTable
+								mode="customer"
+								data={customers}
+								isLoading={busy}
+								onViewSales={viewCustomerSales}
+							/>
 						) : (
-							<div className="table-responsive border rounded-md">
-								<table className="simple">
-									<thead>
-										<tr>
-											<th>
-												<Typography className="font-semibold">Customer</Typography>
-											</th>
-											<th>
-												<Typography className="font-semibold">Phone</Typography>
-											</th>
-											<th>
-												<Typography className="font-semibold">Open sales</Typography>
-											</th>
-											<th>
-												<Typography className="font-semibold">Balance</Typography>
-											</th>
-											<th>
-												<Typography className="font-semibold">Store credit</Typography>
-											</th>
-											<th />
-										</tr>
-									</thead>
-									<tbody>
-										{customers.map((c: any) => (
-											<tr key={c.customer_id}>
-												<td>{c.customer_name || '—'}</td>
-												<td>{c.customer_phone || '—'}</td>
-												<td>{c.open_sales}</td>
-												<td className="tabular-nums">
-													{formatGhsCurrency(Number(c.balance_due) || 0, 2, 2)}
-												</td>
-												<td className="tabular-nums">
-													{formatGhsCurrency(Number(c.store_credit_balance) || 0, 2, 2)}
-												</td>
-												<td>
-													<Button
-														size="small"
-														onClick={() => {
-															setCustomerFilter(c.customer_id);
-															setMode('sales');
-														}}
-													>
-														View sales
-													</Button>
-												</td>
-											</tr>
-										))}
-									</tbody>
-								</table>
-							</div>
-						)
-					) : items.length === 0 ? (
-						<Typography color="text.secondary">No outstanding sales.</Typography>
-					) : (
-						<div className="table-responsive border rounded-md">
-							<table className="simple">
-								<thead>
-									<tr>
-										<th>
-											<Typography className="font-semibold">Invoice</Typography>
-										</th>
-										<th>
-											<Typography className="font-semibold">Customer</Typography>
-										</th>
-										<th>
-											<Typography className="font-semibold">Paid</Typography>
-										</th>
-										<th>
-											<Typography className="font-semibold">Balance</Typography>
-										</th>
-										<th>
-											<Typography className="font-semibold">Date</Typography>
-										</th>
-										<th />
-									</tr>
-								</thead>
-								<tbody>
-									{items.map((s: any) => (
-										<tr key={s.id}>
-											<td>#{s.invoice_number || s.id}</td>
-											<td>{s.customer || '—'}</td>
-											<td className="tabular-nums">
-												{formatGhsCurrency(Number(s.amount_paid) || 0, 2, 2)}
-											</td>
-											<td className="tabular-nums">
-												{formatGhsCurrency(Number(s.balance_due) || 0, 2, 2)}
-											</td>
-											<td>
-												{s.created_at ? new Date(s.created_at).toLocaleDateString() : '—'}
-											</td>
-											<td>
-												<Button
-													size="small"
-													component={Link}
-													to={`/trading/sales/${s.id}`}
-												>
-													Open
-												</Button>
-											</td>
-										</tr>
-									))}
-								</tbody>
-							</table>
-						</div>
-					)}
-				</div>
-			}
-			scroll={isMobile ? 'normal' : 'content'}
-		/>
+							<OutstandingBalancesTable
+								mode="sales"
+								data={items}
+								isLoading={busy}
+							/>
+						)}
+					</div>
+				</Paper>
+			</div>
+		</>
 	);
 }
 

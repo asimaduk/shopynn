@@ -29,7 +29,7 @@ function WarehousesHeader({
 	const isMobile = useThemeMediaQuery((theme) => theme.breakpoints.down('lg'));
 	const blockReason =
 		addBlockedReason ||
-		`Your plan allows a limited number of branches (warehouses). Remove one or upgrade to add another.`;
+		`Your plan allows a limited number of stores. Remove one or upgrade to add another.`;
 
 	return (
 		<div className="flex grow-0 flex-1 w-full flex-col gap-3 sm:flex-row sm:items-center sm:justify-between py-6 sm:py-8">
@@ -39,7 +39,7 @@ function WarehousesHeader({
 			>
 				<div>
 					<PageBreadcrumb className="mb-2" />
-					<Typography className="text-4xl font-extrabold leading-none tracking-tight">Warehouses</Typography>
+					<Typography className="text-4xl font-extrabold leading-none tracking-tight">Stores</Typography>
 					<Typography
 						variant="body1"
 						color="text.secondary"
@@ -49,7 +49,7 @@ function WarehousesHeader({
 							'…'
 						) : (
 							<>
-								{warehouseCount} {warehouseCount === 1 ? 'warehouse' : 'warehouses'}
+								{warehouseCount} {warehouseCount === 1 ? 'store' : 'stores'}
 								<span className="mx-2 opacity-50">·</span>
 								{withPhoneCount} with phone
 							</>
@@ -85,7 +85,7 @@ function WarehousesHeader({
 							variant="contained"
 							color="secondary"
 							component={NavLinkAdapter}
-							to="/setups/warehouses/new"
+							to="/setups/stores/new"
 							size={isMobile ? 'small' : 'medium'}
 						>
 							<FuseSvgIcon size={20}>heroicons-outline:plus</FuseSvgIcon>

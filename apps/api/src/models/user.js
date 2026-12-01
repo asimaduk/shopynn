@@ -519,7 +519,7 @@ export const createUserService = async (payload) => {
             return { message: whCap.message };
         }
         const wh = await createWarehouseService({
-            name: "Main warehouse",
+            name: "Main store",
             manager: `${first_name} ${last_name}`.trim(),
             phone: phoneForInsert,
             tenant_id,
@@ -530,7 +530,7 @@ export const createUserService = async (payload) => {
             printer_type: "any",
         });
         if (!wh?.id) {
-            return { message: "Failed to create default warehouse." };
+            return { message: "Failed to create default store." };
         }
         resolvedWarehouseId = wh.id;
     }

@@ -18,7 +18,7 @@ import {
 	useCreateExpenseMutation,
 	type Expense
 } from '../../ExpenseApi';
-import { useGetWarehousesQuery } from '@/app/(control-panel)/setups/warehouses/WarehouseApi';
+import { useGetWarehousesQuery } from '@/app/(control-panel)/setups/stores/WarehouseApi';
 
 function SectionTitle({ icon, label }: { icon: string; label: string }) {
 	return (

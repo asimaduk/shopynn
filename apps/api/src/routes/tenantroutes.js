@@ -7,6 +7,7 @@ import requireStepUp from "../middleware/requireStepUp.js";
 import {
     setupTenant,
     updateMyCompanyInfo,
+    updateAdminCompanyInfo,
     getMyPrinterSetupEntitlement,
     getMyGoLiveNav,
     listTenantsDirectory,
@@ -142,6 +143,14 @@ router.get(
     requireFeature("tenants.directory.view"),
     requirePermission("tenants.directory.view"),
     getTenantDirectoryDetail
+);
+router.put(
+    "/admin/:id/company-info",
+    auth,
+    requireActiveSubscription,
+    requireFeature("tenants.directory.view"),
+    requirePermission("tenants.directory.view"),
+    updateAdminCompanyInfo
 );
 router.put(
     "/admin/:id/serving-merchant",

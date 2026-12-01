@@ -72,7 +72,7 @@ function WarehouseHeader({ locations = [], updateProcessing, blockCreate = false
 		saveWarehouse(payload as Warehouse)
 			.then((res) => {
 				if (res.data && res.data.id) {
-					navigate('/setups/warehouses');
+					navigate('/setups/stores');
 				} else {
 					toast.error('Save failed.');
 				}
@@ -95,7 +95,7 @@ function WarehouseHeader({ locations = [], updateProcessing, blockCreate = false
 			.unwrap()
 			.then((data) => {
 				if (data?.id) {
-					navigate('/setups/warehouses');
+					navigate('/setups/stores');
 				} else {
 					toast.error('Create failed.');
 				}
@@ -161,7 +161,7 @@ function WarehouseHeader({ locations = [], updateProcessing, blockCreate = false
 					<Button
 						variant="outlined"
 						component={Link}
-						to="/setups/warehouses"
+						to="/setups/stores"
 						size="medium"
 						sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}
 						startIcon={<FuseSvgIcon size={18}>heroicons-outline:arrow-left</FuseSvgIcon>}
@@ -172,7 +172,7 @@ function WarehouseHeader({ locations = [], updateProcessing, blockCreate = false
 						<Button
 							variant="outlined"
 							component={Link}
-							to={`/setups/warehouses/${warehouseId}/view`}
+							to={`/setups/stores/${warehouseId}/view`}
 							size="medium"
 							sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}
 							startIcon={<FuseSvgIcon size={18}>heroicons-outline:eye</FuseSvgIcon>}

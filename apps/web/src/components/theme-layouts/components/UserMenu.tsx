@@ -13,6 +13,7 @@ import Tooltip from '@mui/material/Tooltip';
 import clsx from 'clsx';
 import Popover, { PopoverProps } from '@mui/material/Popover/Popover';
 import useUser from '@auth/useUser';
+import { hasFeatureAndPermission } from '@auth/permissions';
 
 type UserMenuProps = {
 	className?: string;
@@ -189,6 +190,19 @@ function UserMenu(props: UserMenuProps) {
 							</ListItemIcon>
 							<ListItemText primary="My Profile" />
 						</MenuItem>
+						{hasFeatureAndPermission(user, 'company_profile.view', undefined, 'company_profile.view') ? (
+							<MenuItem
+								component={Link}
+								to="/company-profile"
+								onClick={userMenuClose}
+								role="button"
+							>
+								<ListItemIcon className="min-w-9">
+									<FuseSvgIcon>heroicons-outline:building-office</FuseSvgIcon>
+								</ListItemIcon>
+								<ListItemText primary="Company profile" />
+							</MenuItem>
+						) : null}
 						<MenuItem
 							onClick={() => {
 								signOut();

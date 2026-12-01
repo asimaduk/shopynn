@@ -8,10 +8,10 @@ import { formatPhone } from '../../utils/format';
 
 const sourceMeta = (source, colors) => {
     if (source === 'account') {
-        return { label: 'App signup', color: config.THEME_COLOR, bg: `${config.THEME_COLOR}18` };
+        return { label: 'App account', color: config.THEME_COLOR, bg: `${config.THEME_COLOR}18` };
     }
     if (source === 'pos') {
-        return { label: 'POS / admin', color: colors.textSecondary, bg: colors.surfaceSecondary || colors.background };
+        return { label: 'In-store', color: colors.textSecondary, bg: colors.surfaceSecondary || colors.background };
     }
     return null;
 };

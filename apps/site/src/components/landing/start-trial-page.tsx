@@ -256,7 +256,7 @@ export function StartTrialPage({ initialSubscriptionType, planSlug }: Props) {
           Create your <span className="text-gradient">Shopynn account</span>
         </h1>
         <p className="mt-3 text-muted-foreground max-w-xl mx-auto">
-          Set up your business, owner login, and chosen plan. We create a Main warehouse/store and Super Admin role for you
+          Set up your business, owner login, and chosen plan. We create a Main store and Super Admin role for you
           automatically.
         </p>
         <p className="mt-2 text-sm text-muted-foreground max-w-xl mx-auto">

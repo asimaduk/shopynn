@@ -151,6 +151,25 @@ const TenantsDirectoryApi = api
 					body
 				}),
 				invalidatesTags: ['tenantsDirectory']
+			}),
+			updateAdminCompanyInfo: build.mutation<
+				Record<string, unknown>,
+				{
+					tenantId: string;
+					name?: string;
+					organization?: string;
+					phone?: string;
+					email?: string;
+					address?: string;
+					website?: string;
+				}
+			>({
+				query: ({ tenantId, ...body }) => ({
+					url: `/api/tenants/admin/${tenantId}/company-info`,
+					method: 'PUT',
+					body
+				}),
+				invalidatesTags: ['tenantsDirectory']
 			})
 		}),
 		overrideExisting: false
@@ -169,5 +188,6 @@ export const {
 	useListAdminWithdrawalRequestsQuery,
 	useApproveAdminSettlementMutation,
 	useRejectAdminSettlementMutation,
-	useAssignTenantServingMerchantMutation
+	useAssignTenantServingMerchantMutation,
+	useUpdateAdminCompanyInfoMutation
 } = TenantsDirectoryApi;

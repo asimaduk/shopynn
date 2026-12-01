@@ -20,6 +20,7 @@ export const getAllExpensesService = async (user, requestQuery = {}) => {
     }
 
     const where = conditions.join(" AND ");
+    // `expensed_by` is free text, but some seeds/clients stored a user UUID — resolve those to a name.
     const query = `
         SELECT 
             expenses.id,
@@ -29,7 +30,17 @@ export const getAllExpensesService = async (user, requestQuery = {}) => {
             expenses.note,
             expenses.category,
             expenses.payment_method,
-            expenses.expensed_by,
+            COALESCE(
+                NULLIF(
+                    CASE
+                        WHEN expenses.expensed_by ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+                            THEN NULLIF(TRIM(CONCAT(COALESCE(eb.first_name, ''), ' ', COALESCE(eb.last_name, ''))), '')
+                        ELSE NULLIF(TRIM(expenses.expensed_by), '')
+                    END,
+                    ''
+                ),
+                NULLIF(TRIM(CONCAT(COALESCE(u.first_name, ''), ' ', COALESCE(u.last_name, ''))), '')
+            ) AS expensed_by,
             expenses.expense_date,
             expenses.created_at,
             warehouses.name AS warehouse,
@@ -38,6 +49,7 @@ export const getAllExpensesService = async (user, requestQuery = {}) => {
         FROM expenses
         LEFT JOIN warehouses ON expenses.warehouse_id = warehouses.id
         LEFT JOIN users u ON expenses.creator_id = u.id
+        LEFT JOIN users eb ON eb.id = expenses.expensed_by
         WHERE ${where}
         ORDER BY expenses.created_at DESC`;
     const result = await pool.query(query, params);
@@ -59,10 +71,25 @@ export const createExpenseService = async (payload) => {
     }
     const id = uuidv4();
     const now = new Date();
+
+    let resolvedExpensedBy = typeof expensed_by === "string" ? expensed_by.trim() : "";
+    const looksLikeUserId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        resolvedExpensedBy
+    );
+    if ((!resolvedExpensedBy || looksLikeUserId) && creator_id) {
+        const creatorRes = await pool.query(
+            `SELECT TRIM(CONCAT(COALESCE(first_name, ''), ' ', COALESCE(last_name, ''))) AS full_name
+             FROM users WHERE id = $1 LIMIT 1`,
+            [looksLikeUserId ? resolvedExpensedBy : creator_id]
+        );
+        const fullName = String(creatorRes.rows[0]?.full_name || "").trim();
+        if (fullName) resolvedExpensedBy = fullName;
+    }
+
     const result = await pool.query(`
         INSERT INTO expenses (id, amount, voucher, description, note, category, payment_method, expense_date, expensed_by, tenant_id, creator_id, warehouse_id, created_at)
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING *`,
-        [id, numericAmount, voucher || null, description || null, note, category || null, payment_method || null, expense_date || now, expensed_by, tenant_id, creator_id, warehouse_id || null, now]
+        [id, numericAmount, voucher || null, description || null, note, category || null, payment_method || null, expense_date || now, resolvedExpensedBy || null, tenant_id, creator_id, warehouse_id || null, now]
     );
 
     return result.rows[0];

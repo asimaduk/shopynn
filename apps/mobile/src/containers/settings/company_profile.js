@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useMemo } from 'react';
-import { Image, TouchableOpacity, ScrollView, View, Dimensions, ActivityIndicator, TextInput, KeyboardAvoidingView, Platform, Switch, StyleSheet } from 'react-native';
+import { Image, TouchableOpacity, ScrollView, View, Dimensions, ActivityIndicator, TextInput, KeyboardAvoidingView, Platform, Switch, StyleSheet, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { useDispatch, useSelector } from 'react-redux';
@@ -20,6 +20,7 @@ import AppAlert from '../../utils/appAlert';
 import TourAnchor from '../../features/tour/TourAnchor';
 
 const { width } = Dimensions.get('screen');
+const SUPPORT_EMAIL = 'hello@shopynn.app';
 
 function logoUri(logoKey) {
     if (!logoKey || !String(logoKey).trim()) return null;
@@ -38,6 +39,8 @@ const CompanyProfile = ({ navigation }) => {
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [industries, setIndustries] = useState([]);
+    /** Once company name exists, identity fields are locked for the merchant. */
+    const [identityLocked, setIdentityLocked] = useState(false);
 
     const [companyName, setCompanyName] = useState('');
     const [organization, setOrganization] = useState('');
@@ -149,6 +152,7 @@ const CompanyProfile = ({ navigation }) => {
             setCompanyAddress(c?.address || appSettings.companyAddress || '');
             setServerLogoKey(c?.logo ?? null);
             setLocalLogoAsset(null);
+            setIdentityLocked(Boolean(String(name || '').trim()));
             syncIndustryFromCompany(c, list);
             const bulk = normalizeBulkDiscount(c?.settings?.bulk_discount);
             setBulkEnabled(bulk.enabled);
@@ -248,6 +252,12 @@ const CompanyProfile = ({ navigation }) => {
         return selectedIndustryMeta?.label || '';
     };
 
+    const openSupportEmail = () => {
+        Linking.openURL(
+            `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('Company profile change request')}`,
+        ).catch(() => AppAlert.alert('Error', `Could not open mail. Write to ${SUPPORT_EMAIL}.`));
+    };
+
     const handleSave = async () => {
         const name = (companyName || '').trim();
         const phone = (companyPhone || '').trim();
@@ -255,27 +265,24 @@ const CompanyProfile = ({ navigation }) => {
         const address = (companyAddress || '').trim();
         const industryForApi = resolveIndustryForApi();
 
-        if (!name) {
-            AppAlert.alert('Required', 'Please enter your company name.');
-            return;
+        if (!identityLocked) {
+            if (!name) {
+                AppAlert.alert('Required', 'Please enter your company name.');
+                return;
+            }
+            if (!phone) {
+                AppAlert.alert('Required', 'Please enter your company phone.');
+                return;
+            }
+            if (!email) {
+                AppAlert.alert('Required', 'Please enter your company email.');
+                return;
+            }
+            if (!address) {
+                AppAlert.alert('Required', 'Please enter your company address.');
+                return;
+            }
         }
-        if (!phone) {
-            AppAlert.alert('Required', 'Please enter your company phone.');
-            return;
-        }
-        if (!email) {
-            AppAlert.alert('Required', 'Please enter your company email.');
-            return;
-        }
-        if (!address) {
-            AppAlert.alert('Required', 'Please enter your company address.');
-            return;
-        }
-        // Industry is hidden for now.
-        // if (!industryForApi) {
-        //     AppAlert.alert('Required', 'Please select your industry or company type.');
-        //     return;
-        // }
 
         setSaving(true);
         try {
@@ -285,17 +292,19 @@ const CompanyProfile = ({ navigation }) => {
                 quantity_threshold: parseInt(bulkThreshold, 10),
             });
             const body = {
-                name,
-                organization: org,
-                phone,
-                address,
-                email,
-                industry_id: industryForApi || undefined,
                 settings: {
                     bulk_discount: bulk,
                     momo_fee_payer: momoFeePayer,
                 },
             };
+            if (!identityLocked) {
+                body.name = name;
+                body.organization = org;
+                body.phone = phone;
+                body.address = address;
+                body.email = email;
+                body.industry_id = industryForApi || undefined;
+            }
 
             if (localLogoAsset?.uri) {
                 const uploaded = await imagesApi.upload(localLogoAsset);
@@ -316,14 +325,20 @@ const CompanyProfile = ({ navigation }) => {
                       : serverLogoKey;
             setServerLogoKey(nextLogo);
             setLocalLogoAsset(null);
+            if (!identityLocked && name) setIdentityLocked(true);
 
             const industryLabel = resolveIndustryLabelForRedux();
+            const nextName = identityLocked ? companyName : name;
+            const nextOrg = identityLocked ? organization : org;
+            const nextPhone = identityLocked ? companyPhone : phone;
+            const nextEmail = identityLocked ? companyEmail : email;
+            const nextAddress = identityLocked ? companyAddress : address;
             dispatch(
                 setCompanyDetails({
-                    companyName: name,
-                    companyAddress: address,
-                    companyPhone: phone,
-                    companyEmail: email,
+                    companyName: nextName,
+                    companyAddress: nextAddress,
+                    companyPhone: nextPhone,
+                    companyEmail: nextEmail,
                     companyIndustry: industryLabel || appSettings.companyIndustry || '',
                 }),
             );
@@ -333,16 +348,16 @@ const CompanyProfile = ({ navigation }) => {
                 payload: {
                     company: {
                         ...(currentUser?.company || {}),
-                        name,
-                        organization: org,
-                        phone,
-                        address,
-                        email,
+                        name: nextName,
+                        organization: nextOrg,
+                        phone: nextPhone,
+                        address: nextAddress,
+                        email: nextEmail,
                         settings: nextSettings,
                     },
                 },
             });
-            AppAlert.alert('Saved', 'Company profile was updated.');
+            AppAlert.alert('Saved', identityLocked ? 'Preferences updated.' : 'Company profile was updated.');
         } catch (err) {
             const msg = err?.response?.data?.message || err?.message || 'Could not save company profile.';
             AppAlert.alert('Error', msg);
@@ -465,6 +480,37 @@ const CompanyProfile = ({ navigation }) => {
                     color={colors.textSecondary}
                 />
                 <ScrollView style={{ flex: 1, paddingHorizontal: 20 }} keyboardShouldPersistTaps="handled">
+                    {identityLocked ? (
+                        <TouchableOpacity
+                            activeOpacity={0.85}
+                            onPress={openSupportEmail}
+                            style={{
+                                marginTop: 10,
+                                padding: 14,
+                                borderRadius: 8,
+                                borderWidth: 1,
+                                borderColor: colors.border,
+                                backgroundColor: `${config.THEME_COLOR}12`,
+                                flexDirection: 'row',
+                                alignItems: 'flex-start',
+                            }}
+                        >
+                            <Lucide name="lock" size={18} color={config.THEME_COLOR} style={{ marginTop: 2, marginRight: 10 }} />
+                            <View style={{ flex: 1 }}>
+                                <AppText
+                                    label="Company name, phone, email, and address are locked after setup."
+                                    fontSize={13}
+                                    color={colors.text}
+                                />
+                                <AppText
+                                    label={`Tap to email ${SUPPORT_EMAIL} if you need a change.`}
+                                    fontSize={12}
+                                    color={colors.textSecondary}
+                                    style={{ marginTop: 4 }}
+                                />
+                            </View>
+                        </TouchableOpacity>
+                    ) : null}
                     <View
                         style={{
                             padding: 16,
@@ -476,6 +522,7 @@ const CompanyProfile = ({ navigation }) => {
                             shadowOffset: { width: 0, height: 1 },
                             shadowOpacity: 0.1,
                             shadowRadius: 2,
+                            opacity: identityLocked ? 0.92 : 1,
                         }}>
                         <AppText label="Company name" fontSize={12} color={colors.textSecondary} style={{ marginBottom: 6 }} />
                         <View style={inputWrapStyle}>
@@ -483,6 +530,7 @@ const CompanyProfile = ({ navigation }) => {
                             <TextInput
                                 value={companyName}
                                 onChangeText={setCompanyName}
+                                editable={!identityLocked}
                                 placeholder="Company name"
                                 placeholderTextColor={colors.placeholder}
                                 style={{ flex: 1, color: colors.text, paddingVertical: 10, fontFamily: 'FiraSans-Regular' }}
@@ -494,6 +542,7 @@ const CompanyProfile = ({ navigation }) => {
                             <TextInput
                                 value={organization}
                                 onChangeText={setOrganization}
+                                editable={!identityLocked}
                                 placeholder="Shown on receipts (optional)"
                                 placeholderTextColor={colors.placeholder}
                                 style={{ flex: 1, color: colors.text, paddingVertical: 10, fontFamily: 'FiraSans-Regular' }}
@@ -542,6 +591,7 @@ const CompanyProfile = ({ navigation }) => {
                                     <TextInput
                                         value={companyPhone}
                                         onChangeText={setCompanyPhone}
+                                        editable={!identityLocked}
                                         placeholder="Phone"
                                         keyboardType="phone-pad"
                                         placeholderTextColor={colors.placeholder}
@@ -558,6 +608,7 @@ const CompanyProfile = ({ navigation }) => {
                                     <TextInput
                                         value={companyEmail}
                                         onChangeText={setCompanyEmail}
+                                        editable={!identityLocked}
                                         placeholder="Email"
                                         keyboardType="email-address"
                                         autoCapitalize="none"
@@ -680,6 +731,7 @@ const CompanyProfile = ({ navigation }) => {
                                     <TextInput
                                         value={companyAddress}
                                         onChangeText={setCompanyAddress}
+                                        editable={!identityLocked}
                                         placeholder="Business address"
                                         multiline
                                         placeholderTextColor={colors.placeholder}

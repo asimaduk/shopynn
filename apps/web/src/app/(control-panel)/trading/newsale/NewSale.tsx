@@ -30,8 +30,8 @@ import { consumeResumeParkedMomo } from '../pos-momo-payments/resumeParkedMomo';
 
 import ContactsApi from '../../users/customers/ContactsApi';
 import ECommerceApi, { EcommerceProduct, useGetECommerceProductsWithPaginationQuery } from '../../inventory/ECommerceApi';
-import { useGetWarehousesQuery } from '../../setups/warehouses/WarehouseApi';
-import { normalizeWarehousePrinterType } from '../../setups/warehouses/models/WarehouseModel';
+import { useGetWarehousesQuery } from '../../setups/stores/WarehouseApi';
+import { normalizeWarehousePrinterType } from '../../setups/stores/models/WarehouseModel';
 import { allocateNextInvoiceNumber } from '@/utils/invoiceNumbering';
 
 import { store } from 'src/store/store';

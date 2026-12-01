@@ -1,230 +1,113 @@
 'use client';
 
-import FusePageCarded from '@fuse/core/FusePageCarded';
-import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import ToggleButton from '@mui/material/ToggleButton';
-import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
-import TablePagination from '@mui/material/TablePagination';
-import { motion } from 'motion/react';
-import Link from '@fuse/core/Link';
-import PageBreadcrumb from 'src/components/PageBreadcrumb';
-import FuseLoading from '@fuse/core/FuseLoading';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
+import GlobalStyles from '@mui/material/GlobalStyles';
+import Paper from '@mui/material/Paper';
+import Tab from '@mui/material/Tab';
+import Tabs from '@mui/material/Tabs';
 import { useGetOutstandingApQuery } from '../../TradingApi';
-import { formatGhsCurrency } from '../../../dashboards/analytics/daily-sales/formatGhsCurrency';
-import useThemeMediaQuery from '@fuse/hooks/useThemeMediaQuery';
+import SupplierBalancesHeader from './SupplierBalancesHeader';
+import SupplierBalancesTable, {
+	type OutstandingPurchaseRow,
+	type OutstandingSupplierRow
+} from './SupplierBalancesTable';
+
+type BalancesTab = 'supplier' | 'purchases';
 
 /**
  * Supplier AP balances for unpaid / partial purchases.
  */
 function SupplierBalancesPage() {
-	const isMobile = useThemeMediaQuery((theme) => theme.breakpoints.down('lg'));
-	const [mode, setMode] = useState<'supplier' | 'purchases'>('supplier');
+	const [tab, setTab] = useState<BalancesTab>('supplier');
 	const [supplierFilter, setSupplierFilter] = useState<string | undefined>();
-	const [page, setPage] = useState(0);
-	const [rowsPerPage, setRowsPerPage] = useState(20);
+	const [supplierFilterName, setSupplierFilterName] = useState<string | undefined>();
 
 	const queryArg = useMemo(() => {
-		if (mode === 'supplier' && !supplierFilter) {
+		if (tab === 'supplier' && !supplierFilter) {
 			return { group_by: 'supplier' };
 		}
 		return supplierFilter ? { supplier_id: supplierFilter } : {};
-	}, [mode, supplierFilter]);
+	}, [tab, supplierFilter]);
 
 	const { data, isLoading, isFetching } = useGetOutstandingApQuery(queryArg);
 
-	const suppliers = data?.suppliers || [];
-	const items = data?.items || [];
+	const suppliers = (data?.suppliers || []) as OutstandingSupplierRow[];
+	const items = (data?.items || []) as OutstandingPurchaseRow[];
 	const total = Number(data?.total_outstanding) || 0;
-	const showingSuppliers = mode === 'supplier' && !supplierFilter;
-	const rows = showingSuppliers ? suppliers : items;
+	const showingSuppliers = tab === 'supplier' && !supplierFilter;
+	const rowCount = showingSuppliers ? suppliers.length : items.length;
+	const busy = isLoading || isFetching;
 
-	useEffect(() => {
-		setPage(0);
-	}, [mode, supplierFilter, rowsPerPage]);
+	const clearFilter = () => {
+		setSupplierFilter(undefined);
+		setSupplierFilterName(undefined);
+		setTab('supplier');
+	};
 
-	useEffect(() => {
-		const maxPage = Math.max(0, Math.ceil(rows.length / rowsPerPage) - 1);
-		if (page > maxPage) setPage(maxPage);
-	}, [rows.length, rowsPerPage, page]);
-
-	const pagedRows = useMemo(
-		() => rows.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage),
-		[rows, page, rowsPerPage]
-	);
-
-	const pagination =
-		rows.length > 0 ? (
-			<TablePagination
-				component="div"
-				count={rows.length}
-				page={page}
-				onPageChange={(_e, next) => setPage(next)}
-				rowsPerPage={rowsPerPage}
-				onRowsPerPageChange={(e) => {
-					setRowsPerPage(parseInt(e.target.value, 10));
-					setPage(0);
-				}}
-				rowsPerPageOptions={[10, 20, 50, 100]}
-			/>
-		) : null;
+	const viewSupplierPurchases = (row: OutstandingSupplierRow) => {
+		setSupplierFilter(row.supplier_id);
+		setSupplierFilterName(row.supplier_name || 'Supplier');
+		setTab('purchases');
+	};
 
 	return (
-		<FusePageCarded
-			header={
-				<div className="flex flex-1 flex-col py-8">
-					<motion.div
-						initial={{ x: 20, opacity: 0 }}
-						animate={{ x: 0, opacity: 1, transition: { delay: 0.2 } }}
+		<>
+			<GlobalStyles
+				styles={() => ({
+					'#root': {
+						maxHeight: '100vh'
+					}
+				})}
+			/>
+			<div className="w-full h-full flex flex-col px-4">
+				<SupplierBalancesHeader
+					totalOutstanding={total}
+					rowCount={rowCount}
+					isLoading={busy}
+					filterLabel={supplierFilterName ? `Purchases for ${supplierFilterName}` : null}
+					onClearFilter={supplierFilter ? clearFilter : undefined}
+				/>
+
+				<Paper
+					className="flex flex-auto flex-col overflow-hidden rounded-t-lg shadow-1 rounded-b-none"
+					elevation={0}
+				>
+					<Tabs
+						value={supplierFilter ? 'purchases' : tab}
+						onChange={(_, v: BalancesTab) => {
+							setTab(v);
+							if (v === 'supplier') {
+								setSupplierFilter(undefined);
+								setSupplierFilterName(undefined);
+							}
+						}}
+						className="border-b border-divider px-2"
+						variant="scrollable"
+						scrollButtons="auto"
 					>
-						<PageBreadcrumb className="mb-2" />
-					</motion.div>
-					<div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-						<div>
-							<Typography className="text-3xl font-extrabold tracking-tight">Supplier balances</Typography>
-							<Typography color="text.secondary" className="mt-1">
-								{formatGhsCurrency(total, 2, 2)} outstanding
-							</Typography>
-						</div>
-						<div className="flex items-center gap-2">
-							<ToggleButtonGroup
-								size="small"
-								exclusive
-								value={mode}
-								onChange={(_e, v) => {
-									if (!v) return;
-									setMode(v);
-									setSupplierFilter(undefined);
-								}}
-							>
-								<ToggleButton value="supplier">By supplier</ToggleButton>
-								<ToggleButton value="purchases">By purchase</ToggleButton>
-							</ToggleButtonGroup>
-							<Button component={Link} to="/trading/purchases" variant="outlined">
-								All purchases
-							</Button>
-						</div>
-					</div>
-				</div>
-			}
-			content={
-				<div className="p-4 sm:p-6 w-full">
-					{isLoading || isFetching ? (
-						<FuseLoading />
-					) : showingSuppliers ? (
-						suppliers.length === 0 ? (
-							<Typography color="text.secondary">No outstanding supplier balances.</Typography>
+						<Tab value="supplier" label="By supplier" />
+						<Tab value="purchases" label="By purchase" />
+					</Tabs>
+
+					<div className="flex flex-auto flex-col min-h-0">
+						{showingSuppliers ? (
+							<SupplierBalancesTable
+								mode="supplier"
+								data={suppliers}
+								isLoading={busy}
+								onViewPurchases={viewSupplierPurchases}
+							/>
 						) : (
-							<>
-								<div className="table-responsive border rounded-md">
-									<table className="simple">
-										<thead>
-											<tr>
-												<th>
-													<Typography className="font-semibold">Supplier</Typography>
-												</th>
-												<th>
-													<Typography className="font-semibold">Phone</Typography>
-												</th>
-												<th>
-													<Typography className="font-semibold">Open purchases</Typography>
-												</th>
-												<th>
-													<Typography className="font-semibold">Balance</Typography>
-												</th>
-												<th />
-											</tr>
-										</thead>
-										<tbody>
-											{pagedRows.map((s: any) => (
-												<tr key={s.supplier_id}>
-													<td>{s.supplier_name || '—'}</td>
-													<td>{s.supplier_phone || '—'}</td>
-													<td>{s.open_purchases}</td>
-													<td className="tabular-nums">
-														{formatGhsCurrency(Number(s.balance_due) || 0, 2, 2)}
-													</td>
-													<td>
-														<Button
-															size="small"
-															onClick={() => {
-																setSupplierFilter(s.supplier_id);
-																setMode('purchases');
-															}}
-														>
-															View purchases
-														</Button>
-													</td>
-												</tr>
-											))}
-										</tbody>
-									</table>
-								</div>
-								{pagination}
-							</>
-						)
-					) : items.length === 0 ? (
-						<Typography color="text.secondary">No outstanding purchases.</Typography>
-					) : (
-						<>
-							<div className="table-responsive border rounded-md">
-								<table className="simple">
-									<thead>
-										<tr>
-											<th>
-												<Typography className="font-semibold">Invoice</Typography>
-											</th>
-											<th>
-												<Typography className="font-semibold">Supplier</Typography>
-											</th>
-											<th>
-												<Typography className="font-semibold">Paid</Typography>
-											</th>
-											<th>
-												<Typography className="font-semibold">Balance</Typography>
-											</th>
-											<th>
-												<Typography className="font-semibold">Date</Typography>
-											</th>
-											<th />
-										</tr>
-									</thead>
-									<tbody>
-										{pagedRows.map((p: any) => (
-											<tr key={p.id}>
-												<td>#{p.invoice_number || p.id}</td>
-												<td>{p.supplier || '—'}</td>
-												<td className="tabular-nums">
-													{formatGhsCurrency(Number(p.amount_paid) || 0, 2, 2)}
-												</td>
-												<td className="tabular-nums">
-													{formatGhsCurrency(Number(p.balance_due) || 0, 2, 2)}
-												</td>
-												<td>
-													{p.created_at ? new Date(p.created_at).toLocaleDateString() : '—'}
-												</td>
-												<td>
-													<Button
-														size="small"
-														component={Link}
-														to={`/trading/purchases/${p.id}`}
-													>
-														Open
-													</Button>
-												</td>
-											</tr>
-										))}
-									</tbody>
-								</table>
-							</div>
-							{pagination}
-						</>
-					)}
-				</div>
-			}
-			scroll={isMobile ? 'normal' : 'content'}
-		/>
+							<SupplierBalancesTable
+								mode="purchases"
+								data={items}
+								isLoading={busy}
+							/>
+						)}
+					</div>
+				</Paper>
+			</div>
+		</>
 	);
 }
 

@@ -139,7 +139,7 @@ function Warehouse() {
 						variant="contained"
 						color="secondary"
 						component={Link}
-						to="/setups/warehouses"
+						to="/setups/stores"
 						startIcon={<FuseSvgIcon size={18}>heroicons-outline:arrow-left</FuseSvgIcon>}
 					>
 						Back to warehouses

@@ -174,7 +174,7 @@ export default function WarehouseView() {
 						variant="contained"
 						color="secondary"
 						component={Link}
-						to="/setups/warehouses"
+						to="/setups/stores"
 						startIcon={<FuseSvgIcon size={18}>heroicons-outline:arrow-left</FuseSvgIcon>}
 					>
 						Back to stores
@@ -273,7 +273,7 @@ export default function WarehouseView() {
 									<Button
 										variant="outlined"
 										component={Link}
-										to="/setups/warehouses"
+										to="/setups/stores"
 										size="medium"
 										sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}
 										startIcon={<FuseSvgIcon size={18}>heroicons-outline:arrow-left</FuseSvgIcon>}
@@ -284,7 +284,7 @@ export default function WarehouseView() {
 										variant="contained"
 										color="secondary"
 										component={Link}
-										to={`/setups/warehouses/${warehouseId}`}
+										to={`/setups/stores/${warehouseId}`}
 										size="medium"
 										sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}
 										startIcon={<FuseSvgIcon size={18}>heroicons-outline:pencil-square</FuseSvgIcon>}

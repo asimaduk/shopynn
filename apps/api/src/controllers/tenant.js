@@ -157,6 +157,14 @@ export const assignTenantServingMerchant = async (req, res, next) => {
     }
 };
 
+/** Identity fields merchants cannot change after company name is set — contact support / platform admin. */
+const LOCKED_IDENTITY_FIELDS = ["name", "organization", "phone", "email", "address"];
+
+function bodyHasLockedIdentityField(body) {
+    if (!body || typeof body !== "object") return [];
+    return LOCKED_IDENTITY_FIELDS.filter((field) => Object.prototype.hasOwnProperty.call(body, field));
+}
+
 /** Update the authenticated user's tenant (same as PUT /:id but tenant_id from req.user). */
 export const updateMyCompanyInfo = async (req, res, next) => {
     try {
@@ -167,6 +175,21 @@ export const updateMyCompanyInfo = async (req, res, next) => {
         const payload = { ...req.body };
         // delete payload.setup_inventory;
         const before = await loadCompanyAuditSnapshot(tenant_id);
+        const profileAlreadySet = Boolean(String(before?.name || "").trim());
+        if (profileAlreadySet) {
+            const attempted = bodyHasLockedIdentityField(payload);
+            if (attempted.length) {
+                return handleResponse(
+                    res,
+                    400,
+                    "Company name, organization, phone, email, and address can only be changed by Shopynn support. Contact hello@shopynn.app.",
+                    { locked_fields: attempted }
+                );
+            }
+            for (const field of LOCKED_IDENTITY_FIELDS) {
+                delete payload[field];
+            }
+        }
         const options = { setup_inventory, creator_id: req.user.id };
         const tenant = await updateTenantService(tenant_id, payload, options);
         if (!tenant) return handleResponse(res, 404, "Tenant not found.", null);
@@ -176,6 +199,63 @@ export const updateMyCompanyInfo = async (req, res, next) => {
             before,
             after: snapshotCompanyForAudit(tenant),
             source: "company_profile",
+        });
+    } catch (error) {
+        if (error.message?.includes("Tenant not found")) {
+            return handleResponse(res, 404, error.message, null);
+        }
+        if (error.code === "23505") return handleResponse(res, 400, "Duplicate phone or invalid input.", null);
+        next(error);
+    }
+};
+
+/** PUT /tenants/admin/:id/company-info — platform support updates identity fields. */
+export const updateAdminCompanyInfo = async (req, res, next) => {
+    try {
+        if (!req.user) return handleResponse(res, 401, "Authentication required.", null);
+        const tenant_id = req.params.id;
+        if (!tenant_id) return handleResponse(res, 400, "Tenant id required.", null);
+
+        const allowed = [
+            "name",
+            "organization",
+            "phone",
+            "email",
+            "address",
+            "website",
+            "city",
+            "state",
+            "country",
+            "postal_code",
+        ];
+        const payload = {};
+        for (const field of allowed) {
+            if (Object.prototype.hasOwnProperty.call(req.body || {}, field)) {
+                payload[field] = req.body[field];
+            }
+        }
+        if (Object.keys(payload).length === 0) {
+            return handleResponse(res, 400, "No company fields to update.", null);
+        }
+        if (payload.name !== undefined && !String(payload.name || "").trim()) {
+            return handleResponse(res, 400, "Company name cannot be empty.", null);
+        }
+
+        const before = await loadCompanyAuditSnapshot(tenant_id);
+        if (!before) return handleResponse(res, 404, "Tenant not found.", null);
+
+        const tenant = await updateTenantService(tenant_id, payload, {
+            setup_inventory: false,
+            creator_id: req.user.id,
+        });
+        if (!tenant) return handleResponse(res, 404, "Tenant not found.", null);
+
+        handleResponse(res, 200, "Company info updated by support.", tenant);
+        await logCompanyProfileUpdate(req, {
+            tenantId: tenant_id,
+            before,
+            after: snapshotCompanyForAudit(tenant),
+            source: "platform_support",
         });
     } catch (error) {
         if (error.message?.includes("Tenant not found")) {

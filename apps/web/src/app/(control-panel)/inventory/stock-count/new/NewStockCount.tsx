@@ -16,7 +16,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSnackbar } from 'notistack';
 import FuseSvgIcon from '@fuse/core/FuseSvgIcon';
-import { useGetWarehousesQuery } from 'src/app/(control-panel)/setups/warehouses/WarehouseApi';
+import { useGetWarehousesQuery } from 'src/app/(control-panel)/setups/stores/WarehouseApi';
 import NewStockCountHeader from './NewStockCountHeader';
 import {
 	useCreateStockCountMutation,

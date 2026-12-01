@@ -12,7 +12,7 @@ import Typography from '@mui/material/Typography';
 
 import { useGetProductCategoriesQuery, useGetECommerceProductsQuery, useCreateTransferMutation } from '../../inventory/ECommerceApi';
 import FuseLoading from '@fuse/core/FuseLoading';
-import { useGetWarehousesQuery } from '../../setups/warehouses/WarehouseApi';
+import { useGetWarehousesQuery } from '../../setups/stores/WarehouseApi';
 import toast from 'react-hot-toast';
 import { URLS } from '@/configs/settingsConfig';
 import { formatQty } from '@/utils/formatQty';

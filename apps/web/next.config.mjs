@@ -26,6 +26,20 @@ const nextConfig = {
 			}
 		}
 	},
+	async redirects() {
+		return [
+			{
+				source: '/setups/stores',
+				destination: '/setups/stores',
+				permanent: true
+			},
+			{
+				source: '/setups/stores/:path*',
+				destination: '/setups/stores/:path*',
+				permanent: true
+			}
+		];
+	},
 	headers: async () => [
 		{
 			source: '/:path*',

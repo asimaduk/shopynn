@@ -46,7 +46,7 @@ function ExpensesTable({ data, isLoading }: ExpensesTableProps) {
 			{
 				accessorKey: 'expensed_by',
 				header: 'Expensed By',
-				accessorFn: (row) => row.expensed_by
+				accessorFn: (row) => row.expensed_by || '—'
 			},
 			{
 				accessorKey: 'created_at',

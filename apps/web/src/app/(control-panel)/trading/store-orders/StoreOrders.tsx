@@ -23,7 +23,7 @@ import PageBreadcrumb from 'src/components/PageBreadcrumb';
 import { useGetStoreOrdersQuery } from '../TradingApi';
 import StoreOrdersTable from './StoreOrdersTable';
 import * as XLSX from 'xlsx';
-import { useGetWarehousesQuery } from '../../setups/warehouses/WarehouseApi';
+import { useGetWarehousesQuery } from '../../setups/stores/WarehouseApi';
 import useUser from '@auth/useUser';
 import { hasFeatureAndPermission, hasPermissionCodes } from '@auth/permissions';
 import {

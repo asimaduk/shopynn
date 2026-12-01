@@ -24,16 +24,16 @@ const customerInitials = (name) => {
 const sourceMeta = (source, colors) => {
     if (source === 'account') {
         return {
-            short: 'App signup',
-            detail: 'App signup (linked user)',
+            short: 'App account',
+            detail: 'Registered through the app',
             color: config.THEME_COLOR,
             bg: `${config.THEME_COLOR}18`,
         };
     }
     if (source === 'pos') {
         return {
-            short: 'POS / admin',
-            detail: 'POS / admin',
+            short: 'In-store',
+            detail: 'Added by staff in-store',
             color: colors.textSecondary,
             bg: colors.surfaceSecondary || colors.background,
         };

@@ -32,7 +32,7 @@ import { URLS } from '@/configs/settingsConfig';
 import ProductBulkImportDialog from './ProductBulkImportDialog';
 import useUser from '@auth/useUser';
 import { canManageCustomerSignupCodes } from '@auth/permissions';
-import { useGetWarehousesQuery } from '../../../../setups/warehouses/WarehouseApi';
+import { useGetWarehousesQuery } from '../../../../setups/stores/WarehouseApi';
 
 const MARKETING_SITE_URL = (
 	process.env.NEXT_PUBLIC_MARKETING_SITE_URL || 'https://shopynn.app'

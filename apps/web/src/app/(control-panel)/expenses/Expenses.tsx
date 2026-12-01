@@ -14,12 +14,16 @@ function Expenses() {
 
 	const tableRows = useMemo<Expense[]>(
 		() =>
-			expenses.map((e) => ({
-				...e,
-				expensed_by: e.expensed_by
-					? e.expensed_by
-					: `${e.creator_first_name ?? ''} ${e.creator_last_name ?? ''}`.trim() || undefined
-			})),
+			expenses.map((e) => {
+				const creatorName = `${e.creator_first_name ?? ''} ${e.creator_last_name ?? ''}`.trim();
+				const raw = String(e.expensed_by ?? '').trim();
+				const looksLikeUserId =
+					/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(raw);
+				return {
+					...e,
+					expensed_by: !raw || looksLikeUserId ? creatorName || undefined : raw
+				};
+			}),
 		[expenses]
 	);
 

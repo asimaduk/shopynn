@@ -3,7 +3,7 @@ import Autocomplete from '@mui/material/Autocomplete';
 import InputAdornment from '@mui/material/InputAdornment';
 import { Controller, useFormContext } from 'react-hook-form';
 import { format } from 'date-fns';
-import { useGetWarehousesQuery } from '@/app/(control-panel)/setups/warehouses/WarehouseApi';
+import { useGetWarehousesQuery } from '@/app/(control-panel)/setups/stores/WarehouseApi';
 
 const CATEGORY_OPTIONS = ['Transport', 'Utilities', 'Rent', 'Salaries', 'Supplies', 'Maintenance', 'Logistics', 'Other'];
 

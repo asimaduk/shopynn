@@ -319,15 +319,6 @@ const navigationConfig: FuseNavItemType[] = [
 				requiredPermissions: ['sales.create']
 			},
 			{
-				id: 'setups.companyProfile',
-				title: 'Company profile',
-				type: 'item',
-				icon: 'heroicons-outline:building-office',
-				url: '/company-profile',
-				requiredPermissions: ['company_profile.view'],
-				requiredFeatures: ['company_profile.view']
-			},
-			{
 				id: 'setups.locations',
 				title: 'Locations',
 				type: 'item',
@@ -341,7 +332,7 @@ const navigationConfig: FuseNavItemType[] = [
 				title: 'Stores',
 				type: 'item',
 				icon: 'heroicons-outline:building-storefront',
-				url: '/setups/warehouses',
+				url: '/setups/stores',
 				requiredPermissions: ['warehouses.view'],
 				requiredFeatures: ['stores.multi_access']
 			},

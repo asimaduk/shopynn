@@ -29,7 +29,7 @@ import { getPrintAgentPrintUrl, printAgentHeaders } from '@/utils/printAgent';
 import {
 	normalizeWarehousePrinterType,
 	type WarehousePrinterType
-} from '../../setups/warehouses/models/WarehouseModel';
+} from '../../setups/stores/models/WarehouseModel';
 import InvoiceDocument, {
 	INVOICE_PRINT_STYLES,
 	wrapInvoicePrintDocument

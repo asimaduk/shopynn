@@ -2,7 +2,6 @@ import Avatar from '@mui/material/Avatar';
 import Chip from '@mui/material/Chip';
 import Typography from '@mui/material/Typography';
 import ListItemAvatar from '@mui/material/ListItemAvatar';
-import ListItemText from '@mui/material/ListItemText';
 import Divider from '@mui/material/Divider';
 import NavLinkAdapter from '@fuse/core/NavLinkAdapter';
 import ListItemButton from '@mui/material/ListItemButton';
@@ -13,50 +12,77 @@ type ContactListItemPropsType = {
 	contact: Contact;
 };
 
+function customerTypeMeta(source?: Contact['source']) {
+	if (source === 'account') {
+		return {
+			label: 'App account',
+			color: 'primary' as const,
+			sx: undefined as Record<string, unknown> | undefined
+		};
+	}
+	if (source === 'pos') {
+		return {
+			label: 'In-store',
+			color: 'default' as const,
+			sx: {
+				color: 'text.secondary',
+				borderColor: 'divider',
+				bgcolor: 'action.hover'
+			}
+		};
+	}
+	return null;
+}
+
 /**
  * The contact list item.
  */
 function ContactListItem(props: ContactListItemPropsType) {
 	const { contact } = props;
+	const typeMeta = customerTypeMeta(contact.source);
+	const phone = formatPhone(contact.phone);
+	const detail = contact.address || displayEmail(contact.email);
+	const secondary = [phone || null, detail || null].filter(Boolean).join(' · ') || '—';
 
 	return (
 		<>
 			<ListItemButton
-				className="px-8 py-4"
+				className="px-8 py-3.5 gap-3"
 				sx={{ bgcolor: 'background.paper' }}
 				component={NavLinkAdapter}
 				to={`/users/customers/${contact.id}`}
-				// to={`/apps/contacts/${contact.id}`}
 			>
-				<ListItemAvatar>
+				<ListItemAvatar sx={{ minWidth: 48, mr: 0 }}>
 					<Avatar
 						alt={contact.name}
 						src={contact.avatar}
 					/>
 				</ListItemAvatar>
-				<ListItemText
-					classes={{ root: 'm-0', primary: 'font-medium leading-5 truncate' }}
-					primary={
-						<span className="flex items-center gap-2 min-w-0">
-							<span className="truncate">{contact.name}</span>
-							{contact.source === 'account' ? (
-								<Chip label="App account" size="small" variant="outlined" color="primary" className="shrink-0 h-6" />
-							) : contact.source === 'pos' ? (
-								<Chip label="POS / admin" size="small" variant="outlined" className="shrink-0 h-6" />
-							) : null}
-						</span>
-					}
-					secondary={
+
+				<div className="flex min-w-0 flex-1 items-center gap-3">
+					<div className="min-w-0 flex-1">
+						<Typography className="font-medium leading-5 truncate">{contact.name}</Typography>
 						<Typography
-							className="inline"
-							component="span"
+							className="mt-0.5 truncate"
+							component="div"
 							variant="body2"
 							color="text.secondary"
 						>
-							{formatPhone(contact.phone) || '—'} | {contact.address || displayEmail(contact.email) || '—'}
+							{secondary}
 						</Typography>
-					}
-				/>
+					</div>
+
+					{typeMeta ? (
+						<Chip
+							label={typeMeta.label}
+							color={typeMeta.color}
+							size="small"
+							variant="outlined"
+							className="shrink-0"
+							sx={{ height: 24, fontWeight: 600, ...typeMeta.sx }}
+						/>
+					) : null}
+				</div>
 			</ListItemButton>
 			<Divider />
 		</>

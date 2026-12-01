@@ -11,7 +11,7 @@ import { alpha } from '@mui/material/styles';
 import { Controller, useFormContext, useWatch } from 'react-hook-form';
 import FuseSvgIcon from '@fuse/core/FuseSvgIcon';
 import { useGetProductCategoriesQuery } from '../../../../ECommerceApi';
-import { useGetWarehousesQuery } from '../../../../../setups/warehouses/WarehouseApi';
+import { useGetWarehousesQuery } from '../../../../../setups/stores/WarehouseApi';
 import useUser from '@auth/useUser';
 
 type SectionCardProps = {

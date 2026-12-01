@@ -10,7 +10,7 @@ import Typography from '@mui/material/Typography';
 
 import { useGetProductCategoriesQuery, useGetECommerceProductsWithPaginationQuery } from '../ECommerceApi';
 import FuseLoading from '@fuse/core/FuseLoading';
-import { useGetWarehousesQuery } from '../../setups/warehouses/WarehouseApi';
+import { useGetWarehousesQuery } from '../../setups/stores/WarehouseApi';
 import { useSnackbar } from 'notistack';
 import { URLS } from '@/configs/settingsConfig';
 import { useRouter } from 'next/navigation';

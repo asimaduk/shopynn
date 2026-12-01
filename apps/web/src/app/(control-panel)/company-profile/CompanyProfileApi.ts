@@ -119,25 +119,30 @@ const CompanyProfileApi = api
 						body.industryId === 'other'
 							? body.industryOther || undefined
 							: body.industryId || undefined;
+					const payload: Record<string, unknown> = {};
+					// Identity fields — only include when the client explicitly sends them (first-time setup).
+					if (body.companyName !== undefined) payload.name = body.companyName;
+					if (body.organization !== undefined) payload.organization = body.organization;
+					if (body.address !== undefined) payload.address = body.address;
+					if (body.phone !== undefined) payload.phone = body.phone;
+					if (body.email !== undefined) payload.email = body.email;
+					if (body.website !== undefined) payload.website = body.website;
+					if (industryId !== undefined) payload.industry_id = industryId;
+					if (body.logo !== undefined) payload.logo = body.logo;
+					if (body.bulkDiscount || body.momoFeePayer) {
+						payload.settings = {
+							...(body.bulkDiscount
+								? { bulk_discount: normalizeBulkDiscount(body.bulkDiscount) }
+								: {}),
+							...(body.momoFeePayer
+								? { momo_fee_payer: normalizeFeePayer(body.momoFeePayer) }
+								: {})
+						};
+					}
 					return {
 						url: `/api/tenants/update-my-company-info`,
 						method: 'PUT',
-						body: {
-							name: body.companyName,
-							organization: body.organization,
-							address: body.address,
-							phone: body.phone,
-							email: body.email,
-							website: body.website,
-							...(industryId !== undefined ? { industry_id: industryId } : {}),
-							...(body.logo !== undefined ? { logo: body.logo } : {}),
-							settings: {
-								...(body.bulkDiscount
-									? { bulk_discount: normalizeBulkDiscount(body.bulkDiscount) }
-									: {}),
-								...(body.momoFeePayer ? { momo_fee_payer: normalizeFeePayer(body.momoFeePayer) } : {})
-							}
-						}
+						body: payload
 					};
 				},
 				invalidatesTags: ['company_profile']

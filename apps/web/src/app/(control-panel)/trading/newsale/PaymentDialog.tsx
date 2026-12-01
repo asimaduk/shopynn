@@ -32,7 +32,7 @@ import { MOMO_NETWORK_OPTIONS } from '@/utils/momoNetworks';
 import { collectionCharge, normalizeFeePayer, type MomoFeePayer } from '@/utils/momoFeePayer';
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
-import { normalizeWarehousePrinterType } from '../../setups/warehouses/models/WarehouseModel';
+import { normalizeWarehousePrinterType } from '../../setups/stores/models/WarehouseModel';
 import { appConfirm } from '@/utils/appConfirm';
 import FuseSvgIcon from '@fuse/core/FuseSvgIcon';
 

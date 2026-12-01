@@ -119,9 +119,13 @@ function ContactView() {
 					<div className="mt-3 flex flex-wrap items-center gap-2">
 						<Typography className="text-4xl font-bold truncate">{contact.name}</Typography>
 						{contact.source === 'account' ? (
-							<Chip label="App signup customer" color="primary" variant="outlined" />
+							<Chip label="App account" color="primary" variant="outlined" />
 						) : contact.source === 'pos' ? (
-							<Chip label="POS / admin record" variant="outlined" />
+							<Chip
+								label="In-store"
+								variant="outlined"
+								sx={{ color: 'text.secondary', borderColor: 'divider', bgcolor: 'action.hover' }}
+							/>
 						) : null}
 						{contact.source !== 'account' && Number(contact.loyalty_points) > 0 ? (
 							<Chip
