@@ -121,6 +121,8 @@ const navigationConfig: FuseNavItemType[] = [
 				type: 'item',
 				icon: 'heroicons-outline:rectangle-stack',
 				url: '/trading/purchases',
+				// exact so /trading/purchases/outstanding does not also highlight Purchases List
+				exact: true,
 				requiredPermissions: ['purchases.view'],
 				requiredFeatures: ['purchases.view']
 			},
