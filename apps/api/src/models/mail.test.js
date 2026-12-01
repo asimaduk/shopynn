@@ -68,6 +68,19 @@ test("builds recipients, bcc and attachments in Resend's format", async () => {
     ]);
 });
 
+test("auto-attaches the Shopynn mark when HTML uses the logo CID", async () => {
+    const p = await buildResendPayload({
+        receipient: "a@example.com",
+        subject: "Reset",
+        html: '<img src="cid:shopynn-mark" alt="Shopynn" />',
+    });
+    assert.equal(p.attachments?.length, 1);
+    assert.equal(p.attachments[0].filename, "shopynn-mark.png");
+    assert.equal(p.attachments[0].content_id, "shopynn-mark");
+    assert.equal(p.attachments[0].content_type, "image/png");
+    assert.ok(p.attachments[0].content.length > 100);
+});
+
 test("sends through the Resend API and surfaces its errors", async () => {
     process.env.RESEND_API_KEY = "re_test";
     const calls = [];

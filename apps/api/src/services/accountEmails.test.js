@@ -15,12 +15,12 @@ test("renderEmail escapes the heading and preheader and includes the footer", ()
     assert.match(html, /&lt;i&gt;pre&lt;\/i&gt;/);
     assert.match(html, /<p>ok<\/p>/);
     assert.match(html, /Note here/);
-    assert.match(html, /shopynn-icon\.png/);
+    assert.match(html, /cid:shopynn-mark/);
 });
 
 test("renderEmail hides the Shopynn logo for shop-branded emails", () => {
     const html = renderEmail({ heading: "Invoice", body: "", brandName: "Ama's Shop", showLogo: false });
-    assert.doesNotMatch(html, /shopynn-icon\.png/);
+    assert.doesNotMatch(html, /cid:shopynn-mark/);
     assert.match(html, /Ama&#39;s Shop|Ama&#x27;s Shop/);
 });
 

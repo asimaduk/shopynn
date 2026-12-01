@@ -1,8 +1,13 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { paragraph, renderEmail } from "../services/emailLayout.js";
+import { fileURLToPath } from "node:url";
+import { paragraph, renderEmail, SHOPYNN_LOGO_CID } from "../services/emailLayout.js";
 
 const RESEND_URL = "https://api.resend.com/emails";
+const SHOPYNN_LOGO_PATH = path.join(
+    path.dirname(fileURLToPath(import.meta.url)),
+    "../../assets/email/shopynn-mark.png"
+);
 
 /**
  * Sender mailboxes. Each email picks one by purpose (`from: "support"`); the address is
@@ -71,19 +76,35 @@ const toResendAttachment = async (att) => {
 export const buildResendPayload = async (data) => {
     const { receipient, subject, title, message, bcc, text, html, attachments, headers } = data;
     const { from, replyTo } = resolveSender(data);
+    const resolvedHtml =
+        html ?? renderEmail({ heading: title || subject || "Shopynn", body: paragraph(message ?? "") });
     const payload = {
         from,
         to: toList(receipient),
         subject,
-        html: html ?? renderEmail({ heading: title || subject || "Shopynn", body: paragraph(message ?? "") }),
+        html: resolvedHtml,
     };
     if (text) payload.text = text;
     const bccList = toList(bcc);
     if (bccList.length) payload.bcc = bccList;
     if (replyTo.length) payload.reply_to = replyTo;
     if (headers && Object.keys(headers).length) payload.headers = headers;
-    if (Array.isArray(attachments) && attachments.length > 0) {
-        payload.attachments = (await Promise.all(attachments.map(toResendAttachment))).filter(Boolean);
+
+    const atts = Array.isArray(attachments) ? [...attachments] : [];
+    const needsInlineLogo =
+        typeof resolvedHtml === "string" &&
+        resolvedHtml.includes(`cid:${SHOPYNN_LOGO_CID}`) &&
+        !atts.some((a) => a?.cid === SHOPYNN_LOGO_CID);
+    if (needsInlineLogo) {
+        atts.push({
+            filename: "shopynn-mark.png",
+            path: SHOPYNN_LOGO_PATH,
+            contentType: "image/png",
+            cid: SHOPYNN_LOGO_CID,
+        });
+    }
+    if (atts.length > 0) {
+        payload.attachments = (await Promise.all(atts.map(toResendAttachment))).filter(Boolean);
     }
     return payload;
 };

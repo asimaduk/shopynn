@@ -25,7 +25,13 @@ const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial
 const MONO = "'SFMono-Regular',Menlo,Consolas,'Liberation Mono',monospace";
 
 const siteUrl = () => (process.env.MAIL_SITE_URL || "https://shopynn.app").replace(/\/$/, "");
-const logoUrl = () => process.env.MAIL_LOGO_URL || `${siteUrl()}/logo/shopynn-icon.png`;
+/** Inline CID used by default so Gmail does not depend on a remote marketing-site fetch. */
+export const SHOPYNN_LOGO_CID = "shopynn-mark";
+const logoUrl = () => {
+    const override = process.env.MAIL_LOGO_URL?.trim();
+    if (override) return override;
+    return `cid:${SHOPYNN_LOGO_CID}`;
+};
 const supportAddress = () => `support@${(process.env.MAIL_DOMAIN || "shopynn.app").trim().toLowerCase()}`;
 
 /** Dashboard sign-in page for links in account emails. */
@@ -95,7 +101,7 @@ export function renderEmail({ heading, body, preheader = "", brandName = "Shopyn
     const brand = escapeHtml(brandName);
     const site = siteUrl();
     const logo = showLogo
-        ? `<td style="padding-right:10px;vertical-align:middle;"><img src="${logoUrl()}" width="32" height="32" alt="" style="display:block;border:0;width:32px;height:32px;border-radius:8px;" /></td>`
+        ? `<td style="padding-right:10px;vertical-align:middle;"><img src="${logoUrl()}" width="32" height="32" alt="Shopynn" style="display:block;border:0;width:32px;height:32px;border-radius:8px;" /></td>`
         : "";
 
     return `<!DOCTYPE html>
