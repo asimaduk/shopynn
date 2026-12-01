@@ -48,10 +48,34 @@ function csvEscape(value: unknown): string {
 	return s;
 }
 
+/** Strip pg-style trailing zeros (18.000 → 18) while keeping real fractions. */
+function csvQty(value: unknown): string {
+	if (value == null || value === '') return '';
+	const n = Number(value);
+	if (!Number.isFinite(n)) return String(value);
+	return String(parseFloat(n.toFixed(3)));
+}
+
+function csvMoney(value: unknown): string {
+	if (value == null || value === '') return '';
+	const n = Number(value);
+	if (!Number.isFinite(n)) return String(value);
+	return n.toFixed(2);
+}
+
 function productsToCsv(rows: ExportRow[]): string {
 	const lines = [COLUMNS.map((c) => c.label).join(',')];
 	for (const row of rows) {
-		lines.push(COLUMNS.map((c) => csvEscape(row[c.key])).join(','));
+		lines.push(
+			COLUMNS.map((c) => {
+				const raw = row[c.key];
+				if (c.key === 'reorder_quantity' || c.key === 'inventory') return csvEscape(csvQty(raw));
+				if (c.key === 'unit_price' || c.key === 'alt_price' || c.key === 'actual_cost') {
+					return csvEscape(csvMoney(raw));
+				}
+				return csvEscape(raw);
+			}).join(',')
+		);
 	}
 	return lines.join('\n');
 }

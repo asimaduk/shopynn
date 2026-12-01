@@ -126,7 +126,17 @@ export const getProductsForExportService = async (user) => {
         GROUP BY p.id
         ORDER BY p.name ASC
     `, [user.tenant_id]);
-    return result.rows;
+    // pg numeric often arrives as "18.000" — coerce qty/money for a clean CSV.
+    return result.rows.map((row) => ({
+        name: row.name,
+        sku: row.sku,
+        unit: row.unit,
+        unit_price: toNum(row.unit_price, { defaultValue: null }),
+        alt_price: toNum(row.alt_price, { defaultValue: null }),
+        actual_cost: toNum(row.actual_cost, { defaultValue: null }),
+        inventory: toNum(row.inventory, { defaultValue: 0 }),
+        reorder_quantity: toNum(row.reorder_quantity, { defaultValue: null }),
+    }));
 }
 
 export const getAllProductsService = async (user, queryParams) => {

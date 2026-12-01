@@ -12,6 +12,7 @@ import { useState } from 'react';
 import FuseLoading from '@fuse/core/FuseLoading';
 import useUser from '@auth/useUser';
 import { hasFeatureAndPermission } from '@auth/permissions';
+import { formatQty } from '@/utils/formatQty';
 
 export type ProductsHeaderProps = {
 	productCount: number;
@@ -44,7 +45,7 @@ function ProductsHeader({ productCount, categoryCount, isLoading }: ProductsHead
 				SKU: p.sku,
 				Retail: p.unit_price,
 				Wholesale: p.alt_price,
-				RoL: p.reorder_quantity
+				RoL: formatQty(p.reorder_quantity)
 			}))
 		);
 		const wb = XLSX.utils.book_new(); // Create new workbook

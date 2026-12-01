@@ -218,7 +218,7 @@ function ProductsTable() {
 			{
 				accessorKey: 'reorder_quantity',
 				header: 'Reorder Level',
-				accessorFn: (row) => row.reorder_quantity
+				accessorFn: (row) => formatQty(row.reorder_quantity)
 			},
 			{
 				accessorKey: 'active',

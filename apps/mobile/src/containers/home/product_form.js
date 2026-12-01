@@ -116,7 +116,10 @@ const ProductForm = ({ navigation, route }) => {
                 barcode: product.bar_code || product.barcode || '',
                 batchNumber: product.batch_number || '',
                 expiryDate: product.expiry_date || '',
-                reorderLevel: product.reorder_quantity?.toString() || '',
+                reorderLevel:
+                    product.reorder_quantity != null && product.reorder_quantity !== ''
+                        ? String(parseFloat(Number(product.reorder_quantity).toFixed(3)))
+                        : '',
                 tags: product.tags?.join(',') || '',
                 unit: product.measurement_unit || product.unit || 'units',
                 productType: product.product_type || 'standard',
