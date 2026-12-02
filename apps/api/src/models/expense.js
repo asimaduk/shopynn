@@ -1,15 +1,44 @@
 import pool from "../config/db.js";
 import { v4 as uuidv4 } from 'uuid';
 
+/** Same labels as the expense form. Used to keep the category summary in a stable order. */
+export const EXPENSE_CATEGORIES = [
+    "Transport",
+    "Utilities",
+    "Rent",
+    "Salaries",
+    "Supplies",
+    "Maintenance",
+    "Logistics",
+    "Other",
+];
+
+const EXPENSE_CATEGORY_KEY_SQL = `COALESCE(NULLIF(TRIM(expenses.category), ''), 'Uncategorized')`;
+
 export const getAllExpensesService = async (user, requestQuery = {}) => {
     const conditions = ["expenses.tenant_id = $1"];
     const params = [user.tenant_id];
     let paramIndex = 2;
 
     if (requestQuery.startDate && requestQuery.endDate) {
-        conditions.push(`expenses.created_at BETWEEN $${paramIndex} AND $${paramIndex + 1}`);
+        // Category drill-down uses the expense date (same basis as profit & loss).
+        // The existing list and mobile filter stay on created_at.
+        if (requestQuery.basis === "expense_date") {
+            conditions.push(
+                `COALESCE(expenses.expense_date, expenses.created_at)::date >= $${paramIndex}::date AND COALESCE(expenses.expense_date, expenses.created_at)::date < $${paramIndex + 1}::date`
+            );
+        } else {
+            conditions.push(`expenses.created_at BETWEEN $${paramIndex} AND $${paramIndex + 1}`);
+        }
         params.push(requestQuery.startDate, requestQuery.endDate);
         paramIndex += 2;
+    }
+
+    const category = requestQuery.category && String(requestQuery.category).trim();
+    if (category) {
+        conditions.push(`LOWER(${EXPENSE_CATEGORY_KEY_SQL}) = LOWER($${paramIndex})`);
+        params.push(category);
+        paramIndex += 1;
     }
 
     const search = requestQuery.name ?? requestQuery.search ?? requestQuery.q;
@@ -55,6 +84,59 @@ export const getAllExpensesService = async (user, requestQuery = {}) => {
     const result = await pool.query(query, params);
     return result.rows;
 }
+
+/**
+ * Totals by category for a date range. endDate is exclusive, matching reports.
+ * Without a range the summary covers all time up to and including today.
+ */
+export const getExpensesByCategoryService = async (user, requestQuery = {}) => {
+    const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const startDate = requestQuery.startDate || requestQuery.from || "1970-01-01";
+    const endDate = requestQuery.endDate || requestQuery.to || tomorrow;
+
+    const result = await pool.query(
+        `SELECT ${EXPENSE_CATEGORY_KEY_SQL} AS category,
+                COUNT(*)::int AS count,
+                COALESCE(SUM(expenses.amount), 0)::numeric AS total
+         FROM expenses
+         WHERE expenses.tenant_id = $1
+           AND COALESCE(expenses.expense_date, expenses.created_at)::date >= $2::date
+           AND COALESCE(expenses.expense_date, expenses.created_at)::date < $3::date
+         GROUP BY 1`,
+        [user.tenant_id, startDate, endDate]
+    );
+
+    const byKey = new Map();
+    for (const row of result.rows) {
+        const raw = String(row.category || "Uncategorized");
+        const canonical =
+            EXPENSE_CATEGORIES.find((name) => name.toLowerCase() === raw.toLowerCase()) || raw;
+        const existing = byKey.get(canonical);
+        const count = Number(row.count) || 0;
+        const total = Number(row.total) || 0;
+        if (existing) {
+            existing.count += count;
+            existing.total += total;
+        } else {
+            byKey.set(canonical, { category: canonical, count, total });
+        }
+    }
+
+    const categories = [];
+    for (const name of EXPENSE_CATEGORIES) {
+        const hit = byKey.get(name);
+        if (hit && hit.count > 0) {
+            categories.push(hit);
+            byKey.delete(name);
+        }
+    }
+    const extras = [...byKey.values()].sort((a, b) => b.total - a.total || a.category.localeCompare(b.category));
+    categories.push(...extras);
+
+    const total = categories.reduce((sum, row) => sum + row.total, 0);
+    const count = categories.reduce((sum, row) => sum + row.count, 0);
+    return { startDate, endDate, total, count, categories };
+};
 
 export const getExpenseByIdService = async (id) => {
     const result = await pool.query("SELECT id, amount, description, note, category, payment_method, expensed_by, expense_date, created_at FROM expenses where id = $1", [id]);

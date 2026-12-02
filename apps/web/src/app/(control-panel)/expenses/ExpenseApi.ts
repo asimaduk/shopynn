@@ -11,7 +11,28 @@ const ExpenseApi = api
 	.injectEndpoints({
 		endpoints: (build) => ({
 			getExpenses: build.query<GetExpensesApiResponse, GetExpensesApiArg>({
-				query: () => ({ url: `/api/expenses` }),
+				query: (arg) => {
+					const params: Record<string, string> = {};
+					if (arg && typeof arg === 'object') {
+						if (arg.category) params.category = arg.category;
+						if (arg.startDate && arg.endDate) {
+							params.startDate = arg.startDate;
+							params.endDate = arg.endDate;
+							params.basis = 'expense_date';
+						}
+					}
+					return {
+						url: `/api/expenses`,
+						params: Object.keys(params).length ? params : undefined
+					};
+				},
+				providesTags: ['expenses']
+			}),
+			getExpensesByCategory: build.query<ExpenseCategorySummary, ExpenseCategorySummaryArg>({
+				query: (arg) => ({
+					url: `/api/expenses/summary`,
+					params: arg?.startDate && arg?.endDate ? { startDate: arg.startDate, endDate: arg.endDate } : undefined
+				}),
 				providesTags: ['expenses']
 			}),
 			getExpense: build.query<GetExpenseApiResponse, GetExpenseApiArg>({
@@ -43,7 +64,29 @@ const ExpenseApi = api
 export default ExpenseApi;
 
 export type GetExpensesApiResponse = /** status 200 OK */ Expense[];
-export type GetExpensesApiArg = void;
+export type GetExpensesApiArg = ExpenseListParams | void;
+
+export type ExpenseListParams = {
+	category?: string;
+	startDate?: string;
+	endDate?: string;
+};
+
+export type ExpenseCategoryRow = {
+	category: string;
+	count: number;
+	total: number;
+};
+
+export type ExpenseCategorySummary = {
+	startDate: string;
+	endDate: string;
+	total: number;
+	count: number;
+	categories: ExpenseCategoryRow[];
+};
+
+export type ExpenseCategorySummaryArg = { startDate?: string; endDate?: string } | void;
 
 export type GetExpenseApiResponse = /** status 200 OK */ Expense;
 export type GetExpenseApiArg = string;
@@ -68,7 +111,13 @@ export type Expense = {
 	creator_last_name?: string;
 }
 
-export const { useGetExpenseQuery, useGetExpensesQuery, useCreateExpenseMutation, useUpdateExpenseMutation } = ExpenseApi;
+export const {
+	useGetExpenseQuery,
+	useGetExpensesQuery,
+	useGetExpensesByCategoryQuery,
+	useCreateExpenseMutation,
+	useUpdateExpenseMutation
+} = ExpenseApi;
 
 export type ExpenseApiType = {
 	[ExpenseApi.reducerPath]: ReturnType<typeof ExpenseApi.reducer>;

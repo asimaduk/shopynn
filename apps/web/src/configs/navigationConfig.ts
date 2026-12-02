@@ -304,6 +304,17 @@ const navigationConfig: FuseNavItemType[] = [
 				type: 'item',
 				icon: 'heroicons-outline:banknotes',
 				url: '/expenses',
+				// exact so /expenses/by-category does not also highlight All expenses
+				exact: true,
+				requiredPermissions: ['expenses.view'],
+				requiredFeatures: ['expenses.view']
+			},
+			{
+				id: 'expenses.by-category',
+				title: 'By category',
+				type: 'item',
+				icon: 'heroicons-outline:chart-pie',
+				url: '/expenses/by-category',
 				requiredPermissions: ['expenses.view'],
 				requiredFeatures: ['expenses.view']
 			}
