@@ -37,6 +37,11 @@ function paymentStatusLabel(status: number) {
 	return 'Unpaid';
 }
 
+function todayYmd(): string {
+	const now = new Date();
+	return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
 function paymentTypeLabel(type: number | null | undefined) {
 	if (type === PAYMENT_TYPE.MOMO) return 'MoMo';
 	if (type === PAYMENT_TYPE.BANK) return 'Bank';
@@ -922,8 +927,16 @@ function NewSale() {
                                         label="Due date"
                                         type="date"
                                         value={dueDate}
-                                        onChange={(e) => setDueDate(e.target.value)}
+                                        onChange={(e) => {
+                                            const next = e.target.value;
+                                            if (next && next < todayYmd()) {
+                                                toast.error('Due date cannot be before today');
+                                                return;
+                                            }
+                                            setDueDate(next);
+                                        }}
                                         InputLabelProps={{ shrink: true }}
+                                        inputProps={{ min: todayYmd() }}
                                     />
                                 )}
                             </div>
@@ -954,6 +967,14 @@ function NewSale() {
                                 }
                                 if(currentOrder?.length == 0) {
                                     toast.error('Select at least 1 product');
+                                    return;
+                                }
+                                if (
+                                    (paymentStatus === PAYMENT_STATUS.UNPAID || paymentStatus === PAYMENT_STATUS.PARTIAL) &&
+                                    dueDate &&
+                                    dueDate < todayYmd()
+                                ) {
+                                    toast.error('Due date cannot be before today');
                                     return;
                                 }
                                 if (paymentStatus === PAYMENT_STATUS.PARTIAL) {
