@@ -59,8 +59,8 @@ export default function MerchantUpgradeCollectPage() {
 
 	const handleSubmit = async () => {
 		if (!tenantId) return;
-		if (subscriptionType < 2) {
-			toast.error('Choose Starter, Business, or Scale.');
+		if (![2, 3, 4, 5].includes(Number(subscriptionType))) {
+			toast.error('Choose Solo, Starter, Business, or Scale.');
 			return;
 		}
 		try {

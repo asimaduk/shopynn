@@ -7,12 +7,21 @@ import { toGroupedBillingCatalog } from './BillingCatalogApi';
 import type { ChooseablePlan, ChooseableSubscriptionType } from './subscriptionPlans';
 
 const TIER_TO_TYPE: Record<string, ChooseableSubscriptionType> = {
+	solo: 5,
 	basic: 2,
 	standard: 3,
 	premium: 4
 };
 
 const PAID_FEATURES: Record<ChooseableSubscriptionType, ChooseablePlan['features']> = {
+	5: [
+		'1 branch · 1 user',
+		'Inventory, products & categories',
+		'Sales & purchases with returns',
+		'Cash, MoMo, and credit',
+		'Share or print sales receipts',
+		'Customers, suppliers & reports'
+	],
 	2: [
 		'1 branch · up to 3 users',
 		'Inventory, products & categories (create, import, export)',
@@ -45,18 +54,21 @@ const PAID_FEATURES: Record<ChooseableSubscriptionType, ChooseablePlan['features
 };
 
 const PAID_DESCRIPTIONS: Record<ChooseableSubscriptionType, string> = {
+	5: 'Best for an owner selling alone.',
 	2: 'Best for a single store getting started.',
 	3: 'Best for multi-branch teams that need controls and reporting.',
 	4: 'Best for full operations, customer ordering at scale, and administration.'
 };
 
 const PAID_NAMES: Record<ChooseableSubscriptionType, ChooseablePlan['name']> = {
+	5: 'Solo',
 	2: 'Starter',
 	3: 'Business',
 	4: 'Scale'
 };
 
 const PAID_AMOUNTS: Record<ChooseableSubscriptionType, number> = {
+	5: 99,
 	2: 149,
 	3: 349,
 	4: 649
@@ -68,7 +80,7 @@ export function buildChooseablePlansFromCatalog(
 	const grouped = toGroupedBillingCatalog(catalog);
 	if (!grouped?.plans) return [];
 	const out: ChooseablePlan[] = [];
-	for (const tier of ['basic', 'standard', 'premium'] as const) {
+	for (const tier of ['solo', 'basic', 'standard', 'premium'] as const) {
 		const monthly = grouped.plans[tier]?.subscription_monthly as BillingCatalogItem | undefined;
 		const key = TIER_TO_TYPE[tier];
 		if (!key) continue;
@@ -95,7 +107,7 @@ export function getOnboardingAmountFromCatalog(
 	subscriptionType: number
 ): number {
 	const grouped = toGroupedBillingCatalog(catalog);
-	const tierMap: Record<number, string> = { 2: 'basic', 3: 'standard', 4: 'premium' };
+	const tierMap: Record<number, string> = { 5: 'solo', 2: 'basic', 3: 'standard', 4: 'premium' };
 	const tier = tierMap[subscriptionType];
 	if (!tier || !grouped?.plans) return 0;
 	const row = grouped.plans[tier]?.onboarding as BillingCatalogItem | undefined;

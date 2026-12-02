@@ -161,7 +161,7 @@ const Subscription = ({ navigation, route }) => {
             };
         });
         if (currentRank > 0) {
-            return source.filter((p) => p.key > currentRank);
+            return source.filter((p) => (PLAN_RANK_BY_NAME[p.name] ?? 0) > currentRank);
         }
         return source;
     }, [catalogPlans, currentRank]);

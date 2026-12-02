@@ -60,7 +60,7 @@ const MerchantUpgradeCollect = ({ navigation, route }) => {
     const handleCreateQuote = async () => {
         if (!tenantId) return;
         if (plan < 2) {
-            AppAlert.alert('Upgrade & collect', 'Choose Starter, Business, or Scale.');
+            AppAlert.alert('Upgrade & collect', 'Choose Solo, Starter, Business, or Scale.');
             return;
         }
         setBusy(true);

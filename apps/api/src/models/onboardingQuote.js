@@ -392,8 +392,8 @@ export const createUpgradeCollectQuoteForTenantService = async ({
     owner_email,
 }) => {
     const typeNum = Number(subscription_type);
-    if (!Number.isInteger(typeNum) || typeNum < 2 || typeNum > 4) {
-        throw new Error("Choose Starter, Business, or Scale for upgrade & collect.");
+    if (!Number.isInteger(typeNum) || ![2, 3, 4, 5].includes(typeNum)) {
+        throw new Error("Choose Solo, Starter, Business, or Scale for upgrade & collect.");
     }
 
     if (await tenantHasPaidOnboardingBundleService(tenant_id)) {

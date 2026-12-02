@@ -2,15 +2,28 @@ import pool from "../config/db.js";
 import { v4 as uuidv4 } from "uuid";
 import { resolveSubscriptionTypeConfigService } from "./billingCatalog.js";
 
-/** Tier metadata (duration); amounts come from billing_catalog_items. */
-const SUBSCRIPTION_TYPES = {
-    1: { name: "Free", amount: 0, durationDays: 14 },
-    2: { name: "Starter", amount: 149, durationDays: 30 },
-    3: { name: "Business", amount: 349, durationDays: 30 },
-    4: { name: "Scale", amount: 649, durationDays: 30 },
+const KNOWN_SUBSCRIPTION_TYPES = new Set([1, 2, 3, 4, 5]);
+
+const assertKnownSubscriptionType = (typeNum) => {
+    if (!Number.isInteger(typeNum) || !KNOWN_SUBSCRIPTION_TYPES.has(typeNum)) {
+        throw new Error("subscription_type must be 1 (Free), 5 (Solo), 2 (Starter), 3 (Business), or 4 (Scale).");
+    }
 };
 
-const NAME_TO_DURATION_DAYS = { Free: 14, Basic: 30, Standard: 30, Premium: 30, Starter: 30, Business: 30, Scale: 30 };
+const NAME_TO_DURATION_DAYS = {
+    Free: 14,
+    Basic: 30,
+    Standard: 30,
+    Premium: 30,
+    Starter: 30,
+    Business: 30,
+    Scale: 30,
+    Solo: 30,
+};
+
+/** Upgrade order. Type numbers are not the rank: Solo is type 5 and sits under Starter (type 2). */
+const UPGRADE_RANK_BY_TIER = { free: 1, solo: 2, basic: 3, standard: 4, premium: 5 };
+const UPGRADE_RANK_BY_TYPE = { 1: 1, 5: 2, 2: 3, 3: 4, 4: 5 };
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
@@ -26,15 +39,11 @@ const parseSubscriptionFeaturesMeta = (raw) => {
 
 /** Tier rank for upgrade comparisons (higher = more capable). */
 export const getSubscriptionTypeRank = (nameOrTypeNum) => {
-    if (typeof nameOrTypeNum === "number" && SUBSCRIPTION_TYPES[nameOrTypeNum]) {
-        return nameOrTypeNum;
+    if (typeof nameOrTypeNum === "number" && UPGRADE_RANK_BY_TYPE[nameOrTypeNum]) {
+        return UPGRADE_RANK_BY_TYPE[nameOrTypeNum];
     }
     const key = normalizeTierCode(nameOrTypeNum);
-    if (key === "free") return 1;
-    if (key === "basic") return 2;
-    if (key === "standard") return 3;
-    if (key === "premium") return 4;
-    return 0;
+    return UPGRADE_RANK_BY_TIER[key] || 0;
 };
 
 /**
@@ -82,13 +91,14 @@ export const getTenantLinkedSubscriptionService = async (tenant_id) => {
 /** Max users / warehouses (branches) per tier — align with docs/PRICING_PACKAGES.md */
 const TIER_LIMITS = {
     free: { maxUsers: 3, maxWarehouses: 1 },
+    solo: { maxUsers: 1, maxWarehouses: 1 },
     basic: { maxUsers: 3, maxWarehouses: 1 },
     standard: { maxUsers: 12, maxWarehouses: 5 },
     premium: { maxUsers: 25, maxWarehouses: 10 },
 };
 
 /** Subscription rows are named after display plans; tier rows use the legacy codes. */
-const TIER_CODE_BY_PLAN_NAME = { starter: "basic", business: "standard", scale: "premium" };
+const TIER_CODE_BY_PLAN_NAME = { solo: "solo", starter: "basic", business: "standard", scale: "premium" };
 
 const normalizeTierCode = (name) => {
     const key = String(name || "").trim().toLowerCase();
@@ -249,9 +259,7 @@ export const resolveSubscriptionFeatureCodesService = async ({ subscriptionId, s
  */
 export const upgradeSubscriptionService = async (tenant_id, subscription_type) => {
     const typeNum = Number(subscription_type);
-    if (!Number.isInteger(typeNum) || typeNum < 1 || typeNum > 4) {
-        throw new Error("subscription_type must be 1 (Free), 2 (Basic), 3 (Standard), or 4 (Premium).");
-    }
+    assertKnownSubscriptionType(typeNum);
 
     const config = await resolveSubscriptionTypeConfigService(typeNum);
     const current = await getTenantLinkedSubscriptionService(tenant_id);
@@ -261,7 +269,8 @@ export const upgradeSubscriptionService = async (tenant_id, subscription_type) =
     }
 
     const currentRank = getSubscriptionTypeRank(current.name);
-    if (typeNum <= currentRank) {
+    const nextRank = getSubscriptionTypeRank(typeNum);
+    if (nextRank <= currentRank) {
         throw new Error("Choose a plan tier above your current subscription to upgrade.");
     }
 
@@ -331,7 +340,7 @@ export const changeSubscriptionPlanService = async (tenant_id, subscription_type
     const isActive =
         String(current.status || "").toLowerCase() === "active" &&
         (!current.end_at || new Date(current.end_at) > now);
-    const isUpgrade = isActive && typeNum > getSubscriptionTypeRank(current.name);
+    const isUpgrade = isActive && getSubscriptionTypeRank(typeNum) > getSubscriptionTypeRank(current.name);
 
     if (isUpgrade) {
         return upgradeSubscriptionService(tenant_id, subscription_type);
@@ -341,15 +350,13 @@ export const changeSubscriptionPlanService = async (tenant_id, subscription_type
 
 /**
  * Create a subscription for onboarding and link it to a tenant.
- * subscription_type: 1=Free, 2=Basic, 3=Standard, 4=Premium.
- * amount and duration derived from type (Free=0, 2 weeks; paid tiers=149/349/649 GHS, 1 month).
+ * subscription_type: 1=Free, 5=Solo, 2=Starter, 3=Business, 4=Scale.
+ * amount and duration come from the billing catalog (Free=0, 14 days; Solo=99; Starter=149; Business=349; Scale=649).
  * billing_interval = monthly; start_at = now; end_at = start + duration.
  */
 export const onboardSubscriptionService = async (tenant_id, subscription_type) => {
     const typeNum = Number(subscription_type);
-    if (!Number.isInteger(typeNum) || typeNum < 1 || typeNum > 4) {
-        throw new Error("subscription_type must be 1 (Free), 2 (Basic), 3 (Standard), or 4 (Premium).");
-    }
+    assertKnownSubscriptionType(typeNum);
 
     const config = await resolveSubscriptionTypeConfigService(typeNum);
     const start_at = new Date();

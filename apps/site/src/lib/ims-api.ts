@@ -86,6 +86,13 @@ export const SUBSCRIPTION_PLANS = [
     activatesImmediately: true,
   },
   {
+    value: 5,
+    slug: "solo",
+    label: "Solo — GHS 99/mo",
+    description: "Account is created now. One branch and one login. Access starts after you complete payment in the app.",
+    activatesImmediately: false,
+  },
+  {
     value: 2,
     slug: "basic",
     label: "Starter — GHS 149/mo",
@@ -130,7 +137,7 @@ export function pilotNoteFromCatalog(catalog: BillingCatalogGrouped | null, tier
 export function planPriceFromCatalog(catalog: BillingCatalogGrouped | null, tier: string): string {
   const monthly = catalog?.plans?.[tier]?.subscription_monthly;
   if (monthly) return `GHS ${Number(monthly.amount_ghs).toFixed(0)}`;
-  const fallback: Record<string, string> = { basic: "GHS 149", standard: "GHS 349", premium: "GHS 649" };
+  const fallback: Record<string, string> = { solo: "GHS 99", basic: "GHS 149", standard: "GHS 349", premium: "GHS 649" };
   return fallback[tier] || "—";
 }
 

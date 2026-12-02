@@ -1,9 +1,10 @@
-/** subscription_type (1–4) ↔ catalog plan_tier */
+/** subscription_type ↔ catalog plan_tier. Solo is 5 so existing 2–4 tenants stay put. */
 export const SUBSCRIPTION_TYPE_TO_TIER = {
     1: "free",
     2: "basic",
     3: "standard",
     4: "premium",
+    5: "solo",
 };
 
 export const TIER_TO_SUBSCRIPTION_TYPE = {
@@ -11,12 +12,13 @@ export const TIER_TO_SUBSCRIPTION_TYPE = {
     basic: 2,
     standard: 3,
     premium: 4,
+    solo: 5,
 };
 
 /** Fallback amounts if DB catalog is empty (matches seed migration). */
 export const FALLBACK_CATALOG_AMOUNTS = {
-    subscription_monthly: { free: 0, basic: 149, standard: 349, premium: 649 },
-    onboarding: { basic: 500, standard: 1300, premium: 2000 },
+    subscription_monthly: { free: 0, solo: 99, basic: 149, standard: 349, premium: 649 },
+    onboarding: { solo: 500, basic: 500, standard: 1300, premium: 2000 },
     /** Standalone thermal printer pairing help (not full go-live). */
     printer_setup: 150,
 };
@@ -39,6 +41,17 @@ export const DEFAULT_BILLING_CATALOG_SEED = [
         commission_eligible: "none",
         is_active: true,
         sort_order: 0,
+    },
+    {
+        code: "plan_solo_monthly",
+        item_type: "subscription_monthly",
+        plan_tier: "solo",
+        label: "Solo monthly",
+        description: "Monthly subscription",
+        amount_ghs: 99,
+        commission_eligible: "subscription_residual_10",
+        is_active: true,
+        sort_order: 5,
     },
     {
         code: "plan_basic_monthly",
@@ -72,6 +85,18 @@ export const DEFAULT_BILLING_CATALOG_SEED = [
         commission_eligible: "subscription_residual_10",
         is_active: true,
         sort_order: 30,
+    },
+    {
+        code: "onboarding_solo",
+        item_type: "onboarding",
+        plan_tier: "solo",
+        label: "Solo assisted go-live",
+        description:
+            "Setup & training including product import and opening stock for a one-person shop.",
+        amount_ghs: 500,
+        commission_eligible: "onboarding_15",
+        is_active: true,
+        sort_order: 6,
     },
     {
         code: "onboarding_basic",

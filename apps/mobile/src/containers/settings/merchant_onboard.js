@@ -25,6 +25,13 @@ const PLANS = [
         description: 'Try all core features. Up to 3 users and 1 store. Upgrade when you are ready.',
     },
     {
+        v: 5,
+        title: 'Solo',
+        amountBold: 'GH₵ 99.00',
+        amountSub: 'per month',
+        description: 'Owner selling alone. 1 user and 1 store. Same till as Starter.',
+    },
+    {
         v: 2,
         title: 'Starter',
         amountBold: 'GH₵ 149.00',

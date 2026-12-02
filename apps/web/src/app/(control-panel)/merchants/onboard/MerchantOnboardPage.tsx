@@ -22,6 +22,7 @@ import Checkbox from '@mui/material/Checkbox';
 
 const FALLBACK_OPTIONS = [
 	{ value: 1, label: 'Free (14 days)' },
+	{ value: 5, label: 'Solo' },
 	{ value: 2, label: 'Starter' },
 	{ value: 3, label: 'Business' },
 	{ value: 4, label: 'Scale' }
@@ -126,7 +127,7 @@ export default function MerchantOnboardPage() {
 			toast.error('Owner first name, last name, email and phone are required.');
 			return;
 		}
-		if (payload.subscription_type == null || payload.subscription_type < 1 || payload.subscription_type > 4) {
+		if (![1, 2, 3, 4, 5].includes(Number(payload.subscription_type))) {
 			toast.error('Choose a subscription plan.');
 			return;
 		}

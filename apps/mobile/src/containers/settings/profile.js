@@ -10,13 +10,13 @@ import { launchImageLibrary } from 'react-native-image-picker';
 import { launchCamera } from '../../utils/camera';
 import useTheme from '../../hooks/useTheme';
 import { useFocusEffect } from '@react-navigation/native';
-import { users as usersApi, sales as salesApi, customerProfiles, subscriptions as subscriptionsApi } from '../../services/api';
+import { users as usersApi, customerProfiles, subscriptions as subscriptionsApi } from '../../services/api';
 import { canManageSubscription } from '../../utils/permissions';
 import {
     isTenantSubscriptionActive,
     SUBSCRIPTION_INACTIVE_MESSAGE,
 } from '../../utils/subscriptionAccess';
-import { formatCurrency, displayEmail, formatPhone, isPlaceholderEmail } from '../../utils/format';
+import { displayEmail, formatPhone, isPlaceholderEmail } from '../../utils/format';
 import { useDispatch, useSelector } from 'react-redux';
 import { SET_USER } from '../../store/actions/user';
 import AppAlert from '../../utils/appAlert';
@@ -28,12 +28,9 @@ const Profile = ({ navigation, route }) => {
     const reduxUser = useSelector((state) => state.user) || {};
     const { colors } = useTheme();
     const appSettings = useSelector((state) => state.appSettings) || {};
-    const reduxMerchantId = useSelector((state) => state.user?.merchant_id);
     const [profile, setProfile] = useState(null);
     const [loading, setLoading] = useState(true);
     const [showFullImage, setShowFullImage] = useState(false);
-    const [myWeeklySalesCount, setMyWeeklySalesCount] = useState(0);
-    const [myWeeklySalesTotal, setMyWeeklySalesTotal] = useState(0);
     const [selectedImage, setSelectedImage] = useState(null);
     const [serverImageUri, setServerImageUri] = useState(null);
     const [imageActionLoading, setImageActionLoading] = useState(null); // 'upload' | 'delete' | null
@@ -41,18 +38,6 @@ const Profile = ({ navigation, route }) => {
     const [billingSub, setBillingSub] = useState(null);
     const [billingPayments, setBillingPayments] = useState([]);
     const [billingLoading, setBillingLoading] = useState(false);
-
-    const getThisWeekDateParams = () => {
-        const now = new Date();
-        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-        // Week starts Monday
-        const day = today.getDay(); // 0=Sun,1=Mon,...6=Sat
-        const diffToMonday = (day + 6) % 7;
-        const start = new Date(today);
-        start.setDate(start.getDate() - diffToMonday);
-        const end = new Date(today.getTime() + 24 * 60 * 60 * 1000); // tomorrow (exclusive-ish)
-        return { startDate: start.toISOString().slice(0, 10), endDate: end.toISOString().slice(0, 10) };
-    };
 
     const loadProfile = useCallback(() => {
         let mounted = true;
@@ -83,7 +68,6 @@ const Profile = ({ navigation, route }) => {
                     ? me.settings.roles.map((role) => String(role?.name || '').trim().toLowerCase()).filter(Boolean)
                     : [];
                 const isCustomer = roleNames.includes('customer');
-                const isMerchant = Boolean(me?.merchant_id);
                 if (isCustomer) {
                     customerProfiles
                         .stores()
@@ -94,26 +78,6 @@ const Profile = ({ navigation, route }) => {
                         .catch(() => {
                             if (!mounted) return;
                             setLinkedStores([]);
-                        });
-                    setMyWeeklySalesCount(0);
-                    setMyWeeklySalesTotal(0);
-                } else if (isMerchant) {
-                    setMyWeeklySalesCount(0);
-                    setMyWeeklySalesTotal(0);
-                } else {
-                    salesApi
-                        .mtdSales()
-                        .then((res) => {
-                            if (!mounted) return;
-                            const count = Number(res?.transactionsCount ?? 0);
-                            setMyWeeklySalesCount(Number.isFinite(count) ? count : 0);
-
-                            const totalSales = Number(res?.totalSales ?? 0);
-                            setMyWeeklySalesTotal(Number.isFinite(totalSales) ? totalSales : 0);
-                        })
-                        .catch(() => {
-                            if (!mounted) return;
-                            setMyWeeklySalesCount(0);
                         });
                 }
             })
@@ -329,7 +293,6 @@ const Profile = ({ navigation, route }) => {
     const companyPhone = appSettings?.companyPhone || '—';
     const companyEmail = appSettings?.companyEmail || '—';
     const planName = appSettings?.subscriptionPlan?.name || '—';
-    const isMerchantProfile = Boolean(profile?.merchant_id ?? reduxMerchantId);
     const linkedStoreName = linkedStores?.[0]?.name || linkedStores?.[0]?.warehouse_name || linkedStores?.[0]?.warehouse_id || '—';
     const linkedStoreRef = linkedStores?.[0]?.reference_code || linkedStores?.[0]?.store_reference || null;
     const resolveProfileImageUri = (raw) => {
@@ -424,12 +387,6 @@ const Profile = ({ navigation, route }) => {
                     {/* Stats Section */}
                     <View style={styles.statsContainer}>
                         <StatItem label="Role" value={String(roles)} icon="id-card" color={colors.info} />
-                        {!isMerchantProfile && !isCustomerProfile ? (
-                            <>
-                                <View style={[styles.statDivider, { backgroundColor: colors.borderLight }]} />
-                                <StatItem value="Sales (MTD)" label={`${myWeeklySalesCount} (${formatCurrency(myWeeklySalesTotal)})`} icon="shopping-cart" color={colors.success} />
-                            </>
-                        ) : null}
                         {!isCustomerProfile ? (
                             <>
                                 <View style={[styles.statDivider, { backgroundColor: colors.borderLight }]} />

@@ -14,7 +14,7 @@ const WITHIN_DAYS = Number(process.env.SUBSCRIPTION_EXPIRY_NUDGE_DAYS || 3);
 
 function planLabel(name) {
     return (
-        { basic: "Starter", standard: "Business", premium: "Scale", free: "Free" }[
+        { solo: "Solo", basic: "Starter", standard: "Business", premium: "Scale", free: "Free" }[
             String(name || "").toLowerCase()
         ] ||
         name ||

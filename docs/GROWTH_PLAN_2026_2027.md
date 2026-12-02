@@ -13,6 +13,7 @@
 
 | Plan | Marketing name | Price / month |
 |------|----------------|---------------|
+| Solo | Solo | 99 |
 | Basic | Starter | 149 |
 | Standard | Business | 349 |
 | Premium | Scale | 649 |

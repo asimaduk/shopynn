@@ -15,6 +15,7 @@ const SUBSCRIPTION_META = {
     2: { name: "Starter", durationDays: 30 },
     3: { name: "Business", durationDays: 30 },
     4: { name: "Scale", durationDays: 30 },
+    5: { name: "Solo", durationDays: 30 },
 };
 
 const mapRow = (row) => {
@@ -35,13 +36,35 @@ const catalogNeedsSeed = async () => {
     const health = await pool.query(
         `SELECT
             COUNT(*) FILTER (
-                WHERE code IN ('plan_basic_monthly', 'plan_standard_monthly', 'plan_premium_monthly')
+                WHERE code IN ('plan_solo_monthly', 'plan_basic_monthly', 'plan_standard_monthly', 'plan_premium_monthly')
                   AND is_active = true
                   AND amount_ghs > 0
             )::int AS paid_plans
          FROM billing_catalog_items`
     );
-    return Number(health.rows[0]?.paid_plans || 0) < 3;
+    return Number(health.rows[0]?.paid_plans || 0) < 4;
+};
+
+/** Idempotent: Solo tier + the same feature set as Starter. */
+const ensureSoloTierRows = async () => {
+    await pool.query(
+        `INSERT INTO subscription_tiers (id, code, name, description, created_at, updated_at)
+         SELECT gen_random_uuid()::text, 'solo', 'Solo', 'One branch, one user', now(), now()
+         WHERE NOT EXISTS (SELECT 1 FROM subscription_tiers WHERE lower(code) = 'solo')`
+    );
+    await pool.query(
+        `INSERT INTO subscription_tier_features (id, tier_id, feature_code, created_at)
+         SELECT gen_random_uuid()::text, solo.id, stf.feature_code, now()
+         FROM subscription_tiers solo
+         JOIN subscription_tiers basic ON lower(basic.code) = 'basic'
+         JOIN subscription_tier_features stf ON stf.tier_id = basic.id
+         WHERE lower(solo.code) = 'solo'
+           AND NOT EXISTS (
+             SELECT 1 FROM subscription_tier_features existing
+             WHERE existing.tier_id = solo.id
+               AND lower(existing.feature_code) = lower(stf.feature_code)
+           )`
+    );
 };
 
 /**
@@ -57,6 +80,12 @@ export const ensureBillingCatalogSeededService = async () => {
         try {
             const table = await pool.query(`SELECT to_regclass('public.billing_catalog_items') AS reg`);
             if (!table.rows[0]?.reg) return { seeded: false, reason: "missing_table" };
+
+            try {
+                await ensureSoloTierRows();
+            } catch (err) {
+                console.error("solo tier ensure failed:", err?.message || err);
+            }
 
             if (!(await catalogNeedsSeed())) {
                 catalogLooksHealthy = true;
@@ -209,7 +238,7 @@ export const resolveSubscriptionTypeConfigService = async (subscription_type) =>
     const typeNum = Number(subscription_type);
     const meta = SUBSCRIPTION_META[typeNum];
     if (!meta) {
-        throw new Error("subscription_type must be 1 (Free), 2 (Basic), 3 (Standard), or 4 (Premium).");
+        throw new Error("subscription_type must be 1 (Free), 5 (Solo), 2 (Starter), 3 (Business), or 4 (Scale).");
     }
     const tier = SUBSCRIPTION_TYPE_TO_TIER[typeNum];
     let amount = FALLBACK_CATALOG_AMOUNTS.subscription_monthly[tier] ?? 0;

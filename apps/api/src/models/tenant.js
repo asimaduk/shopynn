@@ -13,7 +13,7 @@ import { TENANT_ACTIVITY_SELECT } from "./tenantEngagement.js";
 
 function planLabelFromSubscription(subscription) {
     return (
-        { basic: "Starter", standard: "Business", premium: "Scale" }[
+        { solo: "Solo", basic: "Starter", standard: "Business", premium: "Scale" }[
             String(subscription?.name || "").toLowerCase()
         ] ||
         subscription?.name ||
@@ -104,7 +104,7 @@ export const createTenantService = async (payload) => {
     //     throw new Error("name and phone are required.");
     // }
     if (subscription_type === undefined || subscription_type === null) {
-        throw new Error("subscription_type is required (1=Free, 2=Basic, 3=Standard, 4=Premium).");
+        throw new Error("subscription_type is required (1=Free, 5=Solo, 2=Starter, 3=Business, 4=Scale).");
     }
     const userEmailRaw =
         owner_email != null && String(owner_email).trim() !== ""

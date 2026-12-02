@@ -11,8 +11,8 @@ export function filterSellableAddons(addons = []) {
     return (addons || []).filter((a) => a && !isFoldedSetupAddon(a.code) && a.is_active !== false);
 }
 
-const TIER_TO_TYPE = { free: 1, basic: 2, standard: 3, premium: 4 };
-const TYPE_TO_TIER = { 1: 'free', 2: 'basic', 3: 'standard', 4: 'premium' };
+const TIER_TO_TYPE = { free: 1, solo: 5, basic: 2, standard: 3, premium: 4 };
+const TYPE_TO_TIER = { 1: 'free', 5: 'solo', 2: 'basic', 3: 'standard', 4: 'premium' };
 
 const FEATURES_BY_KEY = {};
 CHOOSEABLE_SUBSCRIPTION_PLANS.forEach((p) => {
@@ -24,7 +24,7 @@ CHOOSEABLE_SUBSCRIPTION_PLANS.forEach((p) => {
     };
 });
 
-const FALLBACK_MONTHLY_GHS = { 1: 0, 2: 149, 3: 349, 4: 649 };
+const FALLBACK_MONTHLY_GHS = { 1: 0, 5: 99, 2: 149, 3: 349, 4: 649 };
 
 /** @param {import('../services/api').billingCatalogGrouped | null | undefined} catalog */
 export function buildPlansFromCatalog(catalog) {
@@ -34,7 +34,7 @@ export function buildPlansFromCatalog(catalog) {
         return null;
     }
     const plans = [];
-    for (const tier of ['free', 'basic', 'standard', 'premium']) {
+    for (const tier of ['free', 'solo', 'basic', 'standard', 'premium']) {
         const monthly = plansMap[tier]?.subscription_monthly;
         const onboarding = plansMap[tier]?.onboarding;
         const typeNum = TIER_TO_TYPE[tier];
@@ -70,7 +70,7 @@ export function buildPlansFromCatalog(catalog) {
 
 export function buildSignupPlansFromCatalog(catalog) {
     if (!catalog?.plans) return null;
-    return [1, 2, 3, 4].map((value) => {
+    return [1, 5, 2, 3, 4].map((value) => {
         const tier = TYPE_TO_TIER[value];
         const monthly = catalog.plans[tier]?.subscription_monthly;
         const catalogAmount = monthly != null

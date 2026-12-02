@@ -2,12 +2,28 @@
  * Marketing names: Starter / Business / Scale (API still uses basic / standard / premium).
  */
 export const MONTHLY_SUBSCRIPTION_AMOUNTS_GHS = {
+    solo: 99,
     basic: 149,
     standard: 349,
     premium: 649,
 };
 
 export const CHOOSEABLE_SUBSCRIPTION_PLANS = [
+    {
+        key: 5,
+        name: 'Solo',
+        amount: MONTHLY_SUBSCRIPTION_AMOUNTS_GHS.solo,
+        billing: 'Monthly',
+        description: 'Best for an owner selling alone.',
+        features: [
+            '1 branch · 1 user',
+            'Inventory, products & categories',
+            'Sales & purchases with returns',
+            'Cash, MoMo, and credit',
+            'Share or print sales receipts',
+            'Customers, suppliers & reports',
+        ],
+    },
     {
         key: 2,
         name: 'Starter',
@@ -63,20 +79,23 @@ export const CHOOSEABLE_SUBSCRIPTION_PLANS = [
 /** Rank for upgrade gating — accepts marketing and legacy API names. */
 export const PLAN_RANK_BY_NAME = {
     Free: 1,
-    Starter: 2,
-    Basic: 2,
-    Business: 3,
-    Standard: 3,
-    Scale: 4,
-    Premium: 4,
+    Solo: 2,
+    Starter: 3,
+    Basic: 3,
+    Business: 4,
+    Standard: 4,
+    Scale: 5,
+    Premium: 5,
 };
 
 export function displayPlanName(name) {
     const raw = String(name || '').trim();
     const map = {
+        Solo: 'Solo',
         Basic: 'Starter',
         Standard: 'Business',
         Premium: 'Scale',
+        solo: 'Solo',
         basic: 'Starter',
         standard: 'Business',
         premium: 'Scale',
@@ -93,6 +112,13 @@ export const SUBSCRIPTION_PLANS = [
         description:
             'Active immediately. Explore with Free-tier limits for 14 days. No payment required.',
         activatesImmediately: true,
+    },
+    {
+        value: 5,
+        slug: 'solo',
+        label: 'Solo — GH₵ 99/mo',
+        description: 'Account is created now. One branch and one login. Access starts after payment in the app.',
+        activatesImmediately: false,
     },
     {
         value: 2,

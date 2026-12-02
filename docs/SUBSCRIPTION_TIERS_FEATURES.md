@@ -4,11 +4,17 @@ This document summarizes what each subscription tier includes in the platform in
 
 It is based on backend feature-gating (see `apps/api/alt.sql`, `subscription_tiers` and `subscription_tier_features`).
 
-Marketing names: **Starter** (Basic), **Business** (Standard), **Scale** (Premium).
+Marketing names: **Solo**, **Starter** (Basic), **Business** (Standard), **Scale** (Premium).
 
-> Key rule: **Orders / customer ordering is Scale/Premium-only.**
+> Key rule: **Orders / customer ordering is Scale/Premium-only.** Solo matches Starter features and is limited to 1 user and 1 branch.
 
 ## At a glance
+
+### Solo
+
+- Same day-to-day till as Starter: **Inventory, Products, Sales, Purchases, Customers, Suppliers, receipts, reports**
+- Limits: **1 branch, 1 user**
+- Best for: an owner selling alone. Adding a cashier means moving to Starter.
 
 ### Starter (Basic)
 

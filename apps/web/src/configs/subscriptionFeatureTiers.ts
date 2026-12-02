@@ -3,17 +3,19 @@
  * Used for upgrade prompts and locked navigation (not API enforcement).
  */
 
-export type SubscriptionTierCode = 'free' | 'basic' | 'standard' | 'premium';
+export type SubscriptionTierCode = 'free' | 'solo' | 'basic' | 'standard' | 'premium';
 
 export const TIER_RANK: Record<SubscriptionTierCode, number> = {
 	free: 1,
 	basic: 2,
+	solo: 2,
 	standard: 3,
 	premium: 4
 };
 
 export const TIER_DISPLAY: Record<SubscriptionTierCode, string> = {
 	free: 'Free',
+	solo: 'Solo',
 	basic: 'Starter',
 	standard: 'Business',
 	premium: 'Scale'
@@ -22,6 +24,7 @@ export const TIER_DISPLAY: Record<SubscriptionTierCode, string> = {
 /** Single-letter nav badge (Free is rarely shown on locked items). */
 export const TIER_BADGE_LETTER: Record<SubscriptionTierCode, string> = {
 	free: 'F',
+	solo: '1',
 	basic: 'B',
 	standard: 'S',
 	premium: 'P'
@@ -183,11 +186,12 @@ export function normalizePlanTierCode(raw: unknown): SubscriptionTierCode {
 	const key = String(raw || '')
 		.trim()
 		.toLowerCase();
-	if (key === 'free' || key === 'basic' || key === 'standard' || key === 'premium') {
+	if (key === 'free' || key === 'solo' || key === 'basic' || key === 'standard' || key === 'premium') {
 		return key;
 	}
 	if (key.includes('premium') || key.includes('scale')) return 'premium';
 	if (key.includes('standard') || key.includes('business')) return 'standard';
+	if (key === 'solo' || key.includes('solo') || key === '5') return 'solo';
 	if (key.includes('basic') || key.includes('starter')) return 'basic';
 	return 'free';
 }

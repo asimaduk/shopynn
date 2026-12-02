@@ -35,7 +35,7 @@ const trialSchema = z.object({
   state: z.string().trim().max(100).optional(),
   country: z.string().trim().max(100).optional(),
   postal_code: z.string().trim().max(20).optional(),
-  subscription_type: z.number().int().min(1).max(4),
+  subscription_type: z.number().int().min(1).max(5),
   first_name: z.string().trim().min(1, "First name is required").max(100),
   last_name: z.string().trim().min(1, "Last name is required").max(100),
   owner_email: z.string().trim().email("Enter a valid owner email").max(255),
@@ -261,7 +261,7 @@ export function StartTrialPage({ initialSubscriptionType, planSlug }: Props) {
         </p>
         <p className="mt-2 text-sm text-muted-foreground max-w-xl mx-auto">
           <strong className="text-foreground">Free (14 days)</strong> is active immediately with no payment.{" "}
-          <strong className="text-foreground">Starter, Business, and Scale</strong> are reserved at signup and activate
+          <strong className="text-foreground">Solo, Starter, Business, and Scale</strong> are reserved at signup and activate
           after you pay in the app.
         </p>
       </div>

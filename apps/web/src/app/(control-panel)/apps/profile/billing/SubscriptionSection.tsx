@@ -22,7 +22,7 @@ import {
 	useGetSubscriptionBillingPaymentsQuery,
 	useOnboardSubscriptionMutation
 } from '../../../billing/SubscriptionApi';
-import { CHOOSEABLE_SUBSCRIPTION_PLANS, displayPlanName, type ChooseablePlan } from '../../../billing/subscriptionPlans';
+import { CHOOSEABLE_SUBSCRIPTION_PLANS, displayPlanName, PLAN_RANK_BY_NAME, type ChooseablePlan } from '../../../billing/subscriptionPlans';
 import { useGetBillingCatalogQuery } from '../../../billing/BillingCatalogApi';
 import { buildChooseablePlansFromCatalog } from '../../../billing/buildPlansFromCatalog';
 import '../../../billing/BillingCatalogApi';
@@ -80,19 +80,10 @@ export default function SubscriptionSection() {
 		const fromCatalog = buildChooseablePlansFromCatalog(catalog);
 		return fromCatalog.length > 0 ? fromCatalog : CHOOSEABLE_SUBSCRIPTION_PLANS;
 	}, [catalog]);
-	const planRankByName: Record<string, number> = {
-		Free: 1,
-		Starter: 2,
-		Basic: 2,
-		Business: 3,
-		Standard: 3,
-		Scale: 4,
-		Premium: 4
-	};
-	const currentRank = planRankByName[planName] ?? 0;
+	const currentRank = PLAN_RANK_BY_NAME[planName] ?? 0;
 	const selectablePlans =
 		subscriptionActive && currentRank > 0
-			? plans.filter((p) => p.key > currentRank)
+			? plans.filter((p) => (PLAN_RANK_BY_NAME[p.name] ?? 0) > currentRank)
 			: plans;
 
 	const handleChoosePlan = async (subscription_type: number) => {

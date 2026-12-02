@@ -4,16 +4,17 @@
  * Marketing names: Starter / Business / Scale (API still uses basic / standard / premium).
  */
 export const MONTHLY_SUBSCRIPTION_AMOUNTS_GHS = {
+	solo: 99,
 	basic: 149,
 	standard: 349,
 	premium: 649
 } as const;
 
-export type ChooseableSubscriptionType = 2 | 3 | 4;
+export type ChooseableSubscriptionType = 5 | 2 | 3 | 4;
 
 export type ChooseablePlan = {
 	key: ChooseableSubscriptionType;
-	name: 'Starter' | 'Business' | 'Scale';
+	name: 'Solo' | 'Starter' | 'Business' | 'Scale';
 	amount: number;
 	billing: string;
 	/** Short summary shown above the feature list. */
@@ -22,24 +23,27 @@ export type ChooseablePlan = {
 	features: readonly string[];
 };
 
-/** Rank for upgrade gating — accepts marketing and legacy API names. */
+/** Rank for upgrade gating — accepts marketing and legacy API names. Solo sits under Starter. */
 export const PLAN_RANK_BY_NAME: Record<string, number> = {
 	Free: 1,
-	Starter: 2,
-	Basic: 2,
-	Business: 3,
-	Standard: 3,
-	Scale: 4,
-	Premium: 4
+	Solo: 2,
+	Starter: 3,
+	Basic: 3,
+	Business: 4,
+	Standard: 4,
+	Scale: 5,
+	Premium: 5
 };
 
 /** Map API / legacy plan names to marketing display names. */
 export function displayPlanName(name: string | null | undefined): string {
 	const raw = String(name || '').trim();
 	const map: Record<string, string> = {
+		Solo: 'Solo',
 		Basic: 'Starter',
 		Standard: 'Business',
 		Premium: 'Scale',
+		solo: 'Solo',
 		basic: 'Starter',
 		standard: 'Business',
 		premium: 'Scale'
@@ -48,6 +52,21 @@ export function displayPlanName(name: string | null | undefined): string {
 }
 
 export const CHOOSEABLE_SUBSCRIPTION_PLANS: readonly ChooseablePlan[] = [
+	{
+		key: 5,
+		name: 'Solo',
+		amount: MONTHLY_SUBSCRIPTION_AMOUNTS_GHS.solo,
+		billing: 'Monthly',
+		description: 'Best for an owner selling alone.',
+		features: [
+			'1 branch · 1 user',
+			'Inventory, products & categories',
+			'Sales & purchases with returns',
+			'Cash, MoMo, and credit',
+			'Share or print sales receipts',
+			'Customers, suppliers & reports'
+		]
+	},
 	{
 		key: 2,
 		name: 'Starter',

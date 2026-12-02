@@ -24,8 +24,7 @@ import SubscriptionSection from './billing/SubscriptionSection';
 import FuseLoading from '@fuse/core/FuseLoading';
 import FuseSvgIcon from '@fuse/core/FuseSvgIcon';
 import NavLinkAdapter from '@fuse/core/NavLinkAdapter';
-import { useGetMeQuery, useGetMePreferencesQuery, useGetMyMtdSalesQuery, useRemoveMyProfileImageMutation, useUploadMyProfileImageMutation } from './ProfileApi';
-import { formatGhsCurrency } from '../../dashboards/analytics/daily-sales/formatGhsCurrency';
+import { useGetMeQuery, useGetMePreferencesQuery, useRemoveMyProfileImageMutation, useUploadMyProfileImageMutation } from './ProfileApi';
 import useThemeMediaQuery from '@fuse/hooks/useThemeMediaQuery';
 
 /**
@@ -42,8 +41,6 @@ function ProfileApp() {
 	const [pendingFile, setPendingFile] = useState<File | null>(null);
 	const { data: me } = useGetMeQuery(undefined, { skip: status !== 'authenticated' });
 	const { data: prefs } = useGetMePreferencesQuery();
-	const isMerchantUser = Boolean(user?.merchant_id);
-	const { data: mtd } = useGetMyMtdSalesQuery(undefined, { skip: isGuest || isMerchantUser });
 	const [uploadMyProfileImage] = useUploadMyProfileImageMutation();
 	const [removeMyProfileImage] = useRemoveMyProfileImageMutation();
 
@@ -393,40 +390,6 @@ function ProfileApp() {
 					</Paper>
 
 					{showSubscription ? <SubscriptionSection /> : null}
-
-					{!isMerchantUser ? (
-						<Paper className="p-6 rounded-xl shadow-sm">
-							<div className="flex items-center gap-2 mb-5">
-								<Box
-									className="flex items-center justify-center rounded-lg shrink-0"
-									sx={{ width: 40, height: 40, bgcolor: 'primary.main', color: 'primary.contrastText' }}
-								>
-									<FuseSvgIcon size={22}>heroicons-outline:chart-bar</FuseSvgIcon>
-								</Box>
-								<Typography variant="h6" className="font-semibold">
-									Sales (MTD)
-								</Typography>
-							</div>
-							<Box className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-								<Box className="flex items-start gap-3 p-3 rounded-lg" sx={{ bgcolor: 'action.hover' }}>
-									<FuseSvgIcon size={22} color="action" className="shrink-0 mt-0.5">heroicons-outline:receipt-percent</FuseSvgIcon>
-									<Box>
-										<Typography variant="caption" color="text.secondary">Transactions</Typography>
-										<Typography className="font-medium">{Number(mtd?.transactionsCount ?? 0)}</Typography>
-									</Box>
-								</Box>
-								<Box className="flex items-start gap-3 p-3 rounded-lg" sx={{ bgcolor: 'action.hover' }}>
-									<FuseSvgIcon size={22} color="action" className="shrink-0 mt-0.5">heroicons-outline:banknotes</FuseSvgIcon>
-									<Box>
-										<Typography variant="caption" color="text.secondary">Total sales</Typography>
-										<Typography className="font-medium">
-											{formatGhsCurrency(Number(mtd?.totalSales ?? 0), 2, 2)}
-										</Typography>
-									</Box>
-								</Box>
-							</Box>
-						</Paper>
-					) : null}
 
 					<Paper className="p-6 rounded-xl shadow-sm">
 						<div className="flex items-center gap-2 mb-5">

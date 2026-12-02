@@ -9,6 +9,20 @@ import { fetchPublicBillingCatalog, pilotNoteFromCatalog, planPriceFromCatalog, 
 
 const STATIC_PLANS = [
   {
+    name: "Solo",
+    price: "GHS 99",
+    desc: "One person, one branch. The same till as Starter.",
+    plan: "solo",
+    features: [
+      "1 branch · 1 user",
+      "Inventory, products, sales & purchases",
+      "Cash, MoMo, and credit",
+      "Customers & suppliers",
+      "Share or print receipts · reports",
+    ],
+    cta: "Get Started",
+  },
+  {
     name: "Starter",
     price: "GHS 149",
     desc: "Single-store inventory and sales to get started.",
@@ -88,7 +102,7 @@ export function Pricing() {
           subtitle="14-day free trial on every plan. No credit card required."
         />
 
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
           {plans.map((p, i) => (
             <motion.div
               key={p.name}

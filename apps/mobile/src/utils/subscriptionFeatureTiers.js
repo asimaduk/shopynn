@@ -1,8 +1,8 @@
 /** Minimum tier per feature — mirrors ims-services/alt.sql tier seeds. */
 
-const TIER_RANK = { free: 1, basic: 2, standard: 3, premium: 4 };
+const TIER_RANK = { free: 1, basic: 2, solo: 2, standard: 3, premium: 4 };
 
-const TIER_DISPLAY = { free: 'Free', basic: 'Starter', standard: 'Business', premium: 'Scale' };
+const TIER_DISPLAY = { free: 'Free', solo: 'Solo', basic: 'Starter', standard: 'Business', premium: 'Scale' };
 
 export function getTierDisplayNameForPlanName(planName) {
     return TIER_DISPLAY[normalizePlanTierCode(planName)];
@@ -64,6 +64,7 @@ export function getMinimumTierDisplayForFeatures(featureCodes) {
 function normalizePlanTierCode(nameOrCode) {
     const key = String(nameOrCode || '').trim().toLowerCase();
     if (!key) return 'free';
+    if (key === 'solo' || key.includes('solo') || key === '5') return 'solo';
     if (key.includes('premium') || key.includes('scale') || key === '4') return 'premium';
     if (key.includes('standard') || key.includes('business') || key === '3') return 'standard';
     if (key.includes('basic') || key.includes('starter') || key === '2') return 'basic';
