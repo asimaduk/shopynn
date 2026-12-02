@@ -470,11 +470,9 @@ function AnalyticsDashboardApp() {
 									<Button
 										component={Link}
 										href="/trading/pending"
-										variant={pendingSalesCount > 0 ? 'contained' : 'outlined'}
-										color={pendingSalesCount > 0 ? 'warning' : 'inherit'}
+										variant="text"
 										size="small"
-										className="mt-4 self-start normal-case"
-										sx={{ textTransform: 'none', borderRadius: 999 }}
+										className="mt-3 self-start px-0"
 										endIcon={<FuseSvgIcon size={16}>heroicons-outline:arrow-right</FuseSvgIcon>}
 									>
 										View drafts
@@ -502,11 +500,9 @@ function AnalyticsDashboardApp() {
 										<Button
 											component={Link}
 											href="/trading/pos-momo-payments"
-											variant={pendingMomoCount > 0 ? 'contained' : 'outlined'}
-											color={pendingMomoCount > 0 ? 'warning' : 'inherit'}
+											variant="text"
 											size="small"
-											className="mt-4 self-start normal-case"
-											sx={{ textTransform: 'none', borderRadius: 999 }}
+											className="mt-3 self-start px-0"
 											endIcon={<FuseSvgIcon size={16}>heroicons-outline:arrow-right</FuseSvgIcon>}
 										>
 											View payments
@@ -804,33 +800,46 @@ function AnalyticsDashboardApp() {
 									</Button>
 								</Box>
 								<Divider className="my-4" />
-								{lowStock.slice(0, 4).map((item: any) => (
-									<Box
-										key={String(item?.inventory_id ?? item?.id ?? item?.sku ?? item?.name)}
-										className="flex items-center justify-between py-2"
-									>
-										<Box className="min-w-0">
-											<Typography className="font-medium truncate">{item?.name ?? '—'}</Typography>
-											<Typography variant="body2" color="text.secondary" className="truncate">
-												{[
-													item?.warehouse_name,
-													item?.sku,
-													(item?.inventory ?? item?.current) != null
-														? `Stock: ${item?.inventory ?? item?.current}`
-														: null,
-													(item?.minimum ?? item?.reorderAt) != null
-														? `Reorder at ${item?.minimum ?? item?.reorderAt}`
-														: null
-												]
-													.filter(Boolean)
-													.join(' · ')}
-											</Typography>
+								{lowStock.slice(0, 4).map((item: any) => {
+									const productKey = item?.slug || item?.product_id || item?.id;
+									const href = productKey ? `/inventory/products/${productKey}/view` : '/inventory/reorder';
+									return (
+										<Box
+											key={String(item?.inventory_id ?? item?.id ?? item?.sku ?? item?.name)}
+											component={Link}
+											href={href}
+											className="flex items-center justify-between py-2 no-underline"
+											sx={{
+												color: 'inherit',
+												borderRadius: 1,
+												px: 1,
+												mx: -1,
+												'&:hover': { bgcolor: 'action.hover' }
+											}}
+										>
+											<Box className="min-w-0">
+												<Typography className="font-medium truncate">{item?.name ?? '—'}</Typography>
+												<Typography variant="body2" color="text.secondary" className="truncate">
+													{[
+														item?.warehouse_name,
+														item?.sku,
+														(item?.inventory ?? item?.current) != null
+															? `Stock: ${item?.inventory ?? item?.current}`
+															: null,
+														(item?.minimum ?? item?.reorderAt) != null
+															? `Reorder at ${item?.minimum ?? item?.reorderAt}`
+															: null
+													]
+														.filter(Boolean)
+														.join(' · ')}
+												</Typography>
+											</Box>
+											<FuseSvgIcon size={18} color="action">
+												heroicons-outline:chevron-right
+											</FuseSvgIcon>
 										</Box>
-										<FuseSvgIcon size={18} color="action">
-											heroicons-outline:chevron-right
-										</FuseSvgIcon>
-									</Box>
-								))}
+									);
+								})}
 								{!lowStockLoading && lowStock.length === 0 && (
 									<Typography variant="body2" color="text.secondary">
 										No items below reorder point.
@@ -851,28 +860,41 @@ function AnalyticsDashboardApp() {
 									</Button>
 								</Box>
 								<Divider className="my-4" />
-								{expiring.slice(0, 4).map((item: any) => (
-									<Box
-										key={String(item?.id ?? item?.sku ?? item?.name)}
-										className="flex items-center justify-between py-2"
-									>
-										<Box className="min-w-0">
-											<Typography className="font-medium truncate">{item?.name ?? '—'}</Typography>
-											<Typography variant="body2" color="text.secondary" className="truncate">
-												{[
-													item?.sku,
-													item?.expiryDate ? `Expires ${item.expiryDate}` : null,
-													typeof item?.daysLeft === 'number' ? `${item.daysLeft}d` : null
-												]
-													.filter(Boolean)
-													.join(' · ')}
-											</Typography>
+								{expiring.slice(0, 4).map((item: any) => {
+									const productKey = item?.slug || item?.product_id || item?.id;
+									const href = productKey ? `/inventory/products/${productKey}/view` : '/inventory/expiring';
+									return (
+										<Box
+											key={String(item?.id ?? item?.sku ?? item?.name)}
+											component={Link}
+											href={href}
+											className="flex items-center justify-between py-2 no-underline"
+											sx={{
+												color: 'inherit',
+												borderRadius: 1,
+												px: 1,
+												mx: -1,
+												'&:hover': { bgcolor: 'action.hover' }
+											}}
+										>
+											<Box className="min-w-0">
+												<Typography className="font-medium truncate">{item?.name ?? item?.product_name ?? '—'}</Typography>
+												<Typography variant="body2" color="text.secondary" className="truncate">
+													{[
+														item?.sku,
+														item?.expiryDate ? `Expires ${item.expiryDate}` : null,
+														typeof item?.daysLeft === 'number' ? `${item.daysLeft}d` : null
+													]
+														.filter(Boolean)
+														.join(' · ')}
+												</Typography>
+											</Box>
+											<FuseSvgIcon size={18} color="action">
+												heroicons-outline:chevron-right
+											</FuseSvgIcon>
 										</Box>
-										<FuseSvgIcon size={18} color="action">
-											heroicons-outline:chevron-right
-										</FuseSvgIcon>
-									</Box>
-								))}
+									);
+								})}
 								{!expiringLoading && expiring.length === 0 && (
 									<Typography variant="body2" color="text.secondary">
 										No products expiring soon.
