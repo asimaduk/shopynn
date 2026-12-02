@@ -34,7 +34,7 @@ function SuppliersTable({ data: suppliers, isLoading }: SuppliersTableProps) {
 			},
 			{
 				accessorKey: 'manager',
-				header: 'Manager',
+				header: 'Supplier contact',
 				accessorFn: (row) => row.manager
 			},
 			{

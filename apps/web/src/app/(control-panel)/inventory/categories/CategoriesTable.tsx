@@ -159,7 +159,7 @@ function CategoriesTable({ data: categories, isLoading }: CategoriesTableProps) 
 				initialState={{
 					density: 'compact',
 					showColumnFilters: false,
-					showGlobalFilter: true,
+					showGlobalFilter: true
 				}}
 				enableRowSelection={false}
 				renderRowActionMenuItems={({ closeMenu, row, table }) => {

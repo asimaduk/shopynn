@@ -37,6 +37,9 @@ const extractServerErrorMessage = (error) => {
     const responseData = error?.response?.data;
 
     if (typeof responseData === 'string' && responseData.trim()) {
+        if (/^\s*<!doctype\s+html|^\s*<html[\s>]/i.test(responseData)) {
+            return error?.message || 'An unexpected error occurred.';
+        }
         return responseData;
     }
 
@@ -135,7 +138,8 @@ axios.interceptors.request.use(
             ...config.headers,
         };
 
-        if (!url.includes(appconfig.BASE_API)) {
+        const isAbsoluteUrl = /^https?:\/\//i.test(url);
+        if (!isAbsoluteUrl && !url.includes(appconfig.BASE_API)) {
             config.url = `${appconfig.BASE_API}${url.startsWith('/') ? url : `/${url}`}`;
         }
 

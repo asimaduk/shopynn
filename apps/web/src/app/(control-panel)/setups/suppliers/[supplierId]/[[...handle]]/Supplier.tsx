@@ -24,7 +24,7 @@ import SupplierModel from '../../models/SupplierModel';
 
 const schema = z.object({
 	name: z.string().min(1, 'Name is required'),
-	manager: z.string().min(2, 'Manager / contact must be at least 2 characters'),
+	manager: z.string().min(2, 'Supplier contact must be at least 2 characters'),
 	phone: z
 		.string()
 		.min(1, 'Phone is required')

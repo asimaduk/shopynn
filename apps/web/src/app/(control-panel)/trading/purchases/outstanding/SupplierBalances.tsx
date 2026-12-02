@@ -92,6 +92,7 @@ function SupplierBalancesPage() {
 					<div className="flex flex-auto flex-col min-h-0">
 						{showingSuppliers ? (
 							<SupplierBalancesTable
+								key="supplier"
 								mode="supplier"
 								data={suppliers}
 								isLoading={busy}
@@ -99,6 +100,7 @@ function SupplierBalancesPage() {
 							/>
 						) : (
 							<SupplierBalancesTable
+								key="purchases"
 								mode="purchases"
 								data={items}
 								isLoading={busy}

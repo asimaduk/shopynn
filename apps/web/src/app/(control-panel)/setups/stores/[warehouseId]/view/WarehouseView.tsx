@@ -256,7 +256,7 @@ export default function WarehouseView() {
 											{title}
 										</Typography>
 										<Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-											Store / warehouse details
+											Store details
 										</Typography>
 										{refCode ? (
 											<Chip
@@ -303,7 +303,7 @@ export default function WarehouseView() {
 											{title}
 										</Typography>
 									</ProfileField>
-									<ProfileField icon="heroicons-outline:user" label="Manager">
+									<ProfileField icon="heroicons-outline:user" label="Store manager">
 										<Typography variant="body1" fontWeight={600}>
 											{display(warehouse, 'manager')}
 										</Typography>

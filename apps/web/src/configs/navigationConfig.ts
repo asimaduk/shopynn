@@ -6,7 +6,7 @@ i18n.addResourceBundle('en', 'navigation', en);
 
 /**
  * Sidebar navigation – workflow-first for shop owners:
- * Dashboard → Trading → Inventory → People → Expenses → Setups → Admin → Platform
+ * Dashboard → Sales → Purchases → Inventory → People → Expenses → Setups → Admin → Shops → Outreach
  */
 const navigationConfig: FuseNavItemType[] = [
 	{
@@ -45,12 +45,11 @@ const navigationConfig: FuseNavItemType[] = [
 	},
 	{
 		id: 'trading',
-		title: 'Trading',
-		subtitle: 'Sales, purchases & orders',
+		title: 'Sales',
+		subtitle: 'Sales, returns & payments',
 		type: 'group',
 		icon: 'heroicons-outline:shopping-cart',
 		children: [
-			// —— Sales ——
 			{
 				id: 'trading.new-sale',
 				title: 'New sale',
@@ -115,8 +114,16 @@ const navigationConfig: FuseNavItemType[] = [
 				url: '/trading/pos-sale-payments',
 				requiredPermissions: ['sales.view'],
 				requiredFeatures: ['sales.view']
-			},
-			// —— Purchases ——
+			}
+		]
+	},
+	{
+		id: 'purchases',
+		title: 'Purchases',
+		subtitle: 'Purchases & online orders',
+		type: 'group',
+		icon: 'heroicons-outline:arrow-down-tray',
+		children: [
 			{
 				id: 'trading.new-purchase',
 				title: 'New purchase',
@@ -394,13 +401,11 @@ const navigationConfig: FuseNavItemType[] = [
 	},
 	{
 		id: 'platform',
-		title: 'Platform',
-		subtitle: 'Shops, billing & outreach',
+		title: 'Shops',
+		subtitle: 'Shops, plans & fees',
 		type: 'group',
 		icon: 'heroicons-outline:building-office-2',
-		requiredPermissions: ['tenants.directory.view', 'merchants.view', 'merchants.operate', 'newsletter.subscribers.view', 'newsletter.campaigns.view', 'contact_requests.view', 'site_chat.sessions.view', 'broadcasts.send'],
 		children: [
-			// —— Channel & shops ——
 			{
 				id: 'platform.merchants',
 				title: 'Agents',
@@ -474,8 +479,25 @@ const navigationConfig: FuseNavItemType[] = [
 				url: '/tenants-directory/mobile-app-versions',
 				requiredPermissions: ['tenants.directory.view'],
 				requiredFeatures: ['tenants.directory.view']
+			}
+		]
+	},
+	{
+		id: 'outreach',
+		title: 'Outreach',
+		subtitle: 'Articles, newsletters & inbox',
+		type: 'group',
+		icon: 'heroicons-outline:megaphone',
+		children: [
+			{
+				id: 'platform.articles',
+				title: 'Articles',
+				type: 'item',
+				icon: 'heroicons-outline:document-text',
+				url: '/marketing/articles',
+				requiredPermissions: ['tenants.directory.view'],
+				requiredFeatures: ['tenants.directory.view']
 			},
-			// —— Outreach & inbox ——
 			{
 				id: 'platform.announcements',
 				title: 'Announcements',

@@ -293,11 +293,11 @@ const EditWarehouse = ({ navigation, route }) => {
                         {/* Manager (optional) */}
                         <View style={[styles.viewContainer, { marginTop: 15, backgroundColor: colors.surface }]}>
                             <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
-                                <AppText label="Manager" style={{ marginBottom: 0 }} color={colors.text} />
+                                <AppText label="Store manager" style={{ marginBottom: 0 }} color={colors.text} />
                                 <AppText label=" (optional)" color={colors.textTertiary} fontSize={12} />
                             </View>
                             <TextInput
-                                placeholder="Manager or contact name"
+                                placeholder="Store manager name"
                                 placeholderTextColor={colors.placeholder}
                                 value={formData.manager}
                                 onChangeText={(text) => updateFormData('manager', text)}
@@ -325,7 +325,7 @@ const EditWarehouse = ({ navigation, route }) => {
                                             <AppText label="No location selected" fontSize={12} color={colors.textTertiary} style={{ marginTop: 4, fontStyle: 'italic' }} />
                                         )}
                                         {formData.manager.trim() ? (
-                                            <AppText label={`Manager: ${formData.manager.trim()}`} fontSize={12} color={colors.textSecondary} style={{ marginTop: 2 }} />
+                                            <AppText label={`Store manager: ${formData.manager.trim()}`} fontSize={12} color={colors.textSecondary} style={{ marginTop: 2 }} />
                                         ) : null}
                                     </View>
                                 </View>

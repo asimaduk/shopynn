@@ -52,7 +52,7 @@ function WarehouseHeader({ locations = [], updateProcessing, blockCreate = false
 
 	const { name } = watch() as Warehouse;
 	const title = (name != null ? String(name) : '').trim();
-	const displayTitle = title || (isNew ? 'New warehouse' : 'Warehouse');
+	const displayTitle = title || (isNew ? 'New store' : 'Store');
 
 	function attachLocationId(payload: Record<string, unknown>) {
 		const locName = typeof payload.location === 'string' ? payload.location.trim() : '';
@@ -148,7 +148,7 @@ function WarehouseHeader({ locations = [], updateProcessing, blockCreate = false
 							{displayTitle}
 						</Typography>
 						<Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-							{isNew ? 'Create a warehouse / branch' : 'Edit warehouse details'}
+							{isNew ? 'Create a store' : 'Edit store details'}
 						</Typography>
 					</Box>
 				</motion.div>
@@ -166,7 +166,7 @@ function WarehouseHeader({ locations = [], updateProcessing, blockCreate = false
 						sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}
 						startIcon={<FuseSvgIcon size={18}>heroicons-outline:arrow-left</FuseSvgIcon>}
 					>
-						Warehouses
+						Stores
 					</Button>
 					{!isNew ? (
 						<Button
@@ -190,7 +190,7 @@ function WarehouseHeader({ locations = [], updateProcessing, blockCreate = false
 							sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}
 							startIcon={<FuseSvgIcon size={18}>heroicons-outline:plus</FuseSvgIcon>}
 						>
-							Create warehouse
+							Create store
 						</Button>
 					) : (
 						<Button

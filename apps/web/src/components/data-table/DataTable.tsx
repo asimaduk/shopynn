@@ -11,6 +11,36 @@ const WIDE_COLUMN_PINNING = {
 	right: ['mrt-row-actions']
 };
 
+/** Display columns drop bottom padding, so a pinned "Actions" label sat above the other headers. */
+const ACTIONS_COLUMN_DEF = {
+	header: 'Actions',
+	size: 120,
+	grow: false,
+	muiTableHeadCellProps: {
+		align: 'center' as const,
+		sx: {
+			pb: '0.4rem',
+			verticalAlign: 'middle',
+			'& .Mui-TableHeadCell-Content': {
+				justifyContent: 'center',
+				alignItems: 'center',
+				minHeight: 24
+			},
+			'& .Mui-TableHeadCell-Content-Labels': {
+				flex: '0 1 auto',
+				justifyContent: 'center'
+			}
+		}
+	},
+	muiTableBodyCellProps: {
+		align: 'center' as const,
+		sx: {
+			justifyContent: 'center',
+			textAlign: 'center'
+		}
+	}
+};
+
 const tableIcons: Partial<MRT_Icons> = {
 	ArrowDownwardIcon: (props) => (
 		<FuseSvgIcon
@@ -91,6 +121,7 @@ function DataTable<TData>(props: MaterialReactTableProps<TData>) {
 					showGlobalFilter: true,
 					columnPinning: isNarrow ? NARROW_COLUMN_PINNING : WIDE_COLUMN_PINNING,
 					pagination: {
+						pageIndex: 0,
 						pageSize: 15
 					},
 					enableFullScreenToggle: false
@@ -102,6 +133,10 @@ function DataTable<TData>(props: MaterialReactTableProps<TData>) {
 				enableColumnPinning: !isNarrow,
 				enableFacetedValues: true,
 				enableRowActions: true,
+				positionActionsColumn: 'last',
+				displayColumnDefOptions: {
+					'mrt-row-actions': ACTIONS_COLUMN_DEF
+				},
 				enableRowSelection: true,
 				muiBottomToolbarProps: {
 					className: 'flex items-center min-h-14 h-14'

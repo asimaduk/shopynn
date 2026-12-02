@@ -81,11 +81,7 @@ function TransfersTable({ transfers }) {
 				initialState={{
 					density: 'compact',
 					showColumnFilters: false,
-					showGlobalFilter: true,
-					columnPinning: {
-						left: ['mrt-row-expand', 'mrt-row-select'],
-						right: ['mrt-row-actions']
-					},
+					showGlobalFilter: true
 				}}
 				enableRowSelection={false}
 				renderRowActionMenuItems={({ closeMenu, row, table }) => [

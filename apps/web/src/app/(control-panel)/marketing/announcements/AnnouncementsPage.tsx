@@ -22,12 +22,14 @@ import {
 	useGetPlatformAnnouncementsQuery,
 	useUpdatePlatformAnnouncementMutation,
 	useUploadPlatformAnnouncementImageMutation,
+	useGetPlatformArticlesQuery,
 	type PlatformAnnouncement,
 	type PlatformAnnouncementInput
 } from '../MarketingApi';
 import {
 	ANNOUNCEMENT_IMAGE_SPECS,
 	type AnnouncementImageTarget,
+	formatAllowedSpecs,
 	validateAnnouncementImage
 } from './announcementImageSpecs';
 
@@ -96,7 +98,15 @@ function AnnouncementImageField({
 				{target === 'web' ? 'Web image' : 'Mobile image'}
 			</Typography>
 			<Typography variant="caption" color="text.secondary">
-				Required size: <strong>{spec.label}</strong> ({spec.aspect}). JPEG, PNG, or WebP.
+				{target === 'web' ? (
+					<>
+						Required size: <strong>{spec.label}</strong> ({spec.aspect}). JPEG, PNG, or WebP.
+					</>
+				) : (
+					<>
+						Accepted sizes: <strong>{formatAllowedSpecs('mobile')}</strong>. JPEG, PNG, or WebP.
+					</>
+				)}
 			</Typography>
 			<Box className="flex flex-wrap items-center gap-2">
 				<Button variant="outlined" size="small" component="label" disabled={uploading}>
@@ -154,7 +164,7 @@ function AnnouncementImageField({
 						border: 1,
 						borderColor: 'divider',
 						objectFit: 'cover',
-						aspectRatio: `${spec.width} / ${spec.height}`
+						...(target === 'web' ? { aspectRatio: `${spec.width} / ${spec.height}` } : { height: 'auto' })
 					}}
 				/>
 			) : null}
@@ -173,6 +183,8 @@ function AnnouncementsPageContent() {
 
 	const rows = useMemo(() => data?.announcements ?? [], [data]);
 	const saving = creating || updating;
+	const { data: articlesData } = useGetPlatformArticlesQuery({ status: 'published' });
+	const publishedArticles = useMemo(() => articlesData?.articles ?? [], [articlesData]);
 
 	const setField = <K extends keyof FormState>(key: K, value: FormState[K]) => {
 		setForm((prev) => ({ ...prev, [key]: value }));
@@ -331,15 +343,39 @@ function AnnouncementsPageContent() {
 								fullWidth
 								value={form.cta_label}
 								onChange={(e) => setField('cta_label', e.target.value)}
-								placeholder="Learn more"
+								placeholder="Read the article"
 							/>
+							<TextField
+								select
+								label="Link to an article"
+								size="small"
+								fullWidth
+								value={
+									publishedArticles.find((a) => form.cta_url === `/articles/${a.slug}`)
+										?.slug || ''
+								}
+								onChange={(e) => {
+									const slug = e.target.value;
+									setField('cta_url', slug ? `/articles/${slug}` : '');
+									if (slug && !form.cta_label.trim()) setField('cta_label', 'Read more');
+								}}
+							>
+								<MenuItem value="">No article</MenuItem>
+								{publishedArticles.map((a) => (
+									<MenuItem key={a.id} value={a.slug}>
+										{a.title}
+									</MenuItem>
+								))}
+							</TextField>
 							<TextField
 								label="CTA URL"
 								size="small"
 								fullWidth
+								className="sm:col-span-2"
 								value={form.cta_url}
 								onChange={(e) => setField('cta_url', e.target.value)}
-								placeholder="https://…"
+								placeholder="https://… or /articles/your-slug"
+								helperText="Pick an article above, or paste any URL."
 							/>
 						</Box>
 						<Box className="grid gap-2 sm:grid-cols-2">

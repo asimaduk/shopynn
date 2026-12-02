@@ -134,7 +134,7 @@ function UsersTab() {
 					initialState={{
 						density: 'compact',
 						showColumnFilters: false,
-						showGlobalFilter: true,
+						showGlobalFilter: true
 					}}
 					state={{ isLoading }}
 					enableRowSelection={false}

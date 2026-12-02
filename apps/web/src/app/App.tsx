@@ -4,13 +4,13 @@ import { SnackbarProvider } from 'notistack';
 import { useMemo } from 'react';
 // import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFnsV3';
 // import { enUS } from 'date-fns/locale/en-US';
-import { LocalizationProvider } from '@mui/x-date-pickers-pro/LocalizationProvider';
+import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { Provider } from 'react-redux';
 import ErrorBoundary from '@fuse/utils/ErrorBoundary';
 import AppContext from 'src/contexts/AppContext';
 import { Toaster } from 'react-hot-toast';
 import { PersistGate } from 'redux-persist/integration/react';
-import { AdapterDayjs } from '@mui/x-date-pickers-pro/AdapterDayjs';
+import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 
 import { FuseSettingsProvider } from '@fuse/core/FuseSettings/FuseSettingsProvider';
 import { I18nProvider } from '@i18n/I18nProvider';

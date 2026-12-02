@@ -337,38 +337,67 @@ function AnalyticsDashboardApp() {
 								/>
 							</Box>
 							<div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
-								<Box className="flex items-center justify-between gap-3 rounded-lg border border-divider p-3">
-									<Box>
-										<Typography className="font-medium">Pending sales</Typography>
-										<Typography variant="body2" color="text.secondary">
-											{pendingSalesCount === 1
-												? '1 draft waiting to upload'
-												: `${pendingSalesCount} drafts waiting to upload`}
-										</Typography>
+								<Box
+									className="flex flex-col rounded-xl p-4"
+									sx={{ bgcolor: 'action.hover' }}
+								>
+									<Box className="flex items-start justify-between gap-3">
+										<Box>
+											<Typography className="text-3xl font-semibold leading-none">
+												{pendingSalesCount}
+											</Typography>
+											<Typography className="mt-2 font-medium">Pending sales</Typography>
+											<Typography variant="body2" color="text.secondary">
+												Drafts waiting to upload
+											</Typography>
+										</Box>
+										<FuseSvgIcon size={22} color="action">
+											heroicons-outline:clock
+										</FuseSvgIcon>
 									</Box>
-									<Button component={Link} href="/trading/pending" size="small" variant="outlined">
-										Open
+									<Button
+										component={Link}
+										href="/trading/pending"
+										variant={pendingSalesCount > 0 ? 'contained' : 'outlined'}
+										color={pendingSalesCount > 0 ? 'warning' : 'inherit'}
+										size="small"
+										className="mt-4 self-start normal-case"
+										sx={{ textTransform: 'none', borderRadius: 999 }}
+										endIcon={<FuseSvgIcon size={16}>heroicons-outline:arrow-right</FuseSvgIcon>}
+									>
+										View drafts
 									</Button>
 								</Box>
-								<Box className="flex items-center justify-between gap-3 rounded-lg border border-divider p-3">
-									<Box>
-										<Typography className="font-medium">Pending MoMo</Typography>
-										<Typography variant="body2" color="text.secondary">
-											{canViewPendingMomo
-												? pendingMomoCount === 1
-													? '1 payment parked'
-													: `${pendingMomoCount} payments parked`
-												: 'Not available on your role'}
-										</Typography>
+								<Box
+									className="flex flex-col rounded-xl p-4"
+									sx={{ bgcolor: 'action.hover' }}
+								>
+									<Box className="flex items-start justify-between gap-3">
+										<Box>
+											<Typography className="text-3xl font-semibold leading-none">
+												{canViewPendingMomo ? pendingMomoCount : '—'}
+											</Typography>
+											<Typography className="mt-2 font-medium">Pending MoMo</Typography>
+											<Typography variant="body2" color="text.secondary">
+												{canViewPendingMomo ? 'Payments parked at the till' : 'Not available on your role'}
+											</Typography>
+										</Box>
+										<FuseSvgIcon size={22} color="action">
+											heroicons-outline:device-phone-mobile
+										</FuseSvgIcon>
 									</Box>
 									{canViewPendingMomo ? (
 										<Button
 											component={Link}
 											href="/trading/pos-momo-payments"
+											variant={pendingMomoCount > 0 ? 'contained' : 'outlined'}
+											color={pendingMomoCount > 0 ? 'warning' : 'inherit'}
 											size="small"
-											variant="outlined"
+											className="mt-4 self-start normal-case"
+											sx={{ textTransform: 'none', borderRadius: 999 }}
+											endIcon={<FuseSvgIcon size={16}>heroicons-outline:arrow-right</FuseSvgIcon>}
 										>
-											Open
+											View payments
 										</Button>
 									) : null}
 								</Box>

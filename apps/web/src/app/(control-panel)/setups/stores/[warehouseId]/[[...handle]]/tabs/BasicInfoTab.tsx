@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import TextField from '@mui/material/TextField';
 import Paper from '@mui/material/Paper';
 import Box from '@mui/material/Box';
@@ -6,13 +6,18 @@ import Typography from '@mui/material/Typography';
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import Autocomplete from '@mui/material/Autocomplete';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
 import IconButton from '@mui/material/IconButton';
 import InputAdornment from '@mui/material/InputAdornment';
 import Tooltip from '@mui/material/Tooltip';
 import { alpha } from '@mui/material/styles';
 import { Controller, useFormContext } from 'react-hook-form';
 import FuseSvgIcon from '@fuse/core/FuseSvgIcon';
-import type { Location } from '../../../../locations/LocationApi';
+import { useCreateLocationMutation, useGetLocationsQuery, type Location } from '../../../../locations/LocationApi';
+import toast from 'react-hot-toast';
 import FormControl from '@mui/material/FormControl';
 import InputLabel from '@mui/material/InputLabel';
 import MenuItem from '@mui/material/MenuItem';
@@ -97,6 +102,10 @@ function BasicInfoTab({ locations = [] }: BasicInfoTabProps) {
 	const { control, formState, setValue, watch } = methods;
 	const { errors } = formState;
 	const warehouseName = watch('name');
+	const [addLocationOpen, setAddLocationOpen] = useState(false);
+	const [newLocationName, setNewLocationName] = useState('');
+	const [createLocation, { isLoading: creatingLocation }] = useCreateLocationMutation();
+	const { refetch: refetchLocations } = useGetLocationsQuery(null);
 	const { data: authUser } = useUser();
 	const canCustomerSignupCodes = canManageCustomerSignupCodes(authUser);
 	const canUpgrade = canManageSubscription(authUser);
@@ -107,8 +116,36 @@ function BasicInfoTab({ locations = [] }: BasicInfoTabProps) {
 
 	const locationOptions = locations.map((l) => (l.name != null ? String(l.name) : '')).filter(Boolean);
 
+	async function handleAddLocation() {
+		const name = newLocationName.trim();
+		if (!name || creatingLocation) return;
+		const existing = locationOptions.find((option) => option.toLowerCase() === name.toLowerCase());
+		if (existing) {
+			setValue('location', existing, { shouldDirty: true, shouldValidate: true });
+			setAddLocationOpen(false);
+			return;
+		}
+		try {
+			const created = await createLocation({ name, manager: '', phone: '', address: '', notes: '' }).unwrap();
+			if (!created?.id) {
+				toast.error('Could not add location.');
+				return;
+			}
+			await refetchLocations();
+			setValue('location', name, { shouldDirty: true, shouldValidate: true });
+			setAddLocationOpen(false);
+			toast.success('Location added');
+		} catch (err) {
+			const msg =
+				(err as { data?: { message?: string } })?.data?.message ||
+				(err as Error)?.message ||
+				'Could not add location.';
+			toast.error(msg);
+		}
+	}
+
 	return (
-		<SectionCard title="Warehouse details" icon="heroicons-outline:building-storefront">
+		<SectionCard title="Store details" icon="heroicons-outline:building-storefront">
 			<Box
 				component="div"
 				sx={{
@@ -134,7 +171,7 @@ function BasicInfoTab({ locations = [] }: BasicInfoTabProps) {
 							{...field}
 							value={field.value ?? ''}
 							required
-							label="Warehouse name"
+							label="Store name"
 							autoFocus
 							id="name"
 							variant="outlined"
@@ -154,7 +191,7 @@ function BasicInfoTab({ locations = [] }: BasicInfoTabProps) {
 							{...field}
 							value={field.value ?? ''}
 							required
-							label="Manager / contact"
+							label="Store manager"
 							id="manager"
 							variant="outlined"
 							fullWidth
@@ -172,14 +209,17 @@ function BasicInfoTab({ locations = [] }: BasicInfoTabProps) {
 						<TextField
 							{...field}
 							value={field.value ?? ''}
+							onChange={(e) => field.onChange(e.target.value.replace(/\D/g, '').slice(0, 10))}
 							required
 							label="Phone"
 							id="phone"
+							type="tel"
 							variant="outlined"
 							fullWidth
 							sx={textFieldSx}
 							error={!!errors.phone}
-							helperText={errors?.phone?.message as string}
+							helperText={(errors?.phone?.message as string) || '10 digits'}
+							inputProps={{ inputMode: 'numeric', pattern: '[0-9]*', maxLength: 10, autoComplete: 'tel' }}
 						/>
 					)}
 				/>
@@ -219,36 +259,70 @@ function BasicInfoTab({ locations = [] }: BasicInfoTabProps) {
 					render={({ field: { onChange, value, ref } }) => {
 						const strValue = typeof value === 'string' ? value : value != null ? String(value) : '';
 						return (
-							<Autocomplete
-								fullWidth
-								freeSolo
-								options={locationOptions}
-								value={strValue}
-								inputValue={strValue}
-								onChange={(_, newValue) => {
-									onChange(newValue ?? '');
-								}}
-								onInputChange={(_, inputValue) => {
-									onChange(inputValue);
-								}}
-								renderInput={(params) => (
-									<TextField
-										{...params}
-										inputRef={ref}
-										label="Location (city / town)"
-										placeholder="Select or type a location name"
-										variant="outlined"
-										required
-										error={!!errors.location}
-										helperText={
-											(errors?.location?.message as string) ||
-											'Choose from existing locations or type a name'
-										}
-										sx={textFieldSx}
-										InputLabelProps={{ shrink: true }}
-									/>
-								)}
-							/>
+							<Box sx={{ display: 'flex', gap: 1, alignItems: 'flex-start' }}>
+								<Autocomplete
+									fullWidth
+									freeSolo
+									options={locationOptions}
+									value={strValue}
+									inputValue={strValue}
+									onChange={(_, newValue) => {
+										onChange(newValue ?? '');
+									}}
+									onInputChange={(_, inputValue) => {
+										onChange(inputValue);
+									}}
+									renderInput={(params) => (
+										<TextField
+											{...params}
+											inputRef={ref}
+											label="Location (city / town)"
+											placeholder="Select or type a location name"
+											variant="outlined"
+											required
+											error={!!errors.location}
+											helperText={
+												(errors?.location?.message as string) ||
+												'Choose from existing locations or type a name'
+											}
+											sx={{
+												...textFieldSx,
+												'& .MuiOutlinedInput-root': {
+													borderRadius: 2,
+													height: 36,
+													minHeight: 36,
+													py: 0,
+													alignItems: 'center'
+												},
+												'& .MuiAutocomplete-input': {
+													padding: '0 4px !important'
+												}
+											}}
+											InputLabelProps={{ shrink: true }}
+										/>
+									)}
+								/>
+								<Tooltip title="Add location">
+									<IconButton
+										aria-label="Add location"
+										color="primary"
+										onClick={() => {
+											setNewLocationName('');
+											setAddLocationOpen(true);
+										}}
+										sx={{
+											mt: 0,
+											height: 36,
+											width: 36,
+											border: '1px solid',
+											borderColor: 'divider',
+											borderRadius: 2
+										}}
+									>
+										<FuseSvgIcon>heroicons-outline:plus</FuseSvgIcon>
+									</IconButton>
+								</Tooltip>
+							</Box>
 						);
 					}}
 				/>
@@ -257,7 +331,18 @@ function BasicInfoTab({ locations = [] }: BasicInfoTabProps) {
 					name="printer_type"
 					control={control}
 					render={({ field }) => (
-						<FormControl fullWidth sx={textFieldSx} error={!!errors.printer_type}>
+						<FormControl
+							fullWidth
+							sx={{
+								...textFieldSx,
+								'& .MuiOutlinedInput-root': {
+									borderRadius: 2,
+									height: 36,
+									minHeight: 36
+								}
+							}}
+							error={!!errors.printer_type}
+						>
 							<InputLabel id="printer_type-label">Label / receipt printer</InputLabel>
 							<Select
 								{...field}
@@ -451,6 +536,38 @@ function BasicInfoTab({ locations = [] }: BasicInfoTabProps) {
 				)}
 			/>
 			</Box>
+			<Dialog open={addLocationOpen} onClose={() => !creatingLocation && setAddLocationOpen(false)} fullWidth maxWidth="xs">
+				<DialogTitle>New location</DialogTitle>
+				<DialogContent>
+					<TextField
+						autoFocus
+						margin="dense"
+						label="Location name"
+						fullWidth
+						value={newLocationName}
+						onChange={(e) => setNewLocationName(e.target.value)}
+						onKeyDown={(e) => {
+							if (e.key === 'Enter') {
+								e.preventDefault();
+								void handleAddLocation();
+							}
+						}}
+						placeholder="City or town"
+					/>
+				</DialogContent>
+				<DialogActions>
+					<Button onClick={() => setAddLocationOpen(false)} disabled={creatingLocation}>
+						Cancel
+					</Button>
+					<Button
+						variant="contained"
+						onClick={() => void handleAddLocation()}
+						disabled={!newLocationName.trim() || creatingLocation}
+					>
+						Add
+					</Button>
+				</DialogActions>
+			</Dialog>
 		</SectionCard>
 	);
 }

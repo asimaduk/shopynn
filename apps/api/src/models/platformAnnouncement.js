@@ -4,8 +4,17 @@ import { v4 as uuidv4 } from "uuid";
 /** Client + admin upload targets (exact pixels; UI allows ±2px). */
 export const ANNOUNCEMENT_IMAGE_SPECS = {
     web: { width: 1200, height: 480, label: "1200 × 480 px", aspect: "2.5:1" },
-    // Taller portrait hero to match carrier-style promo cards (closer to ~4:5 than 4:3).
-    mobile: { width: 1200, height: 1500, label: "1200 × 1500 px", aspect: "4:5" },
+    // Primary portrait hero (~4:5) plus 4:3 and 16:9 alternatives for mobile promos.
+    mobile: {
+        width: 1200,
+        height: 1500,
+        label: "1200 × 1500 px",
+        aspect: "4:5",
+        alternatives: [
+            { width: 1200, height: 900, label: "1200 × 900 px", aspect: "4:3" },
+            { width: 1200, height: 675, label: "1200 × 675 px", aspect: "16:9" },
+        ],
+    },
 };
 
 const SEVERITIES = new Set(["info", "critical"]);

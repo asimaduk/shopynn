@@ -84,7 +84,7 @@ function BasicInfoTab() {
 							{...field}
 							value={field.value ?? ''}
 							required
-							label="Manager / contact"
+							label="Location manager"
 							id="manager"
 							variant="outlined"
 							fullWidth

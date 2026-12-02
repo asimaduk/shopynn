@@ -62,7 +62,7 @@ function WarehousesTable({ data: warehouses, isLoading }: WarehousesTableProps) 
 			},
 			{
 				accessorKey: 'manager',
-				header: 'Manager',
+				header: 'Store manager',
 				accessorFn: (row) => row.manager ?? 'N/A',
 				Cell: ({ row }) => (
 					<div className="flex flex-wrap space-x-0.5">
@@ -141,7 +141,9 @@ function WarehousesTable({ data: warehouses, isLoading }: WarehousesTableProps) 
 				data={warehouses}
 				columns={columns}
 				state={{ isLoading }}
-				initialState={{ density: 'compact' }}
+				initialState={{
+					density: 'compact'
+				}}
 				enableRowSelection={false}
 				globalFilterFn="contains"
 				renderRowActionMenuItems={({ closeMenu, row }) => [

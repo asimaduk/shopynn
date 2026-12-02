@@ -92,6 +92,7 @@ function OutstandingBalancesPage() {
 					<div className="flex flex-auto flex-col min-h-0">
 						{showingCustomers ? (
 							<OutstandingBalancesTable
+								key="customer"
 								mode="customer"
 								data={customers}
 								isLoading={busy}
@@ -99,6 +100,7 @@ function OutstandingBalancesPage() {
 							/>
 						) : (
 							<OutstandingBalancesTable
+								key="sales"
 								mode="sales"
 								data={items}
 								isLoading={busy}

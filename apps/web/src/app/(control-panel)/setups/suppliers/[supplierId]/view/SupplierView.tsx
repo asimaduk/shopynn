@@ -293,7 +293,7 @@ export default function SupplierView() {
 											{title}
 										</Typography>
 									</ProfileField>
-									<ProfileField icon="heroicons-outline:user" label="Manager">
+									<ProfileField icon="heroicons-outline:user" label="Supplier contact">
 										<Typography variant="body1" fontWeight={600}>
 											{display(supplier, 'manager')}
 										</Typography>

@@ -60,7 +60,7 @@ function LocationsTable({ data: locations, isLoading }: LocationsTableProps) {
 			},
 			{
 				accessorKey: 'manager',
-				header: 'Manager',
+				header: 'Location manager',
 				Cell: ({ row }) => (
 					<div className="flex flex-wrap space-x-0.5">
 						<span>{(row.original as any)?.manager ?? ''}</span>
@@ -120,7 +120,9 @@ function LocationsTable({ data: locations, isLoading }: LocationsTableProps) {
 				data={locations ?? []}
 				columns={columns}
 				state={{ isLoading }}
-				initialState={{ density: 'compact' }}
+				initialState={{
+					density: 'compact'
+				}}
 				enableRowSelection={false}
 				globalFilterFn="contains"
 				renderRowActionMenuItems={({ closeMenu, row, table }) => [

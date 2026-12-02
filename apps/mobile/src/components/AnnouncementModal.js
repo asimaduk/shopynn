@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
     Image,
     Linking,
@@ -31,6 +31,11 @@ const AnnouncementModal = ({
 }) => {
     const { colors } = useTheme();
     const insets = useSafeAreaInsets();
+    const [heroAspectRatio, setHeroAspectRatio] = useState(1200 / 1500);
+
+    useEffect(() => {
+        setHeroAspectRatio(1200 / 1500);
+    }, [imageUri]);
 
     if (!visible) return null;
 
@@ -96,7 +101,19 @@ const AnnouncementModal = ({
                 </View>
 
                 {imageUri ? (
-                    <Image source={{ uri: imageUri }} style={styles.hero} resizeMode="cover" />
+                    <Image
+                        source={{ uri: imageUri }}
+                        style={[styles.hero, { aspectRatio: heroAspectRatio }]}
+                        resizeMode="cover"
+                        onLoad={(e) => {
+                            const w = e?.nativeEvent?.source?.width;
+                            const h = e?.nativeEvent?.source?.height;
+                            if (w > 0 && h > 0) {
+                                const clamped = Math.min(2, Math.max(0.75, w / h));
+                                setHeroAspectRatio(clamped);
+                            }
+                        }}
+                    />
                 ) : null}
 
                 <View style={styles.actions}>
@@ -189,7 +206,6 @@ const styles = StyleSheet.create({
     },
     hero: {
         width: '100%',
-        aspectRatio: 1200 / 1500,
         backgroundColor: '#e5e7eb',
     },
     actions: {

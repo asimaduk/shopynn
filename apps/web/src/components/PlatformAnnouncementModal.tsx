@@ -127,8 +127,8 @@ export default function PlatformAnnouncementModal() {
 						variant="contained"
 						color="secondary"
 						href={active.cta_url}
-						target="_blank"
-						rel="noopener noreferrer"
+						target={/^https?:\/\//i.test(active.cta_url) ? '_blank' : undefined}
+						rel={/^https?:\/\//i.test(active.cta_url) ? 'noopener noreferrer' : undefined}
 						onClick={close}
 						sx={{ borderRadius: 999, py: 1.1, fontWeight: 700 }}
 					>

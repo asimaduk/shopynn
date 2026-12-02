@@ -27,8 +27,8 @@ import useUser from '@auth/useUser';
 
 const schema = z.object({
 	name: z.string().min(1, 'Name is required'),
-	manager: z.string().min(2, 'Manager / contact must be at least 2 characters'),
-	phone: z.string().min(1, 'Phone is required'),
+	manager: z.string().min(2, 'Store manager must be at least 2 characters'),
+	phone: z.string().regex(/^\d{10}$/, 'Enter a 10-digit phone number'),
 	address: z.string().min(1, 'Address is required'),
 	location: z.string().min(1, 'Select or enter a location'),
 	notes: z.string().optional(),
@@ -60,7 +60,7 @@ function normalizeWarehouseForForm(warehouse: Record<string, unknown>) {
 		...warehouse,
 		name: warehouse.name != null ? String(warehouse.name) : '',
 		manager: warehouse.manager != null ? String(warehouse.manager) : '',
-		phone: warehouse.phone != null ? String(warehouse.phone) : '',
+		phone: warehouse.phone != null ? String(warehouse.phone).replace(/\D/g, '') : '',
 		address: warehouse.address != null ? String(warehouse.address) : '',
 		location: warehouse.location != null ? String(warehouse.location) : '',
 		printer_type: normalizeWarehousePrinterType(warehouse.printer_type),
@@ -95,7 +95,7 @@ function Warehouse() {
 		resolver: zodResolver(schema)
 	});
 
-	const { reset, watch } = methods;
+	const { reset, watch, trigger } = methods;
 	const form = watch();
 
 	useEffect(() => {
@@ -107,8 +107,9 @@ function Warehouse() {
 	useEffect(() => {
 		if (warehouse) {
 			reset(normalizeWarehouseForForm(warehouse as Record<string, unknown>));
+			void trigger('phone');
 		}
-	}, [warehouse, reset]);
+	}, [warehouse, reset, trigger]);
 
 	function updateProcessing(val: boolean) {
 		setProcessing(val);
@@ -130,10 +131,10 @@ function Warehouse() {
 						<FuseSvgIcon size={32}>heroicons-outline:exclamation-circle</FuseSvgIcon>
 					</Box>
 					<Typography variant="h6" fontWeight={700} gutterBottom>
-						Warehouse not found
+						Store not found
 					</Typography>
 					<Typography variant="body2" color="text.secondary" className="mb-6">
-						This warehouse may have been removed or the link is incorrect.
+						This store may have been removed or the link is incorrect.
 					</Typography>
 					<Button
 						variant="contained"
@@ -142,7 +143,7 @@ function Warehouse() {
 						to="/setups/stores"
 						startIcon={<FuseSvgIcon size={18}>heroicons-outline:arrow-left</FuseSvgIcon>}
 					>
-						Back to warehouses
+						Back to stores
 					</Button>
 				</Paper>
 			</Box>
@@ -182,8 +183,8 @@ function Warehouse() {
 
 						{isNew && blockCreateWarehouse && planUsage ? (
 							<Alert severity="warning" className="mb-4">
-								You are using {planUsage.warehouseCount} of {planUsage.maxWarehouses} warehouses allowed on
-								your {planUsage.tierDisplay ?? 'current'} plan. You cannot create another warehouse until
+								You are using {planUsage.warehouseCount} of {planUsage.maxWarehouses} stores allowed on
+								your {planUsage.tierDisplay ?? 'current'} plan. You cannot create another store until
 								you remove one or upgrade.
 							</Alert>
 						) : null}

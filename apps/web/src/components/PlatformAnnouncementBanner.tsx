@@ -88,8 +88,8 @@ export default function PlatformAnnouncementBanner() {
 							color="inherit"
 							size="small"
 							href={announcement.cta_url}
-							target="_blank"
-							rel="noopener noreferrer"
+							target={/^https?:\/\//i.test(announcement.cta_url) ? '_blank' : undefined}
+							rel={/^https?:\/\//i.test(announcement.cta_url) ? 'noopener noreferrer' : undefined}
 						>
 							{announcement.cta_label || 'Open'}
 						</Button>

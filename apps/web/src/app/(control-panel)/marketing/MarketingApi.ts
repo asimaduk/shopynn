@@ -7,7 +7,8 @@ export const marketingTagTypes = [
 	'siteChats',
 	'broadcastAudience',
 	'platformAnnouncements',
-	'activePlatformAnnouncements'
+	'activePlatformAnnouncements',
+	'platformArticles'
 ] as const;
 
 export type NewsletterSubscriber = {
@@ -124,6 +125,28 @@ export type BroadcastSendResult = {
 	email: BroadcastChannelResult;
 	sms: BroadcastChannelResult;
 	in_app: { created: number };
+};
+
+export type PlatformArticle = {
+	id: string;
+	slug: string;
+	title: string;
+	summary: string | null;
+	body: string;
+	cover_image_key: string | null;
+	status: 'draft' | 'published' | 'archived' | string;
+	published_at: string | null;
+	created_at: string;
+	updated_at: string;
+};
+
+export type PlatformArticleInput = {
+	title: string;
+	slug?: string | null;
+	summary?: string | null;
+	body: string;
+	cover_image_key?: string | null;
+	status?: 'draft' | 'published' | 'archived' | string;
 };
 
 export type AnnouncementImageSpec = {
@@ -379,6 +402,46 @@ const MarketingApi = api
 					method: 'POST',
 					body
 				})
+			}),
+			getPlatformArticles: build.query<{ articles: PlatformArticle[] }, { status?: string } | void>({
+				query: (arg) => ({
+					url: '/api/platform-articles',
+					params: arg && typeof arg === 'object' ? arg : undefined
+				}),
+				providesTags: ['platformArticles']
+			}),
+			createPlatformArticle: build.mutation<PlatformArticle, PlatformArticleInput>({
+				query: (body) => ({
+					url: '/api/platform-articles',
+					method: 'POST',
+					body
+				}),
+				invalidatesTags: ['platformArticles']
+			}),
+			updatePlatformArticle: build.mutation<
+				PlatformArticle,
+				{ id: string; body: Partial<PlatformArticleInput> }
+			>({
+				query: ({ id, body }) => ({
+					url: `/api/platform-articles/${id}`,
+					method: 'PUT',
+					body
+				}),
+				invalidatesTags: ['platformArticles']
+			}),
+			deletePlatformArticle: build.mutation<{ deleted: boolean }, string>({
+				query: (id) => ({
+					url: `/api/platform-articles/${id}`,
+					method: 'DELETE'
+				}),
+				invalidatesTags: ['platformArticles']
+			}),
+			uploadPlatformArticleImage: build.mutation<{ key: string }, FormData>({
+				query: (body) => ({
+					url: '/api/platform-articles/upload-image',
+					method: 'POST',
+					body
+				})
 			})
 		}),
 		overrideExisting: false
@@ -410,5 +473,10 @@ export const {
 	useGetActivePlatformAnnouncementsQuery,
 	useCreatePlatformAnnouncementMutation,
 	useUpdatePlatformAnnouncementMutation,
-	useUploadPlatformAnnouncementImageMutation
+	useUploadPlatformAnnouncementImageMutation,
+	useGetPlatformArticlesQuery,
+	useCreatePlatformArticleMutation,
+	useUpdatePlatformArticleMutation,
+	useDeletePlatformArticleMutation,
+	useUploadPlatformArticleImageMutation
 } = MarketingApi;
