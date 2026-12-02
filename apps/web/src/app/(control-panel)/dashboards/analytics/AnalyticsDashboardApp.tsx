@@ -75,6 +75,9 @@ function AnalyticsDashboardApp() {
 	const totalExpenses = Number(dash?.expenses?.totalAmount ?? 0);
 	const grossProfit = Number(dash?.profit?.grossProfit ?? 0);
 	const netProfit = Number(dash?.profit?.net ?? 0);
+	const monthPurchases = Number(dash?.purchases?.monthAmount ?? 0);
+	const monthExpenses = Number(dash?.expenses?.monthAmount ?? 0);
+	const monthNet = Number(dash?.profit?.monthNet ?? 0);
 
 	const stockValue = Number(dash?.stockValuation?.totalValue ?? 0);
 	const activeProducts = Number(dash?.products?.activeProducts ?? 0);
@@ -149,173 +152,282 @@ function AnalyticsDashboardApp() {
 			content={
 				<div className="w-full pt-4 sm:pt-6">
 					<div className="w-full px-6 md:px-8 pb-10 space-y-6">
-						{/* KPI cards */}
-						<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-							<Paper className="p-5 rounded-xl shadow-sm border-l-4 border-green-500">
-								<Box className="flex items-start justify-between gap-2">
-									<Box>
-										<Typography variant="caption" color="text.secondary">
-											Total Sales
+						{/* Performance */}
+						<Paper
+							elevation={0}
+							sx={{ border: 1, borderColor: 'divider', borderRadius: 2, overflow: 'hidden' }}
+						>
+							<Box className="flex items-baseline justify-between gap-3 px-5 py-3.5">
+								<Typography
+									sx={{
+										fontSize: 12,
+										fontWeight: 700,
+										letterSpacing: '0.08em',
+										textTransform: 'uppercase',
+										color: 'text.secondary'
+									}}
+								>
+									Performance
+								</Typography>
+								<Typography variant="caption" color="text.secondary">
+									All time
+								</Typography>
+							</Box>
+							<Box
+								sx={{
+									display: 'grid',
+									gap: '1px',
+									bgcolor: 'divider',
+									borderTop: 1,
+									borderColor: 'divider',
+									gridTemplateColumns: {
+										xs: '1fr',
+										sm: '1fr 1fr',
+										lg: `repeat(${showFinancials ? 4 : 1}, minmax(0, 1fr))`
+									}
+								}}
+							>
+								{[
+									{
+										label: 'Sales',
+										value: totalSales,
+										lines: [`This month ${formatGhsCurrency(monthSales, 2, 2)}`]
+									},
+									...(showFinancials
+										? [
+												{
+													label: 'Purchases',
+													value: totalPurchases,
+													lines: [`This month ${formatGhsCurrency(monthPurchases, 2, 2)}`]
+												},
+												{
+													label: 'Expenses',
+													value: totalExpenses,
+													lines: [`This month ${formatGhsCurrency(monthExpenses, 2, 2)}`]
+												},
+												{
+													label: 'Net profit',
+													value: netProfit,
+													lines: [
+														`Gross ${formatGhsCurrency(grossProfit, 2, 2)}`,
+														`This month ${formatGhsCurrency(monthNet, 2, 2)}`
+													],
+													signed: true
+												}
+											]
+										: [])
+								].map((metric) => (
+									<Box key={metric.label} sx={{ bgcolor: 'background.paper', px: 2.5, py: 2.5 }}>
+										<Typography variant="body2" color="text.secondary" className="font-medium">
+											{metric.label}
 										</Typography>
-										<Typography className="text-2xl font-semibold mt-1">
-											{formatGhsCurrency(totalSales, 2, 2)}
+										<Typography
+											sx={{
+												mt: 1,
+												fontSize: { xs: '1.35rem', sm: '1.5rem' },
+												fontWeight: 600,
+												letterSpacing: '-0.03em',
+												lineHeight: 1.15,
+												fontVariantNumeric: 'tabular-nums',
+												color: metric.signed && metric.value < 0 ? 'error.main' : 'text.primary'
+											}}
+										>
+											{formatGhsCurrency(metric.value, 2, 2)}
 										</Typography>
+										<Box sx={{ mt: 1, display: 'flex', flexDirection: 'column', gap: 0.25 }}>
+											{metric.lines.map((line) => (
+												<Typography key={line} variant="caption" color="text.secondary" sx={{ lineHeight: 1.45 }}>
+													{line}
+												</Typography>
+											))}
+										</Box>
 									</Box>
-									<FuseSvgIcon size={18} color="success">
-										heroicons-solid:arrow-trending-up
-									</FuseSvgIcon>
-								</Box>
-								<Chip size="small" className="mt-3" color="success" label="Sales" />
-							</Paper>
-							{showFinancials && (
-								<>
-									<Paper className="p-5 rounded-xl shadow-sm border-l-4 border-blue-500">
-										<Typography variant="caption" color="text.secondary">
-											Total Purchases
-										</Typography>
-										<Typography className="text-2xl font-semibold mt-1">
-											{formatGhsCurrency(totalPurchases, 2, 2)}
-										</Typography>
-										<Chip size="small" className="mt-3" color="primary" label="Purchases" />
-									</Paper>
-									<Paper className="p-5 rounded-xl shadow-sm border-l-4 border-amber-500">
-										<Typography variant="caption" color="text.secondary">
-											Expenditures
-										</Typography>
-										<Typography className="text-2xl font-semibold mt-1">
-											{formatGhsCurrency(totalExpenses, 2, 2)}
-										</Typography>
-										<Chip size="small" className="mt-3" color="warning" label="Expenses" />
-									</Paper>
-									<Paper className="p-5 rounded-xl shadow-sm border-l-4 border-slate-400">
-										<Box className="flex items-start justify-between gap-2">
-											<Box>
-												<Typography variant="caption" color="text.secondary">
-													Net profit
-												</Typography>
-												<Typography className="text-2xl font-semibold mt-1">
-													{formatGhsCurrency(netProfit, 2, 2)}
-												</Typography>
-												<Typography variant="caption" color="text.secondary" className="block mt-1">
-													Gross {formatGhsCurrency(grossProfit, 2, 2)} − expenses
-												</Typography>
-											</Box>
-											<FuseSvgIcon size={18} color={netProfit >= 0 ? 'success' : 'error'}>
-												{netProfit >= 0
-													? 'heroicons-solid:arrow-trending-up'
-													: 'heroicons-solid:arrow-trending-down'}
-											</FuseSvgIcon>
-										</Box>
-										<Chip
-											size="small"
-											className="mt-3"
-											variant={netProfit >= 0 ? 'filled' : 'outlined'}
-											color={netProfit >= 0 ? 'success' : 'error'}
-											label={netProfit >= 0 ? 'Healthy' : 'Needs attention'}
-										/>
-									</Paper>
-								</>
-							)}
-						</div>
+								))}
+							</Box>
+						</Paper>
 
-						{/* Money in / out / on hand */}
+						{/* Balances */}
 						{(canViewAr || canViewAp || canViewCashbook) && (
-							<div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-								{canViewAr && (
-									<Paper className="p-5 rounded-xl shadow-sm">
-										<Box className="flex items-center justify-between gap-2">
-											<Typography className="text-base font-semibold">Customers owe you</Typography>
-											<Chip
-												size="small"
-												color={customersOwed > 0 ? 'warning' : 'success'}
-												variant={customersOwed > 0 ? 'filled' : 'outlined'}
-												label={
-													debtorCount === 1 ? '1 customer' : `${debtorCount.toLocaleString()} customers`
-												}
-											/>
-										</Box>
-										<Typography className="text-2xl font-semibold mt-3">
-											{formatGhsCurrency(customersOwed, 2, 2)}
-										</Typography>
-										<Typography variant="body2" color="text.secondary" className="mt-1">
-											Open credit / unpaid balances
-										</Typography>
-										<Button
-											component={Link}
-											href="/trading/sales/outstanding"
-											variant="text"
-											size="small"
-											className="mt-3 px-0"
-											endIcon={<FuseSvgIcon size={16}>heroicons-outline:arrow-right</FuseSvgIcon>}
-										>
-											Customer balances
-										</Button>
-									</Paper>
-								)}
-
-								{canViewAp && (
-									<Paper className="p-5 rounded-xl shadow-sm">
-										<Box className="flex items-center justify-between gap-2">
-											<Typography className="text-base font-semibold">You owe suppliers</Typography>
-											<Chip
-												size="small"
-												color={suppliersOwed > 0 ? 'warning' : 'default'}
-												variant={suppliersOwed > 0 ? 'filled' : 'outlined'}
-												label={
-													creditorCount === 1
-														? '1 supplier'
-														: `${creditorCount.toLocaleString()} suppliers`
-												}
-											/>
-										</Box>
-										<Typography className="text-2xl font-semibold mt-3">
-											{formatGhsCurrency(suppliersOwed, 2, 2)}
-										</Typography>
-										<Typography variant="body2" color="text.secondary" className="mt-1">
-											Unpaid purchase balances
-										</Typography>
-										<Button
-											component={Link}
-											href="/trading/purchases/outstanding"
-											variant="text"
-											size="small"
-											className="mt-3 px-0"
-											endIcon={<FuseSvgIcon size={16}>heroicons-outline:arrow-right</FuseSvgIcon>}
-										>
-											Supplier balances
-										</Button>
-									</Paper>
-								)}
-
-								{canViewCashbook && (
-									<Paper className="p-5 rounded-xl shadow-sm">
-										<Box className="flex items-center justify-between gap-2">
-											<Typography className="text-base font-semibold">Cash on hand</Typography>
-											<Chip size="small" color="primary" variant="outlined" label="Wallets" />
-										</Box>
-										<Typography className="text-2xl font-semibold mt-3">
-											{formatGhsCurrency(cashOnHand, 2, 2)}
-										</Typography>
-										<Box className="mt-2 space-y-1">
-											<Typography variant="body2" color="text.secondary">
-												Till {formatGhsCurrency(tillBalance, 2, 2)} · MoMo{' '}
-												{formatGhsCurrency(momoBalance, 2, 2)} · Bank{' '}
-												{formatGhsCurrency(bankBalance, 2, 2)}
+							<Paper
+								elevation={0}
+								sx={{ border: 1, borderColor: 'divider', borderRadius: 2, overflow: 'hidden' }}
+							>
+								<Box className="flex items-baseline justify-between gap-3 px-5 py-3.5">
+									<Typography
+										sx={{
+											fontSize: 12,
+											fontWeight: 700,
+											letterSpacing: '0.08em',
+											textTransform: 'uppercase',
+											color: 'text.secondary'
+										}}
+									>
+										Balances
+									</Typography>
+									<Typography variant="caption" color="text.secondary">
+										Open now
+									</Typography>
+								</Box>
+								<Box
+									sx={{
+										display: 'grid',
+										gap: '1px',
+										bgcolor: 'divider',
+										borderTop: 1,
+										borderColor: 'divider',
+										gridTemplateColumns: {
+											xs: '1fr',
+											lg: `repeat(${[canViewAr, canViewAp, canViewCashbook].filter(Boolean).length}, minmax(0, 1fr))`
+										}
+									}}
+								>
+									{canViewAr && (
+										<Box sx={{ bgcolor: 'background.paper', px: 2.5, py: 2.5, display: 'flex', flexDirection: 'column' }}>
+											<Typography variant="body2" color="text.secondary" className="font-medium">
+												Customers owe you
 											</Typography>
+											<Typography
+												sx={{
+													mt: 1,
+													fontSize: { xs: '1.35rem', sm: '1.5rem' },
+													fontWeight: 600,
+													letterSpacing: '-0.03em',
+													lineHeight: 1.15,
+													fontVariantNumeric: 'tabular-nums'
+												}}
+											>
+												{formatGhsCurrency(customersOwed, 2, 2)}
+											</Typography>
+											<Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
+												{debtorCount === 1 ? '1 customer' : `${debtorCount.toLocaleString()} customers`} with
+												open credit
+											</Typography>
+											<Box
+												component={Link}
+												href="/trading/sales/outstanding"
+												sx={{
+													mt: 'auto',
+													pt: 2,
+													display: 'inline-flex',
+													alignItems: 'center',
+													gap: 0.5,
+													color: 'text.secondary',
+													textDecoration: 'none',
+													fontSize: '0.8125rem',
+													fontWeight: 600,
+													'&:hover': { color: 'text.primary' }
+												}}
+											>
+												Customer balances
+												<FuseSvgIcon size={14}>heroicons-outline:arrow-right</FuseSvgIcon>
+											</Box>
 										</Box>
-										<Button
-											component={Link}
-											href="/reports/cashbook"
-											variant="text"
-											size="small"
-											className="mt-3 px-0"
-											endIcon={<FuseSvgIcon size={16}>heroicons-outline:arrow-right</FuseSvgIcon>}
-										>
-											Cashbook
-										</Button>
-									</Paper>
-								)}
-							</div>
+									)}
+									{canViewAp && (
+										<Box sx={{ bgcolor: 'background.paper', px: 2.5, py: 2.5, display: 'flex', flexDirection: 'column' }}>
+											<Typography variant="body2" color="text.secondary" className="font-medium">
+												You owe suppliers
+											</Typography>
+											<Typography
+												sx={{
+													mt: 1,
+													fontSize: { xs: '1.35rem', sm: '1.5rem' },
+													fontWeight: 600,
+													letterSpacing: '-0.03em',
+													lineHeight: 1.15,
+													fontVariantNumeric: 'tabular-nums'
+												}}
+											>
+												{formatGhsCurrency(suppliersOwed, 2, 2)}
+											</Typography>
+											<Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
+												{creditorCount === 1 ? '1 supplier' : `${creditorCount.toLocaleString()} suppliers`} unpaid
+											</Typography>
+											<Box
+												component={Link}
+												href="/trading/purchases/outstanding"
+												sx={{
+													mt: 'auto',
+													pt: 2,
+													display: 'inline-flex',
+													alignItems: 'center',
+													gap: 0.5,
+													color: 'text.secondary',
+													textDecoration: 'none',
+													fontSize: '0.8125rem',
+													fontWeight: 600,
+													'&:hover': { color: 'text.primary' }
+												}}
+											>
+												Supplier balances
+												<FuseSvgIcon size={14}>heroicons-outline:arrow-right</FuseSvgIcon>
+											</Box>
+										</Box>
+									)}
+									{canViewCashbook && (
+										<Box sx={{ bgcolor: 'background.paper', px: 2.5, py: 2.5, display: 'flex', flexDirection: 'column' }}>
+											<Typography variant="body2" color="text.secondary" className="font-medium">
+												Cash on hand
+											</Typography>
+											<Typography
+												sx={{
+													mt: 1,
+													fontSize: { xs: '1.35rem', sm: '1.5rem' },
+													fontWeight: 600,
+													letterSpacing: '-0.03em',
+													lineHeight: 1.15,
+													fontVariantNumeric: 'tabular-nums',
+													color: cashOnHand < 0 ? 'error.main' : 'text.primary'
+												}}
+											>
+												{formatGhsCurrency(cashOnHand, 2, 2)}
+											</Typography>
+											<Box sx={{ mt: 1.5, display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+												{[
+													{ label: 'Till', value: tillBalance },
+													{ label: 'MoMo', value: momoBalance },
+													{ label: 'Bank', value: bankBalance }
+												].map((wallet) => (
+													<Box key={wallet.label} className="flex items-baseline justify-between gap-3">
+														<Typography variant="caption" color="text.secondary">
+															{wallet.label}
+														</Typography>
+														<Typography
+															variant="caption"
+															sx={{
+																fontWeight: 600,
+																fontVariantNumeric: 'tabular-nums',
+																color: wallet.value < 0 ? 'error.main' : 'text.primary'
+															}}
+														>
+															{formatGhsCurrency(wallet.value, 2, 2)}
+														</Typography>
+													</Box>
+												))}
+											</Box>
+											<Box
+												component={Link}
+												href="/reports/cashbook"
+												sx={{
+													mt: 'auto',
+													pt: 2,
+													display: 'inline-flex',
+													alignItems: 'center',
+													gap: 0.5,
+													color: 'text.secondary',
+													textDecoration: 'none',
+													fontSize: '0.8125rem',
+													fontWeight: 600,
+													'&:hover': { color: 'text.primary' }
+												}}
+											>
+												Cashbook
+												<FuseSvgIcon size={14}>heroicons-outline:arrow-right</FuseSvgIcon>
+											</Box>
+										</Box>
+									)}
+								</Box>
+							</Paper>
 						)}
 
 						{/* Unfinished work */}
