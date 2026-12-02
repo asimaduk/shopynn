@@ -76,21 +76,6 @@ export default function OrderPaymentsTable({ rows }: { rows: OrderPaymentRow[] }
 				accessorKey: 'transaction_ref',
 				header: 'Reference',
 				Cell: ({ row }) => row.original.transaction_ref || '—'
-			},
-			{
-				id: 'actions',
-				header: 'Action',
-				Cell: ({ row }) => {
-					const paymentStatus = String(row.original.status || '').toLowerCase();
-					const canViewReceipt = ['paid', 'success', 'completed'].includes(paymentStatus);
-					return row.original.id && canViewReceipt ? (
-						<Link href={`/trading/order-payments/${row.original.id}`} className="font-semibold text-blue-600 hover:underline">
-							View receipt
-						</Link>
-					) : (
-						'—'
-					);
-				}
 			}
 		],
 		[]
@@ -102,12 +87,65 @@ export default function OrderPaymentsTable({ rows }: { rows: OrderPaymentRow[] }
 				initialState={{
 					density: 'compact',
 					showColumnFilters: false,
-					showGlobalFilter: false
+					showGlobalFilter: false,
+					columnPinning: {
+						left: [],
+						right: ['mrt-row-actions']
+					}
 				}}
 				data={rows || []}
 				columns={columns}
 				enableRowSelection={false}
-				enableRowActions={false}
+				displayColumnDefOptions={{
+					'mrt-row-actions': {
+						header: 'Action',
+						size: 148,
+						grow: false,
+						muiTableHeadCellProps: {
+							align: 'center',
+							sx: {
+								backgroundColor: 'background.paper',
+								borderLeft: (theme) => `1px solid ${theme.palette.divider}`,
+								zIndex: 3,
+								pb: '0.4rem',
+								verticalAlign: 'middle',
+								'& .Mui-TableHeadCell-Content': {
+									justifyContent: 'center',
+									alignItems: 'center',
+									minHeight: 24
+								},
+								'& .Mui-TableHeadCell-Content-Labels': {
+									flex: '0 1 auto',
+									justifyContent: 'center'
+								}
+							}
+						},
+						muiTableBodyCellProps: {
+							align: 'center',
+							sx: {
+								backgroundColor: 'background.paper',
+								borderLeft: (theme) => `1px solid ${theme.palette.divider}`,
+								zIndex: 2,
+								justifyContent: 'center',
+								textAlign: 'center'
+							}
+						}
+					}
+				}}
+				renderRowActions={({ row }) => {
+					const paymentStatus = String(row.original.status || '').toLowerCase();
+					const canViewReceipt = ['paid', 'success', 'completed'].includes(paymentStatus);
+
+					if (!row.original.id || !canViewReceipt) {
+						return '—';
+					}
+
+					return (
+						<Link href={`/trading/order-payments/${row.original.id}`} className="font-semibold text-blue-600 hover:underline">
+							View receipt
+						</Link>
+					);
+				}}
 			/>
 		</Paper>
 	);

@@ -55,7 +55,7 @@ export default function OrderPaymentsPage() {
 	}, [filteredRows]);
 
 	return (
-		<Box className="flex h-full w-full flex-auto flex-col px-4 pb-8">
+		<Box className="flex min-h-full w-full flex-auto flex-col px-4 pb-8">
 			<div className="flex grow-0 flex-col justify-between gap-4 py-6 sm:flex-row sm:items-start sm:py-8">
 				<motion.span initial={{ x: -20 }} animate={{ x: 0, transition: { delay: 0.2 } }} className="min-w-0 flex-1">
 					<PageBreadcrumb className="mb-2" />
@@ -113,7 +113,7 @@ export default function OrderPaymentsPage() {
 				</motion.div>
 			</div>
 
-			<Paper elevation={0} className="mb-6 overflow-hidden shadow-sm" sx={{ border: `1px solid ${theme.palette.divider}`, borderRadius: 3 }}>
+			<Paper elevation={0} className="mb-6 shrink-0 overflow-hidden shadow-sm" sx={{ border: `1px solid ${theme.palette.divider}`, borderRadius: 3 }}>
 				<Box
 					sx={{
 						display: 'grid',
@@ -178,7 +178,7 @@ export default function OrderPaymentsPage() {
 				</Box>
 			</Paper>
 
-			<Paper variant="outlined" className="rounded-xl overflow-hidden" sx={{ borderColor: 'divider' }}>
+			<Paper variant="outlined" className="flex min-h-[24rem] flex-1 flex-col overflow-hidden rounded-xl" sx={{ borderColor: 'divider' }}>
 				{isLoading ? (
 					<Box className="p-12">
 						<FuseLoading />

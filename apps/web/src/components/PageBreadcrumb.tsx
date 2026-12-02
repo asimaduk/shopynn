@@ -14,6 +14,8 @@ type PageBreadcrumbProps = BreadcrumbsProps & {
 	skipHome?: boolean;
 	/** Title for the last crumb, e.g. an invoice number instead of the record id in the URL. */
 	currentTitle?: string;
+	/** Keep long titles intact. The default clips each crumb to 8rem. */
+	disableTruncate?: boolean;
 };
 
 const RECORD_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -37,7 +39,7 @@ function getNavigationItem(url: string, navigationItems: FuseNavItemType[]): Fus
 }
 
 function PageBreadcrumb(props: PageBreadcrumbProps) {
-	const { className, skipHome = false, currentTitle, ...rest } = props;
+	const { className, skipHome = false, currentTitle, disableTruncate = false, ...rest } = props;
 	const pathname = usePathname();
 	const { navigation } = useNavigation();
 
@@ -72,7 +74,10 @@ function PageBreadcrumb(props: PageBreadcrumbProps) {
 					component={item.url ? Link : 'span'}
 					to={item.url}
 					key={index}
-					className="block font-medium tracking-tight capitalize max-w-32 truncate"
+					className={clsx(
+						'block font-medium tracking-tight capitalize',
+						!disableTruncate && 'max-w-32 truncate'
+					)}
 					role="button"
 				>
 					{item.title}

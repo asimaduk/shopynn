@@ -146,7 +146,7 @@ export default function StoreOrders() {
 	};
 
 	return (
-		<Box className="flex h-full w-full flex-auto flex-col px-4 pb-8">
+		<Box className="flex min-h-full w-full flex-auto flex-col px-4 pb-8">
 			<div className="flex grow-0 flex-col justify-between gap-4 py-6 sm:flex-row sm:items-start sm:py-8">
 				<motion.span initial={{ x: -20 }} animate={{ x: 0, transition: { delay: 0.2 } }} className="min-w-0 flex-1">
 					<PageBreadcrumb className="mb-2" />
@@ -224,7 +224,7 @@ export default function StoreOrders() {
 				</motion.div>
 			</div>
 
-			<Paper elevation={0} className="mb-6 overflow-hidden shadow-sm" sx={{ border: `1px solid ${theme.palette.divider}`, borderRadius: 3 }}>
+			<Paper elevation={0} className="mb-6 shrink-0 overflow-hidden shadow-sm" sx={{ border: `1px solid ${theme.palette.divider}`, borderRadius: 3 }}>
 				<Box sx={{ px: 2.5, pt: 2 }}>
 					<Tabs
 						value={fulfillmentType || 'all'}
@@ -252,9 +252,9 @@ export default function StoreOrders() {
 					<Typography variant="body2"><strong>Total:</strong> GHS {Number(summary.totalAmount || 0).toFixed(2)}</Typography>
 				</Box>
 				<Divider />
-				<Box sx={{ display: 'flex', flexDirection: { xs: 'column', lg: 'row' }, flexWrap: 'wrap', alignItems: { lg: 'center' }, gap: 1.5, px: 2.5, py: 2 }}>
+				<Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.5, px: 2.5, py: 2 }}>
 					{canMultiStore && (
-						<TextField select size="small" label="Store" value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)} sx={{ minWidth: 220 }}>
+						<TextField select size="small" label="Store" value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)} sx={{ width: { xs: '100%', sm: 220 } }}>
 							<MenuItem value="">All stores</MenuItem>
 							{warehouses.map((w: any) => (
 								<MenuItem key={w.id} value={w.id}>
@@ -263,14 +263,14 @@ export default function StoreOrders() {
 							))}
 						</TextField>
 					)}
-					<TextField select size="small" label="Status" value={status} onChange={(e) => setStatus(e.target.value)} sx={{ minWidth: 180 }}>
+					<TextField select size="small" label="Status" value={status} onChange={(e) => setStatus(e.target.value)} sx={{ width: { xs: '100%', sm: 180 } }}>
 						{STATUS_OPTIONS.map((s) => (
 							<MenuItem key={s || 'all'} value={s}>
 								{s ? formatStatusLabel(s) : 'All'}
 							</MenuItem>
 						))}
 					</TextField>
-					<FormControl size="small" sx={{ minWidth: 176 }}>
+					<FormControl size="small" sx={{ width: { xs: '100%', sm: 176 } }}>
 						<InputLabel id="store-orders-date-preset">Date range</InputLabel>
 						<Select<DateRangePreset>
 							labelId="store-orders-date-preset"
@@ -320,14 +320,14 @@ export default function StoreOrders() {
 							/>
 						</>
 					)}
-					<Typography variant="caption" color="text.secondary" sx={{ ml: { lg: 'auto' }, alignSelf: 'center' }}>
+					<Typography variant="caption" color="text.secondary" sx={{ ml: { sm: 'auto' }, alignSelf: 'center' }}>
 						{getDateRangeLabel(datePreset, customStart, customEnd)}
 					</Typography>
 				</Box>
 				<Divider />
 			</Paper>
 
-			<Box className="relative min-h-0 flex-1">
+			<Box className="relative flex min-h-[32rem] w-full flex-1 flex-col">
 				{busy && (
 					<Box className="absolute inset-0 z-10 flex items-center justify-center rounded-lg bg-black/20">
 						<CircularProgress />
