@@ -855,28 +855,62 @@ function NewSale() {
                             </div>
                             <div className='mt-2 mb-1 space-y-2'>
                                 <p className='text-sm font-medium'>Payment (optional)</p>
-                                <TextField
-                                    select
-                                    fullWidth
-                                    size="small"
-                                    label="Payment status"
-                                    value={paymentStatus}
-                                    onChange={(e) => {
-                                        const next = Number(e.target.value);
-                                        setPaymentStatus(next);
-                                        if (next === PAYMENT_STATUS.PAID && !amountPaid) {
-                                            setAmountPaid(String(orderTotal.toFixed(2)));
-                                        }
-                                        if (next === PAYMENT_STATUS.UNPAID) {
-                                            setAmountPaid('');
-                                            setPaymentReference('');
+                                <Box
+                                    sx={{
+                                        display: 'grid',
+                                        gap: 1,
+                                        gridTemplateColumns: {
+                                            xs: '1fr',
+                                            md:
+                                                paymentStatus === PAYMENT_STATUS.UNPAID ||
+                                                paymentStatus === PAYMENT_STATUS.PARTIAL
+                                                    ? '1fr 1fr'
+                                                    : '1fr'
                                         }
                                     }}
                                 >
-                                    <MenuItem value={PAYMENT_STATUS.UNPAID}>Unpaid</MenuItem>
-                                    <MenuItem value={PAYMENT_STATUS.PAID}>Paid</MenuItem>
-                                    <MenuItem value={PAYMENT_STATUS.PARTIAL}>Partial</MenuItem>
-                                </TextField>
+                                    <TextField
+                                        select
+                                        fullWidth
+                                        size="small"
+                                        label="Payment status"
+                                        value={paymentStatus}
+                                        onChange={(e) => {
+                                            const next = Number(e.target.value);
+                                            setPaymentStatus(next);
+                                            if (next === PAYMENT_STATUS.PAID && !amountPaid) {
+                                                setAmountPaid(String(orderTotal.toFixed(2)));
+                                            }
+                                            if (next === PAYMENT_STATUS.UNPAID) {
+                                                setAmountPaid('');
+                                                setPaymentReference('');
+                                            }
+                                        }}
+                                    >
+                                        <MenuItem value={PAYMENT_STATUS.UNPAID}>Unpaid</MenuItem>
+                                        <MenuItem value={PAYMENT_STATUS.PAID}>Paid</MenuItem>
+                                        <MenuItem value={PAYMENT_STATUS.PARTIAL}>Partial</MenuItem>
+                                    </TextField>
+                                    {(paymentStatus === PAYMENT_STATUS.UNPAID || paymentStatus === PAYMENT_STATUS.PARTIAL) && (
+                                        <TextField
+                                            fullWidth
+                                            size="small"
+                                            label="Due date"
+                                            type="date"
+                                            value={dueDate}
+                                            onChange={(e) => {
+                                                const next = e.target.value;
+                                                if (next && next < todayYmd()) {
+                                                    toast.error('Due date cannot be before today');
+                                                    return;
+                                                }
+                                                setDueDate(next);
+                                            }}
+                                            InputLabelProps={{ shrink: true }}
+                                            inputProps={{ min: todayYmd() }}
+                                        />
+                                    )}
+                                </Box>
                                 {paymentStatus !== PAYMENT_STATUS.UNPAID && (
                                     <>
                                         <TextField
@@ -919,25 +953,6 @@ function NewSale() {
                                             InputLabelProps={{ shrink: true }}
                                         />
                                     </>
-                                )}
-                                {(paymentStatus === PAYMENT_STATUS.UNPAID || paymentStatus === PAYMENT_STATUS.PARTIAL) && (
-                                    <TextField
-                                        fullWidth
-                                        size="small"
-                                        label="Due date"
-                                        type="date"
-                                        value={dueDate}
-                                        onChange={(e) => {
-                                            const next = e.target.value;
-                                            if (next && next < todayYmd()) {
-                                                toast.error('Due date cannot be before today');
-                                                return;
-                                            }
-                                            setDueDate(next);
-                                        }}
-                                        InputLabelProps={{ shrink: true }}
-                                        inputProps={{ min: todayYmd() }}
-                                    />
                                 )}
                             </div>
                             <hr className='mb-2'/>
