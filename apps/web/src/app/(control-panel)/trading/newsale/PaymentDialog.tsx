@@ -115,6 +115,7 @@ export default function PaymentDialog({
 	const [otp, setOtp] = React.useState('');
 	const [otpStep, setOtpStep] = React.useState(false);
 	const [transactionRef, setTransactionRef] = React.useState<string | null>(null);
+	const [checkoutUrl, setCheckoutUrl] = React.useState<string | null>(null);
 	const [chargePaid, setChargePaid] = React.useState(false);
 	const [chargeFailed, setChargeFailed] = React.useState(false);
 	const [statusText, setStatusText] = React.useState('');
@@ -150,7 +151,9 @@ export default function PaymentDialog({
 	const chargeAmount = priced.charge;
 	const isTelecel = network === 'vod';
 	const momoChargeOpen = paymentType === 'Momo' && Boolean(transactionRef);
+	const cardChargeOpen = paymentType === 'Card' && Boolean(transactionRef);
 	const momoPaid = momoChargeOpen && chargePaid;
+	const cardPaid = cardChargeOpen && chargePaid;
 	const momoFailed = momoChargeOpen && chargeFailed && !chargePaid;
 	const networkLabel = MOMO_NETWORK_OPTIONS.find((n) => n.provider === network)?.label || '';
 	const numberDisplay =
@@ -250,9 +253,13 @@ export default function PaymentDialog({
 			setChargePaid(true);
 			setTransactionRef(ref);
 			setStatusText(message);
-			dispatch(showMessage({ message: 'MoMo payment confirmed' }));
+			dispatch(
+				showMessage({
+					message: paymentType === 'Card' ? 'Card payment confirmed' : 'MoMo payment confirmed'
+				})
+			);
 		},
-		[dispatch, stopPolling]
+		[dispatch, paymentType, stopPolling]
 	);
 
 	const markFailed = React.useCallback(
@@ -262,10 +269,20 @@ export default function PaymentDialog({
 			setChargeFailed(true);
 			setOtpStep(false);
 			setTransactionRef(ref);
-			setStatusText(message || 'MoMo payment failed. Send again or take cash.');
-			dispatch(showMessage({ message: 'MoMo payment failed', variant: 'error' }));
+			setStatusText(
+				message ||
+					(paymentType === 'Card'
+						? 'Card payment failed. Create a new link or take cash.'
+						: 'MoMo payment failed. Send again or take cash.')
+			);
+			dispatch(
+				showMessage({
+					message: paymentType === 'Card' ? 'Card payment failed' : 'MoMo payment failed',
+					variant: 'error'
+				})
+			);
 		},
-		[dispatch, stopPolling]
+		[dispatch, paymentType, stopPolling]
 	);
 
 	const startPolling = React.useCallback(
@@ -426,6 +443,83 @@ export default function PaymentDialog({
 		}
 	};
 
+	const handleCreateCardLink = async (opts?: { forceNew?: boolean }) => {
+		if (face <= 0) {
+			dispatch(
+				showMessage({
+					message:
+						storeCreditApplied > 0.001
+							? 'Store credit covers this sale — complete without a card link'
+							: 'Sale total must be greater than zero'
+				})
+			);
+			return;
+		}
+		if (chargePaid && transactionRef) {
+			dispatch(showMessage({ message: 'Card payment already confirmed. Complete the sale.' }));
+			return;
+		}
+		if (opts?.forceNew && transactionRef && !chargePaid) {
+			const ok = await appConfirm({
+				title: 'Create a new payment link?',
+				message: 'The customer may still pay the previous link. Only continue if that link failed or they did not receive it.',
+				confirmLabel: 'Create new link'
+			});
+			if (!ok) return;
+		}
+		setSending(true);
+		setChargeFailed(false);
+		setStatusText(opts?.forceNew ? 'Creating a new payment link…' : 'Creating payment link…');
+		try {
+			const res: any = await initiatePayment({
+				face_amount: face,
+				payment_method: 'card',
+				source: 'pos_sale',
+				force_new: Boolean(opts?.forceNew),
+				fee_payer: feePayer,
+				callback_url:
+					typeof window !== 'undefined' ? `${window.location.origin}/payment/callback` : undefined
+			}).unwrap();
+			const ref = res?.transaction_ref || res?.data?.transaction_ref;
+			const url = res?.redirect_url || res?.data?.redirect_url || null;
+			if (!ref) {
+				dispatch(showMessage({ message: 'No payment reference returned' }));
+				setStatusText('');
+				return;
+			}
+			setTransactionRef(ref);
+			if (url) setCheckoutUrl(url);
+			if (res?.reused || isPaidStatus(paymentGatewayStatus(res))) {
+				markPaid(ref, res?.display_text || 'Previous card payment already confirmed. Complete the sale.');
+				return;
+			}
+			setStatusText(res?.display_text || 'Share the link. This sale completes when the customer pays.');
+			startPolling(ref);
+		} catch (err: any) {
+			const msg = String(err?.data?.message || err?.message || '');
+			if (/already succeeded/i.test(msg) || err?.data?.code === 'PAYMENT_ALREADY_SUCCESS') {
+				if (transactionRef) {
+					markPaid(transactionRef, 'Card payment already confirmed. Complete the sale.');
+				}
+			} else {
+				dispatch(showMessage({ message: msg || 'Could not create the payment link' }));
+				setStatusText('');
+			}
+		} finally {
+			setSending(false);
+		}
+	};
+
+	const copyCheckoutLink = async () => {
+		if (!checkoutUrl) return;
+		try {
+			await navigator.clipboard.writeText(checkoutUrl);
+			dispatch(showMessage({ message: 'Payment link copied' }));
+		} catch {
+			dispatch(showMessage({ message: 'Could not copy the link', variant: 'error' }));
+		}
+	};
+
 	const handleCancelAndSendAgain = async () => {
 		if (chargePaid && transactionRef) {
 			dispatch(
@@ -511,6 +605,27 @@ export default function PaymentDialog({
 	};
 
 	const handleSave = () => {
+		if (paymentType === 'Card') {
+			if (face > 0.02 && (!chargePaid || !transactionRef)) {
+				dispatch(showMessage({ message: 'Wait until the customer pays the link before completing' }));
+				return;
+			}
+			requestClose({
+				paymentType: face > 0.02 ? 'card' : 'cash',
+				transNumber: '',
+				payment_transaction_ref: face > 0.02 ? transactionRef : null,
+				payment_method: face > 0.02 ? 'card' : 'cash',
+				fee_amount: face > 0.02 ? fee : 0,
+				charge_amount: face > 0.02 ? chargeAmount : 0,
+				amount_paid: face > 0.02 ? face : 0,
+				store_credit_applied: storeCreditApplied,
+				payment_status:
+					toMoney(Math.max(0, saleFace - (face > 0.02 ? face : 0) - storeCreditApplied)) <= 0.02
+						? 1
+						: 0
+			});
+			return;
+		}
 		if (paymentType === 'Momo') {
 			if (face > 0.02 && (!chargePaid || !transactionRef)) {
 				dispatch(showMessage({ message: 'Confirm MoMo payment with Send before saving' }));
@@ -649,15 +764,15 @@ export default function PaymentDialog({
 		>
 			<DialogTitle id="alert-dialog-title">Make Payment</DialogTitle>
 			<DialogContent>
-				{!momoChargeOpen ? (
+				{!momoChargeOpen && !cardChargeOpen ? (
 					<DialogContentText>Specify the mode of payment for this transaction</DialogContentText>
 				) : null}
 
-				{!momoChargeOpen ? (
+				{!momoChargeOpen && !cardChargeOpen ? (
 				<Autocomplete
 					className="my-4 w-full"
 					fullWidth
-					options={['Cash', 'Momo']}
+					options={['Cash', 'Momo', 'Card']}
 					value={paymentType as string}
 					onChange={(_event, newValue) => {
 						if (chargePaid && transactionRef) {
@@ -671,6 +786,7 @@ export default function PaymentDialog({
 						setPaymentType(newValue || '');
 						setAmountTendered('');
 						setChargePaid(false);
+						setCheckoutUrl(null);
 						setTransactionRef(null);
 						setOtpStep(false);
 						stopPolling();
@@ -781,6 +897,133 @@ export default function PaymentDialog({
 								On credit
 							</Button>
 						</Box>
+					</Box>
+				)}
+
+				{paymentType === 'Card' && (
+					<Box>
+						{cardChargeOpen ? (
+							<Box
+								className="mb-3 mt-2 rounded-lg border p-4"
+								sx={{
+									borderColor: cardPaid ? 'success.main' : chargeFailed ? 'error.main' : 'divider',
+									bgcolor: cardPaid
+										? 'rgba(16,185,129,0.08)'
+										: chargeFailed
+											? 'rgba(239,68,68,0.08)'
+											: 'action.hover'
+								}}
+							>
+								<Box className="flex items-center gap-2">
+									{cardPaid ? (
+										<FuseSvgIcon size={22} sx={{ color: 'success.main' }}>
+											heroicons-outline:check-circle
+										</FuseSvgIcon>
+									) : chargeFailed ? (
+										<FuseSvgIcon size={22} sx={{ color: 'error.main' }}>
+											heroicons-outline:x-circle
+										</FuseSvgIcon>
+									) : (
+										<CircularProgress size={18} />
+									)}
+									<Typography className="font-semibold">
+										{cardPaid
+											? 'Payment received'
+											: chargeFailed
+												? 'Payment failed'
+												: 'Waiting for the customer to pay'}
+									</Typography>
+								</Box>
+								<Typography className="mt-3 text-3xl font-bold">{formatGhs(chargeAmount)}</Typography>
+								<Typography variant="caption" color="text.secondary">
+									{fee > 0 && feePayer === 'customer'
+										? `Sale ${formatGhs(face)} + platform charge ${formatGhs(fee)}`
+										: `Sale ${formatGhs(face)}`}
+								</Typography>
+								{checkoutUrl ? (
+									<TextField
+										fullWidth
+										label="Payment link"
+										value={checkoutUrl}
+										InputProps={{ readOnly: true }}
+										sx={{ mt: 2 }}
+									/>
+								) : null}
+								{statusText ? (
+									<Typography variant="caption" color="text.secondary" display="block" className="mt-2">
+										{statusText}
+									</Typography>
+								) : null}
+								<Typography variant="caption" color="text.disabled" display="block" className="mt-2">
+									Ref: {transactionRef}
+								</Typography>
+								{!cardPaid && checkoutUrl ? (
+									<Box className="mt-3 flex gap-2">
+										<Button variant="outlined" onClick={copyCheckoutLink}>
+											Copy link
+										</Button>
+										<Button
+											variant="outlined"
+											component="a"
+											href={`https://wa.me/?text=${encodeURIComponent(`Pay ${formatGhs(chargeAmount)} with this link: ${checkoutUrl}`)}`}
+											target="_blank"
+											rel="noreferrer"
+										>
+											Share
+										</Button>
+									</Box>
+								) : null}
+							</Box>
+						) : (
+							<>
+								<Box className="mb-3 rounded border border-gray-200 p-3 dark:border-gray-700">
+									<Typography variant="caption" color="text.secondary" display="block" className="mb-1">
+										Who pays the {percent || 2}% collection fee
+									</Typography>
+									<ToggleButtonGroup
+										exclusive
+										fullWidth
+										size="small"
+										value={feePayer}
+										onChange={(_e, value) => {
+											if (value) setFeePayer(normalizeFeePayer(value));
+										}}
+									>
+										<ToggleButton value="customer">Customer</ToggleButton>
+										<ToggleButton value="shop">Shop</ToggleButton>
+									</ToggleButtonGroup>
+									<Box className="mt-3 flex justify-between text-sm">
+										<span>Customer pays</span>
+										<strong>{formatGhs(chargeAmount)}</strong>
+									</Box>
+								</Box>
+								<Button
+									fullWidth
+									variant="contained"
+									color="secondary"
+									disabled={sending || face <= 0}
+									onClick={() => handleCreateCardLink()}
+								>
+									{sending ? <CircularProgress size={18} color="inherit" /> : 'Create payment link'}
+								</Button>
+							</>
+						)}
+						{transactionRef && !chargePaid ? (
+							<Box className="mt-2 mb-2 flex flex-col gap-1">
+								<Button fullWidth variant="text" disabled={sending} onClick={handleCheckStatus}>
+									Check status
+								</Button>
+								<Button
+									fullWidth
+									variant="text"
+									color="inherit"
+									disabled={sending}
+									onClick={() => handleCreateCardLink({ forceNew: true })}
+								>
+									Create a new link
+								</Button>
+							</Box>
+						) : null}
 					</Box>
 				)}
 
@@ -1019,13 +1262,13 @@ export default function PaymentDialog({
 					</Box>
 				)}
 			</DialogContent>
-			{momoPaid ? (
+			{momoPaid || cardPaid ? (
 				<DialogActions sx={{ flexDirection: 'column', alignItems: 'stretch', gap: 1, px: 3, pb: 3 }}>
 					<Button variant="contained" color="secondary" size="large" fullWidth onClick={handleSave}>
 						{completeLabel}
 					</Button>
 				</DialogActions>
-			) : !momoChargeOpen ? (
+			) : !momoChargeOpen && !cardChargeOpen ? (
 				<DialogActions>
 					<Button onClick={() => requestClose(false)}>Cancel</Button>
 					<Button
@@ -1034,6 +1277,7 @@ export default function PaymentDialog({
 						disabled={
 							!paymentType ||
 							(paymentType === 'Momo' && !chargePaid) ||
+							(paymentType === 'Card' && !chargePaid) ||
 							(paymentType === 'Cash' && !cashTenderOk)
 						}
 						onClick={handleSave}

@@ -482,6 +482,10 @@ function NewSale() {
             (pr, c) => pr + lineDiscountAmount(c.order_quantity, c.unit_price, c.alt_price, bulkDiscount),
             0
         );
+        const payKind = String(paymentData.paymentType || paymentData.payment_method || '').toLowerCase();
+        const isMomoPay = payKind === 'momo' || payKind === 'mobile_money';
+        const isCardPay = payKind === 'card';
+        const paymentTypeCode = isCardPay ? 3 : isMomoPay ? 2 : 1;
         const payload = {
             id,
             total_amount: orderTotal,
@@ -505,7 +509,7 @@ function NewSale() {
             payment_number: paymentData.transNumber || paymentData.payment_number || null,
             payment_reference: paymentData.payment_transaction_ref || null,
             payment_transaction_ref: paymentData.payment_transaction_ref || null,
-            payment_type: String(paymentData.paymentType || '').toLowerCase() === 'momo' || paymentData.payment_method === 'momo' ? 2 : 1,
+            payment_type: paymentTypeCode,
             amount_tendered: paymentData.amount_tendered ?? null,
             change_amount: paymentData.change_amount ?? null,
             amount_paid:
@@ -551,11 +555,7 @@ function NewSale() {
                     customer_email: (customerRow as { email?: string })?.email || '',
                     customer_phone: (customerRow as { phone?: string })?.phone || '',
                     warehouse: warehouse?.name || '',
-                    payment_type:
-                        String(paymentData.paymentType || '').toLowerCase() === 'momo' ||
-                        paymentData.payment_method === 'momo'
-                            ? 2
-                            : 1
+                    payment_type: paymentTypeCode
                 }
             });
         };
@@ -572,11 +572,12 @@ function NewSale() {
         };
 
         //check if internet available, post
-        const isMomoPay =
-            String(paymentData.paymentType || '').toLowerCase() === 'momo' ||
-            paymentData.payment_method === 'momo';
-        if (!navigator.onLine && isMomoPay) {
-            toast.error('MoMo needs network. Use cash or store credit while offline, or reconnect.');
+        if (!navigator.onLine && (isMomoPay || isCardPay)) {
+            toast.error(
+                isCardPay
+                    ? 'Card needs network. Use cash or store credit while offline, or reconnect.'
+                    : 'MoMo needs network. Use cash or store credit while offline, or reconnect.'
+            );
             return;
         }
 

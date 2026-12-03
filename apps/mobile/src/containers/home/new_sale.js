@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { ActivityIndicator, Dimensions, StyleSheet, TouchableOpacity, ScrollView, View, TextInput, KeyboardAvoidingView, Platform, Image, Share, DeviceEventEmitter } from 'react-native';
+import Clipboard from '@react-native-clipboard/clipboard';
 import Toast from 'react-native-toast-message';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
@@ -205,6 +206,7 @@ const NewSale = ({ navigation, route }) => {
         transactionRef: null,
         paid: false,
         chargedFaceAmount: null,
+        checkoutUrl: null,
     });
     const [storeCreditInput, setStoreCreditInput] = useState('');
     const [momoCharge, setMomoCharge] = useState({ enabled: true, percent: 2, fee_payer: 'customer' });
@@ -697,18 +699,21 @@ const NewSale = ({ navigation, route }) => {
     const resolvedWarehouseId = canMultiStores ? selectedStore?.id : (userWarehouseId || selectedStore?.id);
     const storeLocked = orders.length > 0;
     const momoCartLocked =
-        selectedPaymentOption.method === 'momo' &&
+        (selectedPaymentOption.method === 'momo' || selectedPaymentOption.method === 'card') &&
         Boolean(selectedPaymentOption.transactionRef) &&
         orders.length > 0;
 
     const alertMomoCartLocked = useCallback(() => {
+        const card = selectedPaymentOption.method === 'card';
         AppAlert.alert(
             'Cart locked',
             selectedPaymentOption.paid
-                ? 'MoMo already paid for this cart amount. Complete the sale — do not change items.'
-                : 'A MoMo charge is already open for this cart amount. Finish or abandon that prompt before editing items.',
+                ? `${card ? 'Card' : 'MoMo'} already paid for this cart amount. Complete the sale — do not change items.`
+                : card
+                  ? 'A card payment link is already open for this cart amount. Finish that payment before editing items.'
+                  : 'A MoMo charge is already open for this cart amount. Finish or abandon that prompt before editing items.',
         );
-    }, [selectedPaymentOption.paid]);
+    }, [selectedPaymentOption.method, selectedPaymentOption.paid]);
 
     const handleVoiceCartApply = useCallback(
         (selections) => {
@@ -819,9 +824,11 @@ const NewSale = ({ navigation, route }) => {
     }, [showPaymentOptions]);
 
     // Fallback while a charge is open: push (FCM) is the primary signal but isn't delivered everywhere yet (e.g. iOS).
-    const momoOpenRef = selectedPaymentOption.method === 'momo' && !selectedPaymentOption.paid
-        ? selectedPaymentOption.transactionRef || null
-        : null;
+    const momoOpenRef =
+        (selectedPaymentOption.method === 'momo' || selectedPaymentOption.method === 'card') &&
+        !selectedPaymentOption.paid
+            ? selectedPaymentOption.transactionRef || null
+            : null;
     useEffect(() => {
         if (!showPaymentOptions || !momoOpenRef) return undefined;
         const delaysMs = [10000, 5000, 5000, 10000, 10000, 10000, 10000, 20000, 20000, 20000, 20000, 20000, 20000];
@@ -846,7 +853,12 @@ const NewSale = ({ navigation, route }) => {
                 if (['failed', 'abandoned', 'reversed', 'cancelled'].includes(st)) {
                     setMomoFailed(true);
                     setMomoNeedsOtp(false);
-                    setMomoStatusText(v?.display_text || 'MoMo payment failed. Tap Send again or use Cash.');
+                    setMomoStatusText(
+                        v?.display_text ||
+                            (selectedPaymentOption.method === 'card'
+                                ? 'Card payment failed. Create a new link or use cash.'
+                                : 'MoMo payment failed. Tap Send again or use Cash.'),
+                    );
                     return;
                 }
                 if (momoStatusNeedsOtp(st, v?.display_text)) setMomoNeedsOtp(true);
@@ -863,7 +875,7 @@ const NewSale = ({ navigation, route }) => {
             if (timer) clearTimeout(timer);
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [showPaymentOptions, momoOpenRef]);
+    }, [showPaymentOptions, momoOpenRef, selectedPaymentOption.method]);
 
     // MoMo status via FCM push (webhook); Check status still verifies on demand.
     useEffect(() => {
@@ -880,7 +892,7 @@ const NewSale = ({ navigation, route }) => {
                 setMomoStatusText('Payment confirmed.');
                 Toast.show({
                     type: 'success',
-                    text1: 'MoMo paid',
+                    text1: selectedPaymentOption.method === 'card' ? 'Card paid' : 'MoMo paid',
                     text2: 'You can complete the sale now.',
                 });
                 return;
@@ -889,12 +901,15 @@ const NewSale = ({ navigation, route }) => {
                 setMomoFailed(true);
                 setMomoNeedsOtp(false);
                 setMomoStatusText(
-                    payload?.body || 'MoMo payment failed. Tap Send again or use Cash.',
+                    payload?.body ||
+                        (selectedPaymentOption.method === 'card'
+                            ? 'Card payment failed. Create a new link or use cash.'
+                            : 'MoMo payment failed. Tap Send again or use Cash.'),
                 );
             }
         });
         return () => sub.remove();
-    }, [showPaymentOptions, selectedPaymentOption.transactionRef]);
+    }, [showPaymentOptions, selectedPaymentOption.method, selectedPaymentOption.transactionRef]);
 
     const momoFaceBase = Number(totalAmount) || 0;
     const availableStoreCredit = Math.round((Number(selectedCustomer?.store_credit_balance) || 0) * 100) / 100;
@@ -924,7 +939,9 @@ const NewSale = ({ navigation, route }) => {
     const willAutoPrint = paymentPrinterType === 'thermal' || paymentPrinterType === 'a4';
     const completeLabel = willAutoPrint ? 'Complete & print' : 'Complete sale';
     const momoChargeOpen = selectedPaymentOption.method === 'momo' && Boolean(selectedPaymentOption.transactionRef);
+    const cardChargeOpen = selectedPaymentOption.method === 'card' && Boolean(selectedPaymentOption.transactionRef);
     const momoPaidConfirmed = momoChargeOpen && Boolean(selectedPaymentOption.paid);
+    const cardPaidConfirmed = cardChargeOpen && Boolean(selectedPaymentOption.paid);
     const momoChargeNetwork = MOMO_NETWORK_OPTIONS.find((n) => n.provider === selectedPaymentOption.provider) || null;
     const momoNumberDigits = String(selectedPaymentOption.momoNumber || '').replace(/\D/g, '');
     const momoNumberDisplay =
@@ -1081,6 +1098,109 @@ const NewSale = ({ navigation, route }) => {
         }
     };
 
+    const handleCreateCardLink = async (opts = {}) => {
+        const forceNew = Boolean(opts.forceNew);
+        if (isOffline) {
+            AppAlert.alert(
+                'Offline',
+                'Card needs network. Use cash or store credit while offline, or reconnect.',
+            );
+            return;
+        }
+        if (momoFace <= 0) {
+            AppAlert.alert(
+                'Card',
+                storeCreditApplied > 0.001
+                    ? 'Store credit covers this sale — complete without a card link.'
+                    : 'Sale total must be greater than zero.',
+            );
+            return;
+        }
+        if (selectedPaymentOption.paid && selectedPaymentOption.transactionRef) {
+            AppAlert.alert('Card', `Payment already confirmed. ${completeLabel}.`);
+            return;
+        }
+        if (forceNew && selectedPaymentOption.transactionRef && !opts.confirmed) {
+            AppAlert.alert(
+                'New payment link?',
+                'The customer may still pay the previous link. Continue only if that link failed or they did not receive it.',
+                [
+                    { text: 'Cancel', style: 'cancel' },
+                    {
+                        text: 'Create new link',
+                        style: 'destructive',
+                        onPress: () => handleCreateCardLink({ forceNew: true, confirmed: true }),
+                    },
+                ],
+            );
+            return;
+        }
+        momoPollGenRef.current += 1;
+        setMomoSending(true);
+        setMomoFailed(false);
+        setMomoStatusText(forceNew ? 'Creating a new payment link…' : 'Creating payment link…');
+        try {
+            const res = await paymentsApi.initiate({
+                face_amount: momoFace,
+                payment_method: 'card',
+                source: 'pos_sale',
+                force_new: forceNew,
+                fee_payer: momoFeePayer,
+            });
+            const ref = res?.transaction_ref;
+            const url = res?.redirect_url || null;
+            if (!ref) {
+                AppAlert.alert('Card', 'No payment reference returned.');
+                setMomoStatusText('');
+                return;
+            }
+            const paid = Boolean(res?.reused) || String(res?.status || '').toLowerCase() === 'success';
+            setSelectedPaymentOption((p) => ({
+                ...p,
+                method: 'card',
+                transactionRef: ref,
+                checkoutUrl: url || p.checkoutUrl,
+                chargedFaceAmount: momoFace,
+                paid,
+            }));
+            setMomoStatusText(
+                paid
+                    ? res?.display_text || `Card payment confirmed. ${completeLabel}.`
+                    : res?.display_text || 'Share the link. This sale completes when the customer pays.',
+            );
+        } catch (e) {
+            const msg = extractMomoError(e);
+            if (/already succeeded/i.test(msg)) {
+                setSelectedPaymentOption((p) => ({ ...p, paid: true }));
+                setMomoStatusText('Card payment already confirmed. Complete the sale.');
+            } else {
+                AppAlert.alert('Card', msg);
+                setMomoStatusText('');
+            }
+        } finally {
+            setMomoSending(false);
+        }
+    };
+
+    const copyCardLink = () => {
+        const url = selectedPaymentOption.checkoutUrl;
+        if (!url) return;
+        Clipboard.setString(url);
+        Toast.show({ type: 'success', text1: 'Payment link copied' });
+    };
+
+    const shareCardLink = async () => {
+        const url = selectedPaymentOption.checkoutUrl;
+        if (!url) return;
+        try {
+            await Share.share({
+                message: `Pay GH₵ ${momoChargeTotal.toFixed(2)} with this link: ${url}`,
+            });
+        } catch (_) {
+            /* user dismissed the share sheet */
+        }
+    };
+
     const handleCancelMomoAndSendAgain = () => {
         if (selectedPaymentOption.paid && selectedPaymentOption.transactionRef) {
             AppAlert.alert('MoMo', `Payment already succeeded. ${completeLabel} — do not send another charge.`);
@@ -1175,7 +1295,12 @@ const NewSale = ({ navigation, route }) => {
             } else if (['failed', 'abandoned', 'reversed', 'cancelled'].includes(st)) {
                 setMomoFailed(true);
                 setMomoNeedsOtp(false);
-                setMomoStatusText(v?.display_text || 'MoMo payment failed. Tap Send again or use Cash.');
+                setMomoStatusText(
+                    v?.display_text ||
+                        (selectedPaymentOption.method === 'card'
+                            ? 'Card payment failed. Create a new link or use cash.'
+                            : 'MoMo payment failed. Tap Send again or use Cash.'),
+                );
             } else if (momoStatusNeedsOtp(st, v?.display_text)) {
                 setMomoNeedsOtp(true);
                 setMomoStatusText(v?.display_text || 'Enter the OTP / voucher from the network.');
@@ -1247,6 +1372,20 @@ const NewSale = ({ navigation, route }) => {
         if (!canCreateSale) {
             AppAlert.alert('Not allowed', 'You do not have permission to create sales.');
             return;
+        }
+        if (selectedPaymentOption.method === 'card') {
+            if (momoFace > 0.02 && (!selectedPaymentOption.paid || !selectedPaymentOption.transactionRef)) {
+                AppAlert.alert('Card', `Share the payment link and wait until it is paid before ${completeLabel}.`);
+                return;
+            }
+            const charged = Number(selectedPaymentOption.chargedFaceAmount);
+            if (Number.isFinite(charged) && charged > 0 && Math.abs(Number(momoFace) - charged) > 0.02) {
+                AppAlert.alert(
+                    'Amount mismatch',
+                    `Amount due after store credit (${Number(momoFace).toFixed(2)}) does not match the card link (${charged.toFixed(2)}). Finish this payment without changing items or credit.`,
+                );
+                return;
+            }
         }
         if (selectedPaymentOption.method === 'momo') {
             if (momoFace > 0.02) {
@@ -1334,20 +1473,28 @@ const NewSale = ({ navigation, route }) => {
                     ),
                 })),
                 payment_method:
-                    selectedPaymentOption?.method === 'momo' && momoFace > 0.02
-                        ? 'momo'
-                        : 'cash',
+                    selectedPaymentOption?.method === 'card' && momoFace > 0.02
+                        ? 'card'
+                        : selectedPaymentOption?.method === 'momo' && momoFace > 0.02
+                          ? 'momo'
+                          : 'cash',
                 payment_number: selectedPaymentOption?.momoNumber || '',
                 payment_transaction_ref:
-                    selectedPaymentOption?.method === 'momo' && momoFace > 0.02
+                    (selectedPaymentOption?.method === 'momo' || selectedPaymentOption?.method === 'card') &&
+                    momoFace > 0.02
                         ? selectedPaymentOption?.transactionRef || null
                         : null,
                 payment_reference:
-                    selectedPaymentOption?.method === 'momo' && momoFace > 0.02
+                    (selectedPaymentOption?.method === 'momo' || selectedPaymentOption?.method === 'card') &&
+                    momoFace > 0.02
                         ? selectedPaymentOption?.transactionRef || null
                         : null,
                 payment_type:
-                    selectedPaymentOption?.method === 'momo' && momoFace > 0.02 ? 2 : 1,
+                    selectedPaymentOption?.method === 'card' && momoFace > 0.02
+                        ? 3
+                        : selectedPaymentOption?.method === 'momo' && momoFace > 0.02
+                          ? 2
+                          : 1,
                 amount_tendered: resolvedTendered,
                 change_amount: resolvedChange,
                 amount_paid: amountPaidForSale,
@@ -1372,10 +1519,15 @@ const NewSale = ({ navigation, route }) => {
 
             const netState = await NetInfo.fetch();
             const offlineNow = !(netState?.isConnected && netState?.isInternetReachable !== false);
-            if (selectedPaymentOption?.method === 'momo' && offlineNow) {
+            if (
+                (selectedPaymentOption?.method === 'momo' || selectedPaymentOption?.method === 'card') &&
+                offlineNow
+            ) {
                 AppAlert.alert(
                     'Offline',
-                    'MoMo needs network. Use cash or store credit while offline, or reconnect.',
+                    selectedPaymentOption?.method === 'card'
+                        ? 'Card needs network. Use cash or store credit while offline, or reconnect.'
+                        : 'MoMo needs network. Use cash or store credit while offline, or reconnect.',
                 );
                 return;
             }
@@ -1720,9 +1872,13 @@ const NewSale = ({ navigation, route }) => {
                     >
                         <AppText
                             label={
-                                selectedPaymentOption.paid
-                                    ? `MoMo paid for GH₵ ${Number(selectedPaymentOption.chargedFaceAmount || totalAmount).toFixed(2)}. Cart locked — complete the sale.`
-                                    : `MoMo charge open for GH₵ ${Number(selectedPaymentOption.chargedFaceAmount || totalAmount).toFixed(2)}. Cart locked until paid or abandoned.`
+                                selectedPaymentOption.method === 'card'
+                                    ? selectedPaymentOption.paid
+                                        ? `Card paid for GH₵ ${Number(selectedPaymentOption.chargedFaceAmount || totalAmount).toFixed(2)}. Cart locked — complete the sale.`
+                                        : `Card link open for GH₵ ${Number(selectedPaymentOption.chargedFaceAmount || totalAmount).toFixed(2)}. Cart locked until the customer pays.`
+                                    : selectedPaymentOption.paid
+                                      ? `MoMo paid for GH₵ ${Number(selectedPaymentOption.chargedFaceAmount || totalAmount).toFixed(2)}. Cart locked — complete the sale.`
+                                      : `MoMo charge open for GH₵ ${Number(selectedPaymentOption.chargedFaceAmount || totalAmount).toFixed(2)}. Cart locked until paid or abandoned.`
                             }
                             fontSize={12}
                             color={selectedPaymentOption.paid ? '#166534' : '#9a3412'}
@@ -2178,36 +2334,44 @@ const NewSale = ({ navigation, route }) => {
                         style={{ maxHeight: height * 0.72 }}
                         contentContainerStyle={styles.paymentModalContent}
                     >
-                        {!momoChargeOpen ? (
+                        {!momoChargeOpen && !cardChargeOpen ? (
                         <View style={styles.methodSeg}>
                             {[
                                 { id: 'cash', label: 'Cash' },
                                 { id: 'momo', label: 'MoMo' },
+                                { id: 'card', label: 'Card' },
                             ].map((opt) => {
                                 const active = selectedPaymentOption.method === opt.id;
-                                const momoLocked =
-                                    selectedPaymentOption.method === 'momo' &&
+                                const chargeLocked =
+                                    (selectedPaymentOption.method === 'momo' ||
+                                        selectedPaymentOption.method === 'card') &&
                                     Boolean(selectedPaymentOption.transactionRef) &&
                                     !selectedPaymentOption.paid;
                                 return (
                                     <TouchableOpacity
                                         key={opt.id}
                                         activeOpacity={0.75}
-                                        disabled={momoLocked && opt.id !== 'momo'}
+                                        disabled={chargeLocked && opt.id !== selectedPaymentOption.method}
                                         onPress={() => {
-                                            if (momoLocked && opt.id !== 'momo') return;
+                                            if (chargeLocked && opt.id !== selectedPaymentOption.method) return;
                                             momoPollGenRef.current += 1;
                                             setSelectedPaymentOption((p) => ({
                                                 ...p,
                                                 method: opt.id,
-                                                ...(opt.id === 'cash'
-                                                    ? { transactionRef: null, paid: false, chargedFaceAmount: null }
+                                                ...(opt.id !== p.method
+                                                    ? {
+                                                          transactionRef: null,
+                                                          paid: false,
+                                                          chargedFaceAmount: null,
+                                                          checkoutUrl: null,
+                                                      }
                                                     : {}),
                                             }));
-                                            if (opt.id === 'cash') {
+                                            if (opt.id !== selectedPaymentOption.method) {
                                                 setMomoStatusText('');
                                                 setMomoNeedsOtp(false);
                                                 setMomoOtp('');
+                                                setMomoFailed(false);
                                             }
                                         }}
                                         style={[
@@ -2215,7 +2379,7 @@ const NewSale = ({ navigation, route }) => {
                                             {
                                                 backgroundColor: active ? config.THEME_COLOR : colors.surfaceSecondary,
                                                 borderColor: active ? config.THEME_COLOR : colors.border,
-                                                opacity: momoLocked && opt.id !== 'momo' ? 0.45 : 1,
+                                                opacity: chargeLocked && opt.id !== selectedPaymentOption.method ? 0.45 : 1,
                                             },
                                         ]}
                                     >
@@ -2301,9 +2465,117 @@ const NewSale = ({ navigation, route }) => {
                                     />
                                 ) : null}
                             </View>
+                        ) : cardChargeOpen ? (
+                            <View
+                                style={[
+                                    styles.momoChargeCard,
+                                    {
+                                        borderColor: cardPaidConfirmed ? '#10b981' : momoFailed ? '#ef4444' : colors.border,
+                                        backgroundColor: cardPaidConfirmed ? '#10b98114' : momoFailed ? '#ef444414' : colors.surfaceSecondary,
+                                    },
+                                ]}
+                            >
+                                <View style={styles.momoChargeHeader}>
+                                    {cardPaidConfirmed ? (
+                                        <Lucide name="circle-check" size={22} color="#10b981" />
+                                    ) : momoFailed ? (
+                                        <Lucide name="circle-x" size={22} color="#ef4444" />
+                                    ) : (
+                                        <ActivityIndicator size="small" color={colors.primary} />
+                                    )}
+                                    <AppText
+                                        label={
+                                            cardPaidConfirmed
+                                                ? 'Payment received'
+                                                : momoFailed
+                                                  ? 'Payment failed'
+                                                  : 'Waiting for the customer to pay'
+                                        }
+                                        variant={1}
+                                        fontSize={15}
+                                        color={cardPaidConfirmed ? '#10b981' : momoFailed ? '#ef4444' : colors.text}
+                                        style={{ marginLeft: 8, flex: 1 }}
+                                    />
+                                </View>
+                                <AppText
+                                    label={`GH₵ ${momoChargeTotal.toFixed(2)}`}
+                                    variant={1}
+                                    fontSize={26}
+                                    color={colors.text}
+                                    style={{ marginTop: 12 }}
+                                />
+                                <AppText
+                                    label={
+                                        momoFee > 0 && momoFeePayer === 'customer'
+                                            ? `Sale ${momoFace.toFixed(2)} + card fee ${momoFee.toFixed(2)}`
+                                            : momoFee > 0
+                                              ? `Sale ${momoFace.toFixed(2)} · ${momoFee.toFixed(2)} from shop withdrawal`
+                                              : `Sale ${momoFace.toFixed(2)}`
+                                    }
+                                    fontSize={12}
+                                    color={colors.textSecondary}
+                                    style={{ marginTop: 2 }}
+                                />
+                                {selectedPaymentOption.checkoutUrl ? (
+                                    <AppText
+                                        label={selectedPaymentOption.checkoutUrl}
+                                        fontSize={12}
+                                        color={colors.textTertiary}
+                                        style={{ marginTop: 10 }}
+                                    />
+                                ) : null}
+                                {momoStatusText ? (
+                                    <AppText
+                                        label={momoStatusText}
+                                        fontSize={12}
+                                        color={colors.textTertiary}
+                                        style={{ marginTop: 8 }}
+                                    />
+                                ) : null}
+                                <View style={{ flexDirection: 'row', gap: 8, marginTop: 14, flexWrap: 'wrap' }}>
+                                    <TouchableOpacity
+                                        activeOpacity={0.7}
+                                        disabled={!selectedPaymentOption.checkoutUrl}
+                                        onPress={copyCardLink}
+                                        style={[styles.momoActionChip, { borderColor: colors.border }]}
+                                    >
+                                        <AppText label="Copy link" color={colors.primary} fontSize={13} variant={1} />
+                                    </TouchableOpacity>
+                                    <TouchableOpacity
+                                        activeOpacity={0.7}
+                                        disabled={!selectedPaymentOption.checkoutUrl}
+                                        onPress={shareCardLink}
+                                        style={[styles.momoActionChip, { borderColor: colors.border }]}
+                                    >
+                                        <AppText label="Share" color={colors.primary} fontSize={13} variant={1} />
+                                    </TouchableOpacity>
+                                    <TouchableOpacity
+                                        activeOpacity={0.7}
+                                        disabled={momoChecking}
+                                        onPress={handleCheckMomoStatus}
+                                        style={[styles.momoActionChip, { borderColor: colors.border }]}
+                                    >
+                                        {momoChecking ? (
+                                            <ActivityIndicator size="small" color={colors.primary} />
+                                        ) : (
+                                            <AppText label="Check status" color={colors.primary} fontSize={13} variant={1} />
+                                        )}
+                                    </TouchableOpacity>
+                                    {!cardPaidConfirmed ? (
+                                        <TouchableOpacity
+                                            activeOpacity={0.7}
+                                            disabled={momoSending || momoChecking}
+                                            onPress={() => handleCreateCardLink({ forceNew: true })}
+                                            style={[styles.momoActionChip, { borderColor: colors.border }]}
+                                        >
+                                            <AppText label="New link" color={colors.textSecondary} fontSize={13} />
+                                        </TouchableOpacity>
+                                    ) : null}
+                                </View>
+                            </View>
                         ) : (
                         <View>
-                        {selectedPaymentOption.method === 'momo' ? (
+                        {selectedPaymentOption.method === 'momo' || selectedPaymentOption.method === 'card' ? (
                             <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
                                 {[
                                     { id: 'customer', label: 'Customer pays fee' },
@@ -2336,7 +2608,7 @@ const NewSale = ({ navigation, route }) => {
                         ) : null}
                         <View style={styles.paymentSummaryRow}>
                             <AppText label={`Sale ${momoFaceBase.toFixed(2)}`} color={colors.text} />
-                            {selectedPaymentOption.method === 'momo' ? (
+                            {selectedPaymentOption.method === 'momo' || selectedPaymentOption.method === 'card' ? (
                                 <AppText
                                     label={
                                         momoFee > 0 && momoFeePayer === 'shop'
@@ -2356,10 +2628,27 @@ const NewSale = ({ navigation, route }) => {
                                 />
                             )}
                         </View>
+                        {selectedPaymentOption.method === 'card' ? (
+                            <TouchableOpacity
+                                activeOpacity={0.8}
+                                disabled={momoSending || momoFace <= 0}
+                                onPress={() => handleCreateCardLink()}
+                                style={[
+                                    styles.savePrintBtn,
+                                    { marginTop: 12, opacity: momoSending || momoFace <= 0 ? 0.45 : 1 },
+                                ]}
+                            >
+                                {momoSending ? (
+                                    <ActivityIndicator color={colors.textInverse} />
+                                ) : (
+                                    <AppText label="Create payment link" color={colors.textInverse} variant={1} />
+                                )}
+                            </TouchableOpacity>
+                        ) : null}
                         </View>
                         )}
 
-                        {!momoChargeOpen && availableStoreCredit > 0.001 ? (
+                        {!momoChargeOpen && !cardChargeOpen && availableStoreCredit > 0.001 ? (
                             <View style={{ marginBottom: 12 }}>
                                 <AppText
                                     label={`Store credit available ${availableStoreCredit.toFixed(2)}`}
@@ -2412,7 +2701,7 @@ const NewSale = ({ navigation, route }) => {
                             </View>
                         ) : null}
 
-                        {!momoChargeOpen ? (
+                        {!momoChargeOpen && !cardChargeOpen && selectedPaymentOption.method !== 'card' ? (
                         <>
                         <AppText
                             label={
@@ -2788,7 +3077,9 @@ const NewSale = ({ navigation, route }) => {
                         ) : null}
 
                         {(selectedPaymentOption.method === 'cash' ||
-                            (selectedPaymentOption.method === 'momo' &&
+                            (selectedPaymentOption.method === 'card' && momoFace <= 0.02) ||
+                            ((selectedPaymentOption.method === 'momo' ||
+                                selectedPaymentOption.method === 'card') &&
                                 selectedPaymentOption.paid &&
                                 selectedPaymentOption.transactionRef)) ? (
                             <TouchableOpacity
@@ -2813,7 +3104,7 @@ const NewSale = ({ navigation, route }) => {
                                 <AppText label={completeLabel} color={colors.textInverse} variant={1} />
                             </TouchableOpacity>
                         ) : null}
-                        {!momoChargeOpen ? (
+                        {!momoChargeOpen && !cardChargeOpen ? (
                             <TouchableOpacity
                                 activeOpacity={0.7}
                                 onPress={handlePaymentOptionsClose}

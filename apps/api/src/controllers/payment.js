@@ -13,6 +13,8 @@ import {
     getPaymentEventsService,
     reverseCashOrderPaymentService,
     findOpenPosMomoPaymentService,
+    findOpenPosCardPaymentService,
+    recordCheckoutUrlService,
     abandonPosMomoPaymentService,
     parkPosMomoPaymentService,
     listUnlinkedPosMomoPaymentsService,
@@ -238,6 +240,47 @@ export const initiatePayment = async (req, res, next) => {
             }
         }
 
+        if (payment_source === "pos_sale" && payment_method_type === "card") {
+            const open = await findOpenPosCardPaymentService({ tenant_id, face_amount: face });
+            if (open?.reuse_mode === "success") {
+                return handleResponse(res, 200, "Existing confirmed card payment reused.", {
+                    transaction_ref: open.transaction_ref,
+                    payment_id: open.id,
+                    status: "success",
+                    reused: true,
+                    resume: false,
+                    redirect_url: open.checkout_url || undefined,
+                    display_text: "Previous card payment already confirmed. Complete the sale.",
+                    ...feeBreakdown,
+                    face_amount: Number(open.face_amount) || face,
+                    fee_amount: Number(open.fee_amount) || fee,
+                    charge_amount: Number(open.amount) || charge,
+                });
+            }
+            if (open?.reuse_mode === "pending" && open.checkout_url && !forceNewCharge) {
+                return handleResponse(res, 200, "Resuming open card checkout.", {
+                    transaction_ref: open.transaction_ref,
+                    payment_id: open.id,
+                    status: open.status || "pending",
+                    reused: false,
+                    resume: true,
+                    redirect_url: open.checkout_url,
+                    display_text: "Payment link is still open. Share it again, or tap Check status.",
+                    ...feeBreakdown,
+                    face_amount: Number(open.face_amount) || face,
+                    fee_amount: Number(open.fee_amount) || fee,
+                    charge_amount: Number(open.amount) || charge,
+                });
+            }
+            if (open?.reuse_mode === "pending" && (forceNewCharge || !open.checkout_url)) {
+                await abandonPosMomoPaymentService({
+                    tenant_id,
+                    transaction_ref: open.transaction_ref,
+                    actor_user_id: creator_id,
+                });
+            }
+        }
+
         const { id: payment_id, transaction_ref } = await createPendingPaymentForCheckoutService({
             amount: charge,
             face_amount: face,
@@ -252,9 +295,13 @@ export const initiatePayment = async (req, res, next) => {
             fee_payer: chargeMeta?.fee_payer,
         });
 
-        // MoMo payers are the phone owner (not the cashier); card checkout is the signed-in account.
+        // MoMo payers are the phone owner (not the cashier).
+        // Till card checkout gets its own Paystack customer so every sale is not the cashier.
         let payerEmail = isPaystackSafeEmail(email) ? String(email).trim() : null;
-        if (!payerEmail && payment_method_type === "card" && creator_id) {
+        if (payment_source === "pos_sale" && payment_method_type === "card") {
+            const slug = String(transaction_ref).replace(/[^a-z0-9]/gi, "").toLowerCase().slice(0, 40);
+            payerEmail = `pos-${slug}@shopynn.app`;
+        } else if (!payerEmail && payment_method_type === "card" && creator_id) {
             const account = await getUserByIdService(creator_id).catch(() => null);
             if (isPaystackSafeEmail(account?.email)) payerEmail = String(account.email).trim();
         }
@@ -278,6 +325,16 @@ export const initiatePayment = async (req, res, next) => {
         };
 
         const result = await initiateCheckout(payload);
+
+        if (payment_method_type === "card" && result.redirect_url) {
+            await recordCheckoutUrlService({
+                payment_id,
+                tenant_id,
+                actor_user_id: creator_id,
+                checkout_url: result.redirect_url,
+                transaction_ref: result.reference,
+            });
+        }
 
         let chargeStatus = result.status;
         if (payment_method_type === "mobile_money" && chargeStatus === "success") {

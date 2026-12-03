@@ -540,6 +540,84 @@ export const findOpenPosMomoPaymentService = async ({
 };
 
 /**
+ * Recent unlinked POS card checkout for this sale total.
+ * Success can be reused; a pending row returns the same Paystack link.
+ */
+export const findOpenPosCardPaymentService = async ({ tenant_id, face_amount }) => {
+    const face = Math.round((Number(face_amount) || 0) * 100) / 100;
+    if (!tenant_id || !(face > 0)) return null;
+
+    const checkoutUrlSql = `(
+        SELECT pe.metadata->>'checkout_url'
+        FROM payment_events pe
+        WHERE pe.payment_id = payments.id
+          AND pe.event_type = 'checkout_link_created'
+          AND coalesce(pe.metadata->>'checkout_url', '') <> ''
+        ORDER BY pe.created_at DESC
+        LIMIT 1
+    )`;
+
+    const successRes = await pool.query(
+        `SELECT id, transaction_ref, status, face_amount, fee_amount, amount, created_at,
+                ${checkoutUrlSql} AS checkout_url
+         FROM payments
+         WHERE tenant_id = $1
+           AND coalesce(payment_source, '') = 'pos_sale'
+           AND coalesce(payment_method_type, '') = 'card'
+           AND sale_id IS NULL
+           AND order_id IS NULL
+           AND lower(coalesce(status, '')) = 'success'
+           AND abs(coalesce(face_amount, amount) - $2) < 0.02
+           AND created_at > now() - interval '24 hours'
+         ORDER BY created_at DESC
+         LIMIT 1`,
+        [tenant_id, face]
+    );
+    if (successRes.rows[0]) {
+        return { ...successRes.rows[0], reuse_mode: "success" };
+    }
+
+    const pendingRes = await pool.query(
+        `SELECT id, transaction_ref, status, face_amount, fee_amount, amount, created_at,
+                ${checkoutUrlSql} AS checkout_url
+         FROM payments
+         WHERE tenant_id = $1
+           AND coalesce(payment_source, '') = 'pos_sale'
+           AND coalesce(payment_method_type, '') = 'card'
+           AND sale_id IS NULL
+           AND order_id IS NULL
+           AND lower(coalesce(status, '')) IN ('pending', 'ongoing')
+           AND abs(coalesce(face_amount, amount) - $2) < 0.02
+           AND created_at > now() - interval '45 minutes'
+         ORDER BY created_at DESC
+         LIMIT 1`,
+        [tenant_id, face]
+    );
+    if (pendingRes.rows[0]) {
+        return { ...pendingRes.rows[0], reuse_mode: "pending" };
+    }
+    return null;
+};
+
+export const recordCheckoutUrlService = async ({
+    payment_id,
+    tenant_id,
+    actor_user_id,
+    checkout_url,
+    transaction_ref,
+}) => {
+    if (!payment_id || !tenant_id || !checkout_url) return null;
+    return logPaymentEventService({
+        payment_id,
+        tenant_id,
+        actor_user_id: actor_user_id || null,
+        event_type: "checkout_link_created",
+        note: "Paystack checkout link created for the till.",
+        metadata: { checkout_url, transaction_ref: transaction_ref || null },
+    });
+};
+
+/**
  * Attach / refresh a POS cart snapshot on an unlinked POS MoMo payment so the cashier
  * can serve other customers and resume later.
  */
@@ -720,7 +798,7 @@ export const abandonPosMomoPaymentService = async ({ tenant_id, transaction_ref,
     const localSt = String(existing.status || "").toLowerCase();
     if (localSt === "success" || localSt === "paid" || localSt === "completed") {
         const err = new Error(
-            "This MoMo payment already succeeded. Complete the sale with this reference — do not abandon."
+            "This payment already succeeded. Complete the sale with this reference — do not start another."
         );
         err.status = 400;
         err.code = "PAYMENT_ALREADY_SUCCESS";
@@ -735,7 +813,7 @@ export const abandonPosMomoPaymentService = async ({ tenant_id, transaction_ref,
         gatewayStatus = String(gateway?.status || "").toLowerCase();
     } catch {
         const err = new Error(
-            "Could not confirm MoMo status with the network. Tap Check status, then try Abandon again."
+            "Could not confirm payment status with Paystack. Tap Check status, then try again."
         );
         err.status = 409;
         err.code = "GATEWAY_VERIFY_FAILED";
@@ -744,7 +822,7 @@ export const abandonPosMomoPaymentService = async ({ tenant_id, transaction_ref,
     if (["success", "paid", "completed"].includes(gatewayStatus)) {
         await updatePaymentStatusByTransactionRefService(transaction_ref, "success");
         const err = new Error(
-            "This MoMo payment already succeeded on the network. Complete the sale — do not abandon."
+            "This payment already succeeded. Complete the sale — do not start another."
         );
         err.status = 400;
         err.code = "PAYMENT_ALREADY_SUCCESS";
@@ -776,7 +854,7 @@ export const abandonPosMomoPaymentService = async ({ tenant_id, transaction_ref,
         const st = String(payment.status || "").toLowerCase();
         if (st === "success" || st === "paid" || st === "completed") {
             const err = new Error(
-                "This MoMo payment already succeeded. Complete the sale with this reference — do not abandon."
+                "This payment already succeeded. Complete the sale with this reference — do not start another."
             );
             err.status = 400;
             err.code = "PAYMENT_ALREADY_SUCCESS";
@@ -828,19 +906,19 @@ export const linkPosPaymentToSaleService = async ({
     );
     const payment = payRes.rows[0];
     if (!payment) {
-        const err = new Error("MoMo payment not found for this reference.");
+        const err = new Error("Payment not found for this reference.");
         err.status = 400;
         err.code = "PAYMENT_NOT_FOUND";
         throw err;
     }
     if (String(payment.status || "").toLowerCase() !== "success") {
-        const err = new Error("MoMo payment is not confirmed yet. Wait for approval and try again.");
+        const err = new Error("Payment is not confirmed yet. Wait for the customer to pay and try again.");
         err.status = 400;
         err.code = "PAYMENT_NOT_SUCCESS";
         throw err;
     }
     if (payment.sale_id && payment.sale_id !== sale_id) {
-        const err = new Error("This MoMo payment is already linked to another sale.");
+        const err = new Error("This payment is already linked to another sale.");
         err.status = 400;
         err.code = "PAYMENT_ALREADY_LINKED";
         throw err;

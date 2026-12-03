@@ -1635,11 +1635,20 @@ export const createSaleService = async (payload) => {
             resolvedPaymentType === 2 ||
             String(payment_method || "").toLowerCase() === "momo" ||
             String(payment_method || "").toLowerCase() === "mobile_money";
+        const isCard =
+            resolvedPaymentType === 3 ||
+            String(payment_method || "").toLowerCase() === "card";
 
         if (isMomo && !payment_transaction_ref) {
             const err = new Error("MoMo sales require a confirmed payment reference. Use Send on Make Payment first.");
             err.status = 400;
             err.code = "MOMO_PAYMENT_REQUIRED";
+            throw err;
+        }
+        if (isCard && !payment_transaction_ref) {
+            const err = new Error("Card sales require a confirmed payment reference. Create a payment link and wait for the customer to pay.");
+            err.status = 400;
+            err.code = "CARD_PAYMENT_REQUIRED";
             throw err;
         }
 
@@ -1705,7 +1714,7 @@ export const createSaleService = async (payload) => {
             totalAmount: total_amount,
             amount_paid,
             customer_id: creditCustomerId,
-            isMomo,
+            isMomo: isMomo || isCard,
             isCash,
             resolvedTendered: wantsPartialOrCredit
                 ? (amount_paid != null && String(amount_paid).trim() !== ""
@@ -1733,13 +1742,15 @@ export const createSaleService = async (payload) => {
             storeCreditApplied = 0;
         }
 
-        // MoMo must fully pay the remaining face after store credit at create time.
-        if (isMomo && credit.balanceDue > 0.02) {
+        // Gateway tenders must fully pay the remaining face after store credit at create time.
+        if ((isMomo || isCard) && credit.balanceDue > 0.02) {
             const err = new Error(
-                "MoMo at sale time must cover the remaining sale total after store credit. Use cash/credit for partial, then collect MoMo later."
+                isCard
+                    ? "Card at sale time must cover the remaining sale total after store credit."
+                    : "MoMo at sale time must cover the remaining sale total after store credit. Use cash/credit for partial, then collect MoMo later."
             );
             err.status = 400;
-            err.code = "MOMO_PARTIAL_NOT_AT_CREATE";
+            err.code = isCard ? "CARD_PARTIAL_NOT_AT_CREATE" : "MOMO_PARTIAL_NOT_AT_CREATE";
             throw err;
         }
 
@@ -1779,7 +1790,7 @@ export const createSaleService = async (payload) => {
         );
 
         const cashOrMomoFace = toMoney(Math.max(0, credit.amountPaid - storeCreditApplied));
-        if (isMomo && payment_transaction_ref) {
+        if ((isMomo || isCard) && payment_transaction_ref) {
             await linkPosPaymentToSaleService({
                 client,
                 transaction_ref: payment_transaction_ref,
