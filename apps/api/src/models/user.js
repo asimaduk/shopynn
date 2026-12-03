@@ -133,7 +133,17 @@ export const getAllUsersService = async (currentUser) => {
          LEFT JOIN roles r ON ur.role_id = r.id
          LEFT JOIN warehouses w ON w.id = u.warehouse_id
          WHERE u.tenant_id = $1
-           AND u.id <> $2
+           AND (
+             u.id <> $2
+             OR EXISTS (
+               SELECT 1
+               FROM user_roles ur_owner
+               JOIN roles r_owner ON r_owner.id = ur_owner.role_id
+               WHERE ur_owner.user_id = u.id
+                 AND r_owner.tenant_id = u.tenant_id
+                 AND lower(r_owner.name) = 'super admin'
+             )
+           )
            AND NOT EXISTS (
                SELECT 1
                FROM customer_profiles cp

@@ -152,6 +152,15 @@ export default function UserFormPage({ isNew }: UserFormPageProps) {
 
 	const isOwnerAccount =
 		!isNew && (user?.roles || []).some((r) => String(r?.name || '').trim().toLowerCase() === 'super admin');
+	const callerIsOwner = (authUser?.settings?.roles || []).some(
+		(r) => String(r?.name || '').trim().toLowerCase() === 'super admin'
+	);
+	const isSelf =
+		!isNew &&
+		Boolean(user?.email) &&
+		Boolean(authUser?.email) &&
+		user.email.trim().toLowerCase() === authUser.email.trim().toLowerCase();
+	const canEditOwnerRole = isOwnerAccount && callerIsOwner;
 
 	const roleOptions =
 		rolesFromServer.length > 0
@@ -160,7 +169,8 @@ export default function UserFormPage({ isNew }: UserFormPageProps) {
 						const name = String((r as any)?.name ?? '').trim();
 						if (!name) return null;
 						const normalized = name.toLowerCase();
-						if (normalized === 'customer' || normalized === 'super admin') return null;
+						if (normalized === 'customer') return null;
+						if (normalized === 'super admin' && !canEditOwnerRole) return null;
 						const value = r.id;
 						return { value, label: name };
 					})
@@ -515,13 +525,13 @@ export default function UserFormPage({ isNew }: UserFormPageProps) {
 								</SectionCard>
 
 								<SectionCard title="Access" icon="heroicons-outline:shield-check">
-									{isOwnerAccount ? (
+									{isOwnerAccount && !canEditOwnerRole ? (
 										<TextField
 											fullWidth
 											label="Role"
 											value="Super Admin (owner)"
 											disabled
-											helperText="The owner's role can't be changed here."
+											helperText="Only a Super Admin can change this role."
 										/>
 									) : (
 										<FormControl fullWidth>
@@ -573,6 +583,7 @@ export default function UserFormPage({ isNew }: UserFormPageProps) {
 														checked={form.is_active}
 														onChange={(e) => setForm((p) => ({ ...p, is_active: e.target.checked }))}
 														color="primary"
+														disabled={isSelf}
 													/>
 												}
 												label={
@@ -581,7 +592,9 @@ export default function UserFormPage({ isNew }: UserFormPageProps) {
 															Account active
 														</Typography>
 														<Typography variant="caption" color="text.secondary">
-															User can sign in when enabled
+															{isSelf
+																? "You can't turn off your own sign-in"
+																: 'User can sign in when enabled'}
 														</Typography>
 													</Box>
 												}

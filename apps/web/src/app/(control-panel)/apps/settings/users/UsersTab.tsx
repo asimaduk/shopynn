@@ -24,6 +24,9 @@ function userLabel(row: SystemUser) {
 function UsersTab() {
 	const navigate = useNavigate();
 	const { data: authUser } = useUser();
+	const callerIsOwner = (authUser?.settings?.roles || []).some(
+		(r) => String(r?.name || '').trim().toLowerCase() === 'super admin'
+	);
 	const planUsage = authUser?.company?.plan_usage ?? authUser?.company?.subscription?.limits;
 	const userAddBlocked = Boolean(planUsage && planUsage.userCount >= planUsage.maxUsers);
 
@@ -143,7 +146,15 @@ function UsersTab() {
 						if (row.original.deleted === true) {
 							return [];
 						}
-						return [
+						const rowIsOwner = (row.original.roles || []).some(
+							(r) => String(r?.name || '').trim().toLowerCase() === 'super admin'
+						);
+						const isSelf =
+							Boolean(authUser?.email) &&
+							Boolean(row.original.email) &&
+							row.original.email.trim().toLowerCase() === authUser.email.trim().toLowerCase();
+						const canToggle = !isSelf && (!rowIsOwner || callerIsOwner);
+						const items = [
 							<MenuItem
 								key={row.original.id}
 								onClick={() => {
@@ -155,24 +166,29 @@ function UsersTab() {
 									<FuseSvgIcon size={20}>heroicons-outline:pencil-square</FuseSvgIcon>
 								</ListItemIcon>
 								Edit
-							</MenuItem>,
-							<MenuItem
-								key="toggle"
-								onClick={() => {
-									handleToggleActive(row.original);
-									closeMenu();
-								}}
-							>
-								<ListItemIcon>
-									<FuseSvgIcon size={20}>
-										{row.original.is_active !== false
-											? 'heroicons-outline:no-symbol'
-											: 'heroicons-outline:check-circle'}
-									</FuseSvgIcon>
-								</ListItemIcon>
-								{row.original.is_active !== false ? 'Disable user' : 'Enable user'}
 							</MenuItem>
 						];
+						if (canToggle) {
+							items.push(
+								<MenuItem
+									key="toggle"
+									onClick={() => {
+										handleToggleActive(row.original);
+										closeMenu();
+									}}
+								>
+									<ListItemIcon>
+										<FuseSvgIcon size={20}>
+											{row.original.is_active !== false
+												? 'heroicons-outline:no-symbol'
+												: 'heroicons-outline:check-circle'}
+										</FuseSvgIcon>
+									</ListItemIcon>
+									{row.original.is_active !== false ? 'Disable user' : 'Enable user'}
+								</MenuItem>
+							);
+						}
+						return items;
 					}}
 				/>
 			</Paper>

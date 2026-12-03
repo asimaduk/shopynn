@@ -5,7 +5,7 @@ import { getPreferencesService, updatePreferencesService } from "../models/userP
 import { handleResponse } from "../util/handleresponse.js";
 import { getUserPermissionsService } from "../models/userRole.js";
 import pool from "../config/db.js";
-import { canAssignRole, isSuperAdminUser } from "../util/roleGrants.js";
+import { canAssignRole, countSuperAdmins, isSuperAdminUser } from "../util/roleGrants.js";
 import { revokeUserTokens } from "../util/authToken.js";
 
 const ROLE_TOO_POWERFUL = "You can't give someone a role with more access than you have.";
@@ -35,6 +35,15 @@ const isTenantWarehouse = async (warehouseId, tenantId) => {
 
 const pickDefined = (source, keys) =>
     Object.fromEntries(keys.filter((k) => source?.[k] !== undefined).map((k) => [k, source[k]]));
+
+/** A shop must keep one Super Admin. Returns an error message, or null when the change is allowed. */
+const ownerRoleChangeError = async (tenantId, targetId, roleId) => {
+    if (!roleId || !(await isSuperAdminUser(targetId, tenantId))) return null;
+    const nextRole = await pool.query(`SELECT lower(name) AS name FROM roles WHERE id = $1 AND tenant_id = $2`, [roleId, tenantId]);
+    if (nextRole.rows[0]?.name === "super admin") return null;
+    if ((await countSuperAdmins(tenantId)) <= 1) return "Keep at least one Super Admin on this shop.";
+    return null;
+};
 
 /** The branch the client sent, before auth pinned body.warehouse_id to the caller's own store. */
 const clientWarehouseId = (req) =>
@@ -117,6 +126,7 @@ export const getUserById = async (req, res, next) => {
 }
 
 const SELF_EDITABLE_USER_FIELDS = ["first_name", "last_name", "phone", "fcm_token"];
+const OWNER_SELF_EDITABLE_USER_FIELDS = ["first_name", "last_name", "phone", "fcm_token", "warehouse_id", "is_active", "role_id"];
 const ADMIN_EDITABLE_USER_FIELDS = ["first_name", "last_name", "email", "phone", "is_active", "warehouse_id", "role_id"];
 
 export const updateUser = async (req, res, next) => {
@@ -128,25 +138,33 @@ export const updateUser = async (req, res, next) => {
         if (requestedWarehouse === undefined) delete body.warehouse_id;
         else body.warehouse_id = requestedWarehouse;
         let payload;
-        if (targetId === req.user.id) {
+        if (targetId === req.user.id && !(await isSuperAdminUser(req.user.id, tenantId))) {
             payload = pickDefined(body, SELF_EDITABLE_USER_FIELDS);
         } else {
             const permissions = await getUserPermissionsService(req.user.id, tenantId);
-            if (!permissions.includes("users.update")) {
+            if (targetId !== req.user.id && !permissions.includes("users.update")) {
                 return res.status(403).json({ error: "Forbidden", code: "INSUFFICIENT_PERMISSIONS", required: ["users.update"] });
             }
             if (!(await isTenantUser(targetId, tenantId))) return handleResponse(res, 404, "Not found.");
             if (await isProtectedTarget(req, targetId)) return handleResponse(res, 403, OWNER_PROTECTED);
+            if (targetId === req.user.id && body.is_active === false) {
+                return handleResponse(res, 400, "You can't deactivate your own account.");
+            }
             if (body.role_id && !(await isTenantRole(body.role_id, tenantId))) {
                 return handleResponse(res, 400, "Choose a role from your shop.");
             }
             if (body.role_id && !(await canAssignRole(req.user, body.role_id))) {
                 return handleResponse(res, 403, ROLE_TOO_POWERFUL);
             }
+            const roleChangeError = await ownerRoleChangeError(tenantId, targetId, body.role_id);
+            if (roleChangeError) return handleResponse(res, 400, roleChangeError);
             if (body.warehouse_id && !(await isTenantWarehouse(body.warehouse_id, tenantId))) {
                 return handleResponse(res, 400, "Choose a branch from your shop.");
             }
-            payload = pickDefined(body, ADMIN_EDITABLE_USER_FIELDS);
+            payload = pickDefined(
+                body,
+                targetId === req.user.id ? OWNER_SELF_EDITABLE_USER_FIELDS : ADMIN_EDITABLE_USER_FIELDS
+            );
         }
         const updatedUser = await updateUserService({ ...payload, id: targetId });
         if (!updatedUser) return handleResponse(res, 404, "Not found.");

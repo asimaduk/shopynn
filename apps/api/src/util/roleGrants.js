@@ -15,6 +15,21 @@ export const findUngrantablePermissionIds = async (user, permissionIds) => {
     return requested.rows.map((r) => r.code).filter((code) => !held.has(code));
 };
 
+export const countSuperAdmins = async (tenantId) => {
+    const r = await pool.query(
+        `SELECT COUNT(DISTINCT u.id)::int AS n
+         FROM users u
+         JOIN user_roles ur ON ur.user_id = u.id
+         JOIN roles r ON r.id = ur.role_id
+         WHERE u.tenant_id = $1
+           AND r.tenant_id = $1
+           AND lower(r.name) = 'super admin'
+           AND u.deleted IS NOT TRUE`,
+        [tenantId]
+    );
+    return Number(r.rows[0]?.n || 0);
+};
+
 export const isSuperAdminUser = async (userId, tenantId) => {
     const r = await pool.query(
         `SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id
