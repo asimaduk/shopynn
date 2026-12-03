@@ -52,7 +52,7 @@ const inputGlobalStyles = (
 				textDecoration: 'underline',
 				'&:hover': {}
 			},
-			'a.link, a:not([role=button])[target=_blank]': {
+			'a.link, a:not([role=button]):not(.MuiButtonBase-root)[target=_blank]': {
 				background: alpha(theme.palette.secondary.main, 0.2),
 				color: 'inherit',
 				borderBottom: `1px solid ${theme.palette.divider}`,

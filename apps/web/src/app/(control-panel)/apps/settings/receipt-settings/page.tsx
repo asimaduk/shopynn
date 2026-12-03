@@ -54,6 +54,41 @@ type SectionCardProps = {
 	action?: ReactNode;
 };
 
+function OsMark({ children }: { children: ReactNode }) {
+	return (
+		<Box
+			component="svg"
+			viewBox="0 0 24 24"
+			aria-hidden
+			sx={{ width: 18, height: 18, display: 'block' }}
+		>
+			{children}
+		</Box>
+	);
+}
+
+function WindowsMark() {
+	return (
+		<OsMark>
+			<path
+				fill="currentColor"
+				d="M3.2 5.35 10.55 4.3v7.05H3.2V5.35Zm8.05-1.2L20.8 3v8.35h-9.55V4.15ZM3.2 12.65h7.35v7.05L3.2 18.6v-5.95Zm8.05 0H20.8V21l-9.55-1.15v-7.2Z"
+			/>
+		</OsMark>
+	);
+}
+
+function AppleMark() {
+	return (
+		<OsMark>
+			<path
+				fill="currentColor"
+				d="M16.2 12.55c.03 2.35 2.06 3.13 2.09 3.14-.02.06-.33 1.12-1.08 2.21-.65.95-1.32 1.9-2.38 1.92-1.04.02-1.38-.62-2.57-.62-1.2 0-1.57.6-2.56.64-1.02.04-1.8-1.03-2.45-1.97-1.34-1.93-2.36-5.46-.98-7.84.68-1.18 1.9-1.92 3.21-1.94 1-.02 1.95.67 2.58.67.62 0 1.79-.83 3.02-.71.51.02 1.96.21 2.89 1.57-.07.05-1.73 1.01-1.77 3.03ZM14.85 6.6c.54-.66.9-1.57.8-2.48-.78.03-1.72.52-2.27 1.17-.5.58-.93 1.5-.81 2.39.87.07 1.75-.44 2.28-1.08Z"
+			/>
+		</OsMark>
+	);
+}
+
 function SectionCard({ title, subtitle, icon, children, action }: SectionCardProps) {
 	return (
 		<Paper
@@ -505,11 +540,11 @@ export default function ReceiptSettingsPage() {
 								</Box>
 							</Box>
 						) : null}
-						<Box className="flex flex-wrap gap-2">
+						<Box className="mb-6 flex flex-wrap gap-2">
 							{(
 								[
-									{ id: 'windows' as const, label: 'Windows (.exe)', icon: 'heroicons-outline:computer-desktop' },
-									{ id: 'macos' as const, label: 'macOS .pkg (advanced)', icon: 'heroicons-outline:cube' }
+									{ id: 'windows' as const, label: 'Windows (.exe)', icon: <WindowsMark /> },
+									{ id: 'macos' as const, label: 'macOS .pkg (advanced)', icon: <AppleMark /> }
 								] as const
 							).map((os) => {
 								const platform = printManifest?.platforms?.[os.id];
@@ -524,7 +559,7 @@ export default function ReceiptSettingsPage() {
 										rel={platform ? 'noopener noreferrer' : undefined}
 										variant="outlined"
 										disabled={!platform}
-										startIcon={<FuseSvgIcon size={18}>{os.icon}</FuseSvgIcon>}
+										startIcon={os.icon}
 									>
 										{platform
 											? `${os.label}${sizeLabel ? ` · ${sizeLabel}` : ''}`
@@ -533,7 +568,7 @@ export default function ReceiptSettingsPage() {
 								);
 							})}
 						</Box>
-						<Typography variant="caption" color="text.secondary" className="mt-2 block">
+						<Typography variant="caption" color="text.secondary" className="block">
 							Run install on the checkout PC (not your phone). Direct .pkg download may be blocked by macOS
 							Gatekeeper — use the Terminal command above instead. On Windows, if the USB printer is not
 							detected after install, install WinUSB with{' '}
