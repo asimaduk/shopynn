@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { Link } from "@tanstack/react-router";
-import { Check } from "lucide-react";
+import { ArrowRight, Building2, Check, Headphones, LifeBuoy, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SectionHeading } from "./section-heading";
 import { cn } from "@/lib/utils";
@@ -65,18 +65,28 @@ const STATIC_PLANS = [
     ],
     cta: "Start now",
   },
+];
+
+const ENTERPRISE_BENEFITS = [
   {
-    name: "Enterprise",
-    price: "Custom",
-    desc: "Larger chains needing custom limits or onboarding.",
-    plan: null as string | null,
-    features: [
-      "Custom branch & user limits",
-      "Assisted go-live & data migration",
-      "Priority onboarding support",
-      "Talk to us for a tailored quote",
-    ],
-    cta: "Contact sales",
+    icon: Building2,
+    title: "Limits sized to the chain",
+    body: "More branches and staff than Scale. The numbers follow the business, not a fixed cap.",
+  },
+  {
+    icon: Upload,
+    title: "Data migration",
+    body: "Move products, stock, and customers off notebooks, spreadsheets, or the system you are leaving.",
+  },
+  {
+    icon: LifeBuoy,
+    title: "Assisted go-live",
+    body: "We help load the catalog and train the people who will sell, so the first week is not a scramble.",
+  },
+  {
+    icon: Headphones,
+    title: "Priority onboarding",
+    body: "A direct line while you roll out, instead of waiting with everyone else.",
   },
 ];
 
@@ -102,7 +112,7 @@ export function Pricing() {
           subtitle="14-day free trial on every plan. No credit card required."
         />
 
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           {plans.map((p, i) => (
             <motion.div
               key={p.name}
@@ -126,7 +136,7 @@ export function Pricing() {
               <p className="text-sm mt-1 text-muted-foreground">{p.desc}</p>
               <div className="mt-6 flex items-end gap-1">
                 <span className="font-display text-4xl font-semibold">{p.price}</span>
-                {p.price !== "Custom" && <span className="text-sm pb-1.5 text-muted-foreground">/month</span>}
+                <span className="text-sm pb-1.5 text-muted-foreground">/month</span>
               </div>
               {p.pilotNote && <p className="mt-1 text-xs text-muted-foreground">{p.pilotNote}</p>}
               <ul className="mt-6 space-y-3 text-sm flex-1">
@@ -142,17 +152,52 @@ export function Pricing() {
                 size="lg"
                 asChild
               >
-                {p.plan ? (
-                  <Link to="/start-trial" search={{ plan: p.plan }}>
-                    {p.cta}
-                  </Link>
-                ) : (
-                  <a href="#contact">{p.cta}</a>
-                )}
+                <Link to="/start-trial" search={{ plan: p.plan }}>
+                  {p.cta}
+                </Link>
               </Button>
             </motion.div>
           ))}
         </div>
+
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          className="mt-8 overflow-hidden rounded-2xl bg-[#1c1917] text-[#faf9f7] shadow-card"
+        >
+          <div className="grid gap-10 p-8 md:p-12 lg:grid-cols-12 lg:items-center">
+            <div className="lg:col-span-5">
+              <p className="text-xs uppercase tracking-widest text-[#faf9f7]/60">For larger chains</p>
+              <h3 className="font-display mt-3 text-3xl sm:text-4xl font-semibold tracking-tight">Enterprise</h3>
+              <p className="mt-4 text-sm sm:text-base leading-relaxed text-[#faf9f7]/75">
+                Same till, stock, and staff controls as Scale, with limits and onboarding built around a chain that has outgrown a fixed plan.
+              </p>
+              <p className="font-display mt-6 text-3xl font-semibold">Custom</p>
+              <p className="mt-1 text-sm text-[#faf9f7]/60">A quote for your branches, users, and rollout.</p>
+              <Button
+                size="lg"
+                className="mt-8 bg-[#faf9f7] text-[#1c1917] hover:bg-white"
+                asChild
+              >
+                <a href="#contact">
+                  Contact sales <ArrowRight className="ml-1 h-4 w-4" />
+                </a>
+              </Button>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2 lg:col-span-7">
+              {ENTERPRISE_BENEFITS.map((benefit) => (
+                <div key={benefit.title} className="rounded-xl border border-white/10 bg-white/5 p-5">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/10 text-[#faf9f7]">
+                    <benefit.icon className="h-4 w-4" />
+                  </div>
+                  <h4 className="font-display mt-4 font-semibold">{benefit.title}</h4>
+                  <p className="mt-2 text-sm leading-relaxed text-[#faf9f7]/70">{benefit.body}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </motion.div>
       </div>
     </section>
   );

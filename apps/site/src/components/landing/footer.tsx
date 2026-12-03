@@ -5,7 +5,7 @@ import { LANDING_SECTIONS, type LandingSectionHash } from "@/lib/landing-nav";
 
 const SOCIAL_ICONS = { Facebook, Instagram } as const;
 
-type FooterRoute = "/start-trial" | "/privacy" | "/terms" | "/security";
+type FooterRoute = "/about" | "/start-trial" | "/privacy" | "/terms" | "/security";
 
 type FooterLink =
   | { label: string; hash: LandingSectionHash }
@@ -22,7 +22,7 @@ const cols: { title: string; links: FooterLink[] }[] = [
       { label: "FAQ", hash: LANDING_SECTIONS.faq },
     ],
   },
-  { title: "Company", links: [{ label: "About", hash: LANDING_SECTIONS.top }] },
+  { title: "Company", links: [{ label: "About", to: "/about" }] },
   {
     title: "Resources",
     links: [

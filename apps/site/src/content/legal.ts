@@ -6,7 +6,7 @@ export const privacyPolicy = {
   title: "Privacy Policy",
   updated: UPDATED,
   intro:
-    "Shopynn Technologies Ltd. (“Shopynn”, “we”, “us”) provides inventory and customer-ordering software for retailers. This sample policy explains what personal data we collect, how we use it, and the choices you have when you use our website, web application, and mobile apps.",
+    "Spirit Orbit Software (“Shopynn”, “we”, “us”) provides inventory and customer-ordering software for retailers. This sample policy explains what personal data we collect, how we use it, and the choices you have when you use our website, web application, and mobile apps.",
   sections: [
     {
       heading: "1. Who this policy applies to",

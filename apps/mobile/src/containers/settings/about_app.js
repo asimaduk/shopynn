@@ -178,7 +178,7 @@ const AboutApp = ({ navigation }) => {
                 </View>
 
                 <View style={styles.footer}>
-                    <AppText label="© 2026 Shopynn Technologies Ltd." fontSize={12} color={colors.textTertiary} />
+                    <AppText label="© 2026 Spirit Orbit Software" fontSize={12} color={colors.textTertiary} />
                     <AppText label="All Rights Reserved" fontSize={11} color={colors.placeholder} style={{ marginTop: 2 }} />
                 </View>
             </ScrollView>
