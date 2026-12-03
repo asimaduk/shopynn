@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import Checkbox from '@mui/material/Checkbox';
-import FormControlLabel from '@mui/material/FormControlLabel';
+import Chip from '@mui/material/Chip';
+import LinearProgress from '@mui/material/LinearProgress';
 import Paper from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
 import { alpha, useTheme } from '@mui/material/styles';
@@ -20,6 +20,13 @@ import {
 	writeGoLiveDone,
 	type GoLiveStepId
 } from './goLiveChecklist';
+
+const STEP_ICONS: Record<GoLiveStepId, string> = {
+	store: 'heroicons-outline:building-storefront',
+	products: 'heroicons-outline:cube',
+	receipt: 'heroicons-outline:printer',
+	first_sale: 'heroicons-outline:shopping-cart'
+};
 
 export default function GoLiveWizardPage() {
 	const theme = useTheme();
@@ -60,6 +67,8 @@ export default function GoLiveWizardPage() {
 		[done]
 	);
 	const allDone = completedCount === GO_LIVE_STEPS.length;
+	const nextStepId = GO_LIVE_STEPS.find((s) => !done[s.id])?.id;
+	const shopName = user?.company?.name?.trim();
 
 	if (user?.company?.has_first_sale || goLiveNav?.has_first_sale) {
 		return null;
@@ -67,111 +76,182 @@ export default function GoLiveWizardPage() {
 
 	return (
 		<Box className="w-full max-w-3xl mx-auto px-4 sm:px-6 py-8 pb-16">
-			<Paper
-				elevation={0}
-				className="overflow-hidden rounded-2xl mb-8"
-				sx={{
-					background:
-						theme.palette.mode === 'dark'
-							? `linear-gradient(135deg, ${alpha(theme.palette.primary.main, 0.2)} 0%, ${alpha(theme.palette.secondary.main, 0.12)} 100%)`
-							: `linear-gradient(135deg, ${alpha(theme.palette.primary.main, 0.12)} 0%, ${alpha(theme.palette.secondary.main, 0.08)} 100%)`,
-					border: `1px solid ${alpha(theme.palette.primary.main, 0.15)}`
-				}}
-			>
-				<Box className="px-6 py-8 sm:px-10">
-					<Typography
-						variant="overline"
-						className="tracking-widest font-semibold mb-2 block"
-						sx={{ color: theme.palette.primary.main }}
-					>
-						Self-serve setup
-					</Typography>
-					<Typography variant="h4" className="font-bold tracking-tight">
-						Go live in ~15 minutes
-					</Typography>
-					<Typography className="text-secondary mt-3 text-base leading-relaxed">
-						Four steps from empty shop to first real sale. Mark each done as you finish — no agent
-						required.
-					</Typography>
-					<Typography className="mt-4 font-semibold" variant="body2">
-						{completedCount} of {GO_LIVE_STEPS.length} complete
-						{allDone ? ' — you are ready to sell.' : ''}
-					</Typography>
-					{tour ? (
-						<Button
-							variant="text"
-							color="primary"
-							className="mt-3 -ml-2"
-							onClick={() => tour.openCatalog()}
-							startIcon={<FuseSvgIcon size={18}>heroicons-outline:academic-cap</FuseSvgIcon>}
-						>
-							Take a tour of the app
-						</Button>
-					) : null}
-				</Box>
-			</Paper>
+			<Box className="mb-8">
+				<Typography
+					variant="overline"
+					className="tracking-widest font-semibold"
+					sx={{ color: 'primary.main' }}
+				>
+					Setup
+				</Typography>
+				<Typography variant="h4" className="font-bold tracking-tight mt-1">
+					{shopName ? `Get ${shopName} ready to sell` : 'Get the shop ready to sell'}
+				</Typography>
+				<Typography className="text-secondary mt-2 text-base leading-relaxed max-w-xl">
+					Four steps from an empty shop to the first sale. About 15 minutes, and you can do it yourself.
+				</Typography>
 
-			<Box className="flex flex-col gap-4">
-				{GO_LIVE_STEPS.map((step, index) => (
-					<Paper
-						key={step.id}
-						elevation={0}
+				<Box className="mt-6">
+					<Box className="flex items-center justify-between gap-3 mb-1.5">
+						<Typography variant="body2" className="font-semibold">
+							{completedCount} of {GO_LIVE_STEPS.length} done
+						</Typography>
+						<Typography variant="body2" color={allDone ? 'success.main' : 'text.secondary'} className="font-medium">
+							{allDone ? 'Ready to sell' : 'In progress'}
+						</Typography>
+					</Box>
+					<LinearProgress
+						variant="determinate"
+						value={(completedCount / GO_LIVE_STEPS.length) * 100}
 						sx={{
-							border: `1px solid ${theme.palette.divider}`,
-							borderRadius: 2,
-							p: 2.5,
-							opacity: done[step.id] ? 0.85 : 1
+							height: 8,
+							borderRadius: 99,
+							bgcolor: alpha(theme.palette.primary.main, 0.12),
+							'& .MuiLinearProgress-bar': {
+								borderRadius: 99,
+								bgcolor: allDone ? theme.palette.success.main : theme.palette.primary.main
+							}
 						}}
+					/>
+				</Box>
+
+				{tour ? (
+					<Button
+						variant="text"
+						color="primary"
+						className="mt-3 -ml-2"
+						onClick={() => tour.openCatalog()}
+						startIcon={<FuseSvgIcon size={18}>heroicons-outline:academic-cap</FuseSvgIcon>}
 					>
-						<Box className="flex flex-col sm:flex-row sm:items-start gap-3 sm:gap-4">
-							<Box
-								className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full font-bold"
+						Take a tour of the app
+					</Button>
+				) : null}
+			</Box>
+
+			<Box>
+				{GO_LIVE_STEPS.map((step, index) => {
+					const isDone = Boolean(done[step.id]);
+					const isNext = step.id === nextStepId;
+					const isLast = index === GO_LIVE_STEPS.length - 1;
+					return (
+						<Box key={step.id} className="flex gap-3 sm:gap-4">
+							<Box className="relative flex w-11 shrink-0 justify-center">
+								{!isLast ? (
+									<Box
+										className="absolute top-11 bottom-0 w-px"
+										sx={{ bgcolor: isDone ? alpha(theme.palette.success.main, 0.45) : theme.palette.divider }}
+									/>
+								) : null}
+								<Box
+									className="relative z-10 flex h-11 w-11 items-center justify-center rounded-full"
+									sx={{
+										bgcolor: isDone
+											? alpha(theme.palette.success.main, 0.14)
+											: isNext
+												? theme.palette.primary.main
+												: alpha(theme.palette.primary.main, 0.1),
+										color: isDone
+											? theme.palette.success.main
+											: isNext
+												? theme.palette.primary.contrastText
+												: theme.palette.primary.main,
+										boxShadow: isNext ? `0 0 0 4px ${alpha(theme.palette.primary.main, 0.16)}` : 'none'
+									}}
+								>
+									<FuseSvgIcon size={20}>
+										{isDone ? 'heroicons-outline:check' : STEP_ICONS[step.id]}
+									</FuseSvgIcon>
+								</Box>
+							</Box>
+
+							<Paper
+								elevation={0}
+								className="mb-4 min-w-0 flex-1"
 								sx={{
-									bgcolor: done[step.id]
-										? alpha(theme.palette.success.main, 0.15)
-										: alpha(theme.palette.primary.main, 0.12),
-									color: done[step.id]
-										? theme.palette.success.main
-										: theme.palette.primary.main
+									p: { xs: 2, sm: 2.5 },
+									borderRadius: 2,
+									border: '1px solid',
+									borderColor: isNext ? alpha(theme.palette.primary.main, 0.45) : 'divider',
+									bgcolor: isDone ? alpha(theme.palette.success.main, 0.04) : 'background.paper'
 								}}
 							>
-								{done[step.id] ? (
-									<FuseSvgIcon size={20}>heroicons-outline:check</FuseSvgIcon>
-								) : (
-									index + 1
-								)}
-							</Box>
-							<Box className="flex-1 min-w-0">
-								<Typography variant="subtitle1" className="font-semibold">
+								<Box className="flex flex-wrap items-center gap-2">
+									<Chip
+										size="small"
+										label={isDone ? 'Done' : isNext ? 'Up next' : step.optional ? 'Optional' : `Step ${index + 1}`}
+										color={isDone ? 'success' : isNext ? 'primary' : 'default'}
+										variant={isDone || isNext ? 'filled' : 'outlined'}
+										sx={{ fontWeight: 600, height: 22 }}
+									/>
+									{step.optional && !isDone ? (
+										<Typography variant="caption" color="text.secondary">
+											Skip this if you are not printing yet
+										</Typography>
+									) : null}
+								</Box>
+								<Typography variant="subtitle1" className="font-semibold mt-2">
 									{step.title}
 								</Typography>
-								<Typography className="text-secondary text-sm mt-1">{step.description}</Typography>
+								<Typography className="text-secondary text-sm mt-1 leading-relaxed">
+									{step.description}
+								</Typography>
 								<Box className="mt-3 flex flex-wrap items-center gap-2">
 									<Button
 										component={Link}
 										href={step.href}
-										variant="contained"
+										variant={isNext ? 'contained' : 'outlined'}
 										size="small"
 										color="primary"
 									>
 										{step.cta}
 									</Button>
-									<FormControlLabel
-										control={
-											<Checkbox
-												checked={Boolean(done[step.id])}
-												onChange={() => toggle(step.id)}
-												size="small"
-											/>
+									<Button
+										size="small"
+										color={isDone ? 'success' : 'inherit'}
+										onClick={() => toggle(step.id)}
+										startIcon={
+											<FuseSvgIcon size={16}>
+												{isDone ? 'heroicons-outline:check-circle' : 'heroicons-outline:check'}
+											</FuseSvgIcon>
 										}
-										label="Mark done"
-									/>
+									>
+										{isDone ? 'Marked done' : 'Mark done'}
+									</Button>
 								</Box>
-							</Box>
+							</Paper>
 						</Box>
-					</Paper>
-				))}
+					);
+				})}
 			</Box>
+
+			{allDone ? (
+				<Paper
+					elevation={0}
+					sx={{
+						mt: 2,
+						p: 3,
+						borderRadius: 2,
+						border: '1px solid',
+						borderColor: alpha(theme.palette.success.main, 0.35),
+						bgcolor: alpha(theme.palette.success.main, 0.08)
+					}}
+				>
+					<Typography className="font-semibold">The shop is ready.</Typography>
+					<Typography variant="body2" className="text-secondary mt-1">
+						Open the till and complete a cash sale. This checklist goes away after that first sale is recorded.
+					</Typography>
+					<Button
+						component={Link}
+						href="/trading/newsale"
+						variant="contained"
+						color="success"
+						className="mt-3"
+						startIcon={<FuseSvgIcon size={18}>heroicons-outline:shopping-cart</FuseSvgIcon>}
+					>
+						Open the till
+					</Button>
+				</Paper>
+			) : null}
 		</Box>
 	);
 }

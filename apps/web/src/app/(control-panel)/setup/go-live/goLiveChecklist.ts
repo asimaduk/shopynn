@@ -8,6 +8,7 @@ export type GoLiveStep = {
 	description: string;
 	href: string;
 	cta: string;
+	optional?: boolean;
 };
 
 export const GO_LIVE_STEPS: GoLiveStep[] = [
@@ -28,9 +29,10 @@ export const GO_LIVE_STEPS: GoLiveStep[] = [
 	{
 		id: 'receipt',
 		title: 'Receipt preferences',
-		description: 'Optional: set thermal printer (DIY is free) or A4 invoice details.',
+		description: 'Set a thermal printer — the self-serve setup is free — or the details that print on an A4 invoice.',
 		href: '/apps/settings/receipt-settings',
-		cta: 'Receipt settings'
+		cta: 'Receipt settings',
+		optional: true
 	},
 	{
 		id: 'first_sale',
