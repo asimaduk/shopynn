@@ -66,7 +66,7 @@ async function issueCode(target) {
 }
 
 const codeMessage = (code) =>
-    `Your Shopynn confirmation code is ${code}. Only enter it if you are making a withdrawal or changing payout details. It expires in 10 minutes.`;
+    `Your Shopynn confirmation code is ${code}. Only enter it if you just asked to confirm an action in Shopynn. It expires in 10 minutes.`;
 
 function emailCode(target, code) {
     // Not awaited: SMTP can hang for longer than the app's request timeout.

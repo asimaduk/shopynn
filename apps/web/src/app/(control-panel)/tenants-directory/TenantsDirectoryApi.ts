@@ -260,6 +260,46 @@ const TenantsDirectoryApi = api
 				}),
 				invalidatesTags: ['tenantsDirectory']
 			}),
+			sendAdminTenantEmailOtp: build.mutation<
+				{ email: string; expires_in_seconds: number },
+				{ tenantId: string; email: string }
+			>({
+				query: ({ tenantId, email }) => ({
+					url: `/api/tenants/admin/${tenantId}/company-contact/email/send-otp`,
+					method: 'POST',
+					body: { email }
+				})
+			}),
+			verifyAdminTenantEmailOtp: build.mutation<
+				{ email: string; verification_token: string },
+				{ tenantId: string; email: string; otp: string }
+			>({
+				query: ({ tenantId, email, otp }) => ({
+					url: `/api/tenants/admin/${tenantId}/company-contact/email/verify`,
+					method: 'POST',
+					body: { email, otp }
+				})
+			}),
+			sendAdminTenantPhoneOtp: build.mutation<
+				{ phone: string; expires_in_seconds: number; sms_sent?: boolean },
+				{ tenantId: string; phone: string }
+			>({
+				query: ({ tenantId, phone }) => ({
+					url: `/api/tenants/admin/${tenantId}/company-contact/phone/send-otp`,
+					method: 'POST',
+					body: { phone }
+				})
+			}),
+			verifyAdminTenantPhoneOtp: build.mutation<
+				{ phone: string; verification_token: string },
+				{ tenantId: string; phone: string; otp: string }
+			>({
+				query: ({ tenantId, phone, otp }) => ({
+					url: `/api/tenants/admin/${tenantId}/company-contact/phone/verify`,
+					method: 'POST',
+					body: { phone, otp }
+				})
+			}),
 			updateAdminCompanyInfo: build.mutation<
 				Record<string, unknown>,
 				{
@@ -270,6 +310,8 @@ const TenantsDirectoryApi = api
 					email?: string;
 					address?: string;
 					website?: string;
+					email_verification_token?: string;
+					phone_verification_token?: string;
 				}
 			>({
 				query: ({ tenantId, ...body }) => ({
@@ -301,5 +343,9 @@ export const {
 	useApproveAdminSettlementMutation,
 	useRejectAdminSettlementMutation,
 	useAssignTenantServingMerchantMutation,
-	useUpdateAdminCompanyInfoMutation
+	useUpdateAdminCompanyInfoMutation,
+	useSendAdminTenantEmailOtpMutation,
+	useVerifyAdminTenantEmailOtpMutation,
+	useSendAdminTenantPhoneOtpMutation,
+	useVerifyAdminTenantPhoneOtpMutation
 } = TenantsDirectoryApi;

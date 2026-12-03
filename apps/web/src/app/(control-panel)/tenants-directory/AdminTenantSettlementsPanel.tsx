@@ -126,37 +126,37 @@ export default function AdminTenantSettlementsPanel({ tenantId }: AdminTenantSet
 
 	return (
 		<Box>
-			<Typography variant="subtitle1" fontWeight={700} className="mb-2">
+			<Typography variant="subtitle2" fontWeight={700} className="mb-2">
 				Order settlements
 			</Typography>
 			<Box className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-				<Box>
+				<Box className="rounded-xl border border-divider px-3 py-2.5">
 					<Typography variant="caption" color="text.secondary">
 						Digital collected
 					</Typography>
-					<Typography fontWeight={600}>{formatGhsCurrency(digitalCollected, 2, 2)}</Typography>
+					<Typography fontWeight={700}>{formatGhsCurrency(digitalCollected, 2, 2)}</Typography>
 				</Box>
-				<Box>
+				<Box className="rounded-xl border border-divider px-3 py-2.5">
 					<Typography variant="caption" color="text.secondary">
 						Paid out
 					</Typography>
-					<Typography fontWeight={600} color="success.main">
+					<Typography fontWeight={700} color="success.main">
 						{formatGhsCurrency(settledPaid, 2, 2)}
 					</Typography>
 				</Box>
-				<Box>
+				<Box className="rounded-xl border border-divider px-3 py-2.5">
 					<Typography variant="caption" color="text.secondary">
 						Pending
 					</Typography>
-					<Typography fontWeight={600} color="warning.main">
+					<Typography fontWeight={700} color="warning.main">
 						{formatGhsCurrency(summary?.pending_settlements ?? 0, 2, 2)}
 					</Typography>
 				</Box>
-				<Box>
+				<Box className="rounded-xl border border-divider px-3 py-2.5">
 					<Typography variant="caption" color="text.secondary">
 						Available
 					</Typography>
-					<Typography fontWeight={600} color="primary.main">
+					<Typography fontWeight={700} color="primary.main">
 						{formatGhsCurrency(available, 2, 2)}
 					</Typography>
 				</Box>
@@ -169,38 +169,44 @@ export default function AdminTenantSettlementsPanel({ tenantId }: AdminTenantSet
 				</Typography>
 			) : null}
 
-			<Box className="mb-3 flex flex-wrap items-end gap-2 rounded-lg border border-divider p-3">
-				<TextField
-					size="small"
-					label="Manual payout (GHS)"
-					type="number"
-					value={amount}
-					onChange={(e) => {
-						setFormError('');
-						setAmount(e.target.value);
-					}}
-					error={Boolean(formError) || amountExceeds}
-					helperText={
-						formError ||
+			<Box className="mb-3 rounded-lg border border-divider p-3">
+				<Box className="flex flex-wrap items-center gap-2">
+					<TextField
+						size="small"
+						label="Manual payout (GHS)"
+						type="number"
+						value={amount}
+						onChange={(e) => {
+							setFormError('');
+							setAmount(e.target.value);
+						}}
+						error={Boolean(formError) || amountExceeds}
+						inputProps={{ min: 0, max: available, step: '0.01' }}
+						sx={{ minWidth: 180 }}
+					/>
+					<TextField
+						size="small"
+						label="Note (optional)"
+						value={note}
+						onChange={(e) => setNote(e.target.value)}
+						sx={{ flex: 1, minWidth: 160 }}
+					/>
+					<Button variant="contained" onClick={onCreate} disabled={!canCreate}>
+						Create settlement
+					</Button>
+				</Box>
+				<Typography
+					variant="caption"
+					color={formError || amountExceeds ? 'error' : 'text.secondary'}
+					className="mt-1.5 block"
+				>
+					{formError ||
 						(amountExceeds
 							? `Max available: GHS ${available.toFixed(2)}`
 							: available > 0
 								? `Available: GHS ${available.toFixed(2)}`
-								: 'No available balance')
-					}
-					inputProps={{ min: 0, max: available, step: '0.01' }}
-					sx={{ minWidth: 140 }}
-				/>
-				<TextField
-					size="small"
-					label="Note (optional)"
-					value={note}
-					onChange={(e) => setNote(e.target.value)}
-					sx={{ flex: 1, minWidth: 160 }}
-				/>
-				<Button variant="contained" onClick={onCreate} disabled={!canCreate}>
-					Create settlement
-				</Button>
+								: 'No available balance')}
+				</Typography>
 			</Box>
 
 			{rows.length === 0 ? (

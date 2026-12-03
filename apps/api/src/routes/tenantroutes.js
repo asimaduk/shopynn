@@ -8,6 +8,10 @@ import {
     setupTenant,
     updateMyCompanyInfo,
     updateAdminCompanyInfo,
+    sendAdminTenantEmailOtp,
+    verifyAdminTenantEmailOtp,
+    sendAdminTenantPhoneOtp,
+    verifyAdminTenantPhoneOtp,
     getMyPrinterSetupEntitlement,
     getMyGoLiveNav,
     listTenantsDirectory,
@@ -182,6 +186,38 @@ router.get(
     requireFeature("tenants.directory.view"),
     requirePermission("tenants.directory.view"),
     getTenantDirectoryDetail
+);
+router.post(
+    "/admin/:id/company-contact/email/send-otp",
+    auth,
+    requireActiveSubscription,
+    requireFeature("tenants.directory.view"),
+    requirePermission("tenants.directory.view"),
+    sendAdminTenantEmailOtp
+);
+router.post(
+    "/admin/:id/company-contact/email/verify",
+    auth,
+    requireActiveSubscription,
+    requireFeature("tenants.directory.view"),
+    requirePermission("tenants.directory.view"),
+    verifyAdminTenantEmailOtp
+);
+router.post(
+    "/admin/:id/company-contact/phone/send-otp",
+    auth,
+    requireActiveSubscription,
+    requireFeature("tenants.directory.view"),
+    requirePermission("tenants.directory.view"),
+    sendAdminTenantPhoneOtp
+);
+router.post(
+    "/admin/:id/company-contact/phone/verify",
+    auth,
+    requireActiveSubscription,
+    requireFeature("tenants.directory.view"),
+    requirePermission("tenants.directory.view"),
+    verifyAdminTenantPhoneOtp
 );
 router.put(
     "/admin/:id/company-info",

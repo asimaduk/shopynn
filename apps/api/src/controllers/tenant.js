@@ -8,6 +8,17 @@ import {
 import { assignServingMerchantService } from "../models/merchant.js";
 import { getPrinterSetupEntitlementForTenantService } from "../models/onboardingQuote.js";
 import { createAuditLogService } from "../models/auditLog.js";
+import { isValidStepUpToken } from "../models/stepUp.js";
+import { normalizeStorefrontPhone } from "../models/storefront.js";
+import {
+    assertTenantContactProof,
+    consumeTenantContactProof,
+    normalizeTenantEmail,
+    sendTenantContactEmailOtp,
+    sendTenantContactPhoneOtp,
+    verifyTenantContactEmailOtp,
+    verifyTenantContactPhoneOtp,
+} from "../models/tenantContactOtp.js";
 import pool from "../config/db.js";
 
 const COMPANY_AUDIT_FIELDS = [
@@ -209,6 +220,68 @@ export const updateMyCompanyInfo = async (req, res, next) => {
     }
 };
 
+const contactOtpMessage = (error) => (error?.isContactOtp ? error.message : null);
+
+const stepUpRequired = (res) =>
+    res.status(403).json({
+        status: 403,
+        code: "STEP_UP_REQUIRED",
+        message: "Confirm it's you with the code we send to your phone or email.",
+        data: {},
+    });
+
+export const sendAdminTenantEmailOtp = async (req, res, next) => {
+    try {
+        const result = await sendTenantContactEmailOtp({ tenantId: req.params.id, email: req.body?.email });
+        handleResponse(res, 200, "Verification code sent.", result);
+    } catch (error) {
+        const message = contactOtpMessage(error);
+        if (message) return handleResponse(res, 400, message, null);
+        next(error);
+    }
+};
+
+export const verifyAdminTenantEmailOtp = async (req, res, next) => {
+    try {
+        const result = await verifyTenantContactEmailOtp({
+            tenantId: req.params.id,
+            email: req.body?.email,
+            otp: req.body?.otp,
+        });
+        handleResponse(res, 200, "Email verified.", result);
+    } catch (error) {
+        const message = contactOtpMessage(error);
+        if (message) return handleResponse(res, 400, message, null);
+        next(error);
+    }
+};
+
+export const sendAdminTenantPhoneOtp = async (req, res, next) => {
+    try {
+        const result = await sendTenantContactPhoneOtp({ tenantId: req.params.id, phone: req.body?.phone });
+        handleResponse(res, 200, "Verification code sent.", result);
+    } catch (error) {
+        const message = contactOtpMessage(error);
+        if (message) return handleResponse(res, 400, message, null);
+        next(error);
+    }
+};
+
+export const verifyAdminTenantPhoneOtp = async (req, res, next) => {
+    try {
+        const result = await verifyTenantContactPhoneOtp({
+            tenantId: req.params.id,
+            phone: req.body?.phone,
+            otp: req.body?.otp,
+        });
+        handleResponse(res, 200, "Phone verified.", result);
+    } catch (error) {
+        const message = contactOtpMessage(error);
+        if (message) return handleResponse(res, 400, message, null);
+        next(error);
+    }
+};
+
 /** PUT /tenants/admin/:id/company-info — platform support updates identity fields. */
 export const updateAdminCompanyInfo = async (req, res, next) => {
     try {
@@ -244,6 +317,52 @@ export const updateAdminCompanyInfo = async (req, res, next) => {
         const before = await loadCompanyAuditSnapshot(tenant_id);
         if (!before) return handleResponse(res, 404, "Tenant not found.", null);
 
+        const storedText = (value) => String(value ?? "").trim();
+        const fieldChanging = (field) => {
+            if (!Object.prototype.hasOwnProperty.call(payload, field)) return false;
+            if (field === "email") {
+                return normalizeTenantEmail(payload.email) !== normalizeTenantEmail(before.email);
+            }
+            if (field === "phone") {
+                return normalizeStorefrontPhone(payload.phone) !== normalizeStorefrontPhone(before.phone);
+            }
+            return storedText(payload[field]) !== storedText(before[field]);
+        };
+        const emailChanging = fieldChanging("email");
+        const phoneChanging = fieldChanging("phone");
+        const proofIds = [];
+        if (emailChanging) {
+            if (!normalizeTenantEmail(payload.email)) {
+                return handleResponse(res, 400, "Enter the new email, then verify it.", null);
+            }
+            proofIds.push(
+                await assertTenantContactProof({
+                    tenantId: tenant_id,
+                    kind: "email",
+                    value: payload.email,
+                    token: req.body?.email_verification_token,
+                })
+            );
+            payload.email = normalizeTenantEmail(payload.email);
+        }
+        if (phoneChanging) {
+            const nextPhone = normalizeStorefrontPhone(payload.phone);
+            if (!nextPhone) return handleResponse(res, 400, "Enter the new phone number, then verify it.", null);
+            proofIds.push(
+                await assertTenantContactProof({
+                    tenantId: tenant_id,
+                    kind: "phone",
+                    value: nextPhone,
+                    token: req.body?.phone_verification_token,
+                })
+            );
+            payload.phone = nextPhone;
+        }
+        // Name, address, and the rest identify the shop. Phone and email are stricter: they also need a code to the new contact.
+        if (allowed.some(fieldChanging) && !isValidStepUpToken(req.get("x-step-up-token"), req.user)) {
+            return stepUpRequired(res);
+        }
+
         const tenant = await updateTenantService(tenant_id, payload, {
             setup_inventory: false,
             creator_id: req.user.id,
@@ -251,6 +370,7 @@ export const updateAdminCompanyInfo = async (req, res, next) => {
         if (!tenant) return handleResponse(res, 404, "Tenant not found.", null);
 
         handleResponse(res, 200, "Company info updated by support.", tenant);
+        await Promise.all(proofIds.map((id) => consumeTenantContactProof(id)));
         await logCompanyProfileUpdate(req, {
             tenantId: tenant_id,
             before,
@@ -261,6 +381,8 @@ export const updateAdminCompanyInfo = async (req, res, next) => {
         if (error.message?.includes("Tenant not found")) {
             return handleResponse(res, 404, error.message, null);
         }
+        const contactMessage = contactOtpMessage(error);
+        if (contactMessage) return handleResponse(res, 400, contactMessage, null);
         if (error.code === "23505") return handleResponse(res, 400, "Duplicate phone or invalid input.", null);
         next(error);
     }

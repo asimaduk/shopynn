@@ -85,7 +85,7 @@ export default function StepUpHost() {
 					color="text.secondary"
 				>
 					{destination ? `We sent a 6-digit code to ${destination}.` : 'Sending a 6-digit code…'} Enter it to
-					continue with this payout action.
+					confirm this action.
 				</Typography>
 				<TextField
 					autoFocus

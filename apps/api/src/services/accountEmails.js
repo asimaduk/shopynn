@@ -115,10 +115,16 @@ const CODE_PURPOSES = {
         intro: "Enter this code to confirm this as your new Shopynn email address:",
         warning: "If you didn't ask to change your email, you can ignore this email. Your account email stays the same.",
     },
+    tenant_contact_email: {
+        subject: "Confirm this shop email on Shopynn",
+        heading: "Confirm this shop email",
+        intro: "Enter this code to confirm this address as the shop's email:",
+        warning: "If you weren't expecting a Shopynn shop to use this email, you can ignore this message.",
+    },
     step_up: {
         subject: "Your Shopynn security code",
         heading: "Confirm it's you",
-        intro: "Enter this code to confirm a withdrawal or a change to your payout details:",
+        intro: "Enter this code to confirm a sensitive action on your Shopynn account:",
         warning: "If you didn't ask for this code, someone may know your password. Change your password now.",
         tone: "warning",
     },
