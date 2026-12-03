@@ -4,6 +4,7 @@ import { onboardSubscriptionService } from "./subscription.js";
 import { createUserService } from "./user.js";
 import { ensureWalkInCustomerService } from "./customer.js";
 import { seedDefaultStaffRolesService } from "./role.js";
+import { seedDefaultExpenseCategories } from "./expenseCategory.js";
 import { assertShopOwnerEmailVerified } from "./emailVerification.js";
 import { mergeTenantSettings, projectTenantSettings } from "../utils/bulkDiscount.js";
 import { sendEmailService } from "./mail.js";
@@ -201,6 +202,7 @@ export const createTenantService = async (payload) => {
 
     await ensureWalkInCustomerService(id, userResult.id);
     await seedDefaultStaffRolesService(id);
+    await seedDefaultExpenseCategories(id);
 
     const shopName = name || organization;
     const ownerName = [first_name, last_name].filter(Boolean).join(" ").trim();

@@ -28,7 +28,8 @@ const schema = z.object({
 	amount: z.coerce.number({ invalid_type_error: 'Enter the amount spent' }).positive('Amount must be greater than zero'),
 	expense_date: z.string().min(1, 'Pick the date of the expense'),
 	voucher: z.string({required_error: 'You must provide a voucher/code.'}).trim().min(1, 'You must provide a voucher/code.'),
-	note: z.string({required_error: 'You must enter an expense description'}).min(5, 'The expense description must be at least 5 characters')
+	note: z.string({required_error: 'You must enter an expense description'}).min(5, 'The expense description must be at least 5 characters'),
+	expense_category_id: z.string().trim().min(1, 'Choose a category')
 });
 
 /**

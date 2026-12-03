@@ -542,6 +542,8 @@ export const expenses = {
     list: (params) => axios.get('/expenses', { params }).then((res) => getData(res)),
     create: (body) => axios.post('/expenses', body).then((res) => getData(res)),
     update: (id, body) => axios.put(`/expenses/${id}`, body).then((res) => getData(res)),
+    categories: (params) => axios.get('/expenses/categories', { params }).then((res) => getData(res)),
+    createCategory: (body) => axios.post('/expenses/categories', body).then((res) => getData(res)),
 };
 
 // —— Stock Counts ——

@@ -317,6 +317,15 @@ const navigationConfig: FuseNavItemType[] = [
 				url: '/expenses/by-category',
 				requiredPermissions: ['expenses.view'],
 				requiredFeatures: ['expenses.view']
+			},
+			{
+				id: 'expenses.categories',
+				title: 'Categories',
+				type: 'item',
+				icon: 'heroicons-outline:tag',
+				url: '/expenses/categories',
+				requiredPermissions: ['expenses.view'],
+				requiredFeatures: ['expenses.view']
 			}
 		]
 	},

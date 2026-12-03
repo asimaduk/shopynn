@@ -2,7 +2,7 @@ import { apiService as api } from 'src/store/apiService';
 import { PartialDeep } from 'type-fest';
 import ExpenseModel from './models/ExpenseModel';
 
-export const addTagTypes = ['expenses'] as const;
+export const addTagTypes = ['expenses', 'expenseCategories'] as const;
 
 const ExpenseApi = api
 	.enhanceEndpoints({
@@ -57,6 +57,36 @@ const ExpenseApi = api
 				}),
 				invalidatesTags: ['expenses']
 			}),
+			getExpenseCategories: build.query<ExpenseCategory[], { includeInactive?: boolean } | void>({
+				query: (arg) => ({
+					url: `/api/expenses/categories`,
+					params: arg?.includeInactive ? { include_inactive: '1' } : undefined
+				}),
+				providesTags: ['expenseCategories']
+			}),
+			createExpenseCategory: build.mutation<ExpenseCategory, { name: string }>({
+				query: (body) => ({
+					url: `/api/expenses/categories`,
+					method: 'POST',
+					body
+				}),
+				invalidatesTags: ['expenseCategories', 'expenses']
+			}),
+			updateExpenseCategory: build.mutation<ExpenseCategory, { id: string; name?: string; is_active?: boolean }>({
+				query: ({ id, ...body }) => ({
+					url: `/api/expenses/categories/${id}`,
+					method: 'PUT',
+					body
+				}),
+				invalidatesTags: ['expenseCategories', 'expenses']
+			}),
+			deleteExpenseCategory: build.mutation<{ id: string }, string>({
+				query: (id) => ({
+					url: `/api/expenses/categories/${id}`,
+					method: 'DELETE'
+				}),
+				invalidatesTags: ['expenseCategories']
+			}),
 		}),
 		overrideExisting: false
 	});
@@ -103,6 +133,7 @@ export type Expense = {
 	payment_method: string;
 	note: string;
 	category: string;
+	expense_category_id?: string;
 	notes: string[];
 	warehouse: string;
 	expense_date: string;
@@ -111,12 +142,24 @@ export type Expense = {
 	creator_last_name?: string;
 }
 
+export type ExpenseCategory = {
+	id: string;
+	name: string;
+	is_active: boolean;
+	sort_order?: number;
+	expense_count: number;
+};
+
 export const {
 	useGetExpenseQuery,
 	useGetExpensesQuery,
 	useGetExpensesByCategoryQuery,
+	useGetExpenseCategoriesQuery,
 	useCreateExpenseMutation,
-	useUpdateExpenseMutation
+	useUpdateExpenseMutation,
+	useCreateExpenseCategoryMutation,
+	useUpdateExpenseCategoryMutation,
+	useDeleteExpenseCategoryMutation
 } = ExpenseApi;
 
 export type ExpenseApiType = {

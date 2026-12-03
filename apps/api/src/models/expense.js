@@ -1,19 +1,8 @@
 import pool from "../config/db.js";
 import { v4 as uuidv4 } from 'uuid';
+import { resolveExpenseCategory } from "./expenseCategory.js";
 
-/** Same labels as the expense form. Used to keep the category summary in a stable order. */
-export const EXPENSE_CATEGORIES = [
-    "Transport",
-    "Utilities",
-    "Rent",
-    "Salaries",
-    "Supplies",
-    "Maintenance",
-    "Logistics",
-    "Other",
-];
-
-const EXPENSE_CATEGORY_KEY_SQL = `COALESCE(NULLIF(TRIM(expenses.category), ''), 'Uncategorized')`;
+const EXPENSE_CATEGORY_KEY_SQL = `COALESCE(NULLIF(TRIM(ec.name), ''), NULLIF(TRIM(expenses.category), ''), 'Uncategorized')`;
 
 export const getAllExpensesService = async (user, requestQuery = {}) => {
     const conditions = ["expenses.tenant_id = $1"];
@@ -57,7 +46,8 @@ export const getAllExpensesService = async (user, requestQuery = {}) => {
             expenses.amount,
             expenses.description,
             expenses.note,
-            expenses.category,
+            expenses.expense_category_id,
+            ${EXPENSE_CATEGORY_KEY_SQL} AS category,
             expenses.payment_method,
             COALESCE(
                 NULLIF(
@@ -76,6 +66,7 @@ export const getAllExpensesService = async (user, requestQuery = {}) => {
             u.first_name AS creator_first_name,
             u.last_name AS creator_last_name
         FROM expenses
+        LEFT JOIN expense_categories ec ON ec.id = expenses.expense_category_id
         LEFT JOIN warehouses ON expenses.warehouse_id = warehouses.id
         LEFT JOIN users u ON expenses.creator_id = u.id
         LEFT JOIN users eb ON eb.id = expenses.expensed_by
@@ -99,6 +90,7 @@ export const getExpensesByCategoryService = async (user, requestQuery = {}) => {
                 COUNT(*)::int AS count,
                 COALESCE(SUM(expenses.amount), 0)::numeric AS total
          FROM expenses
+         LEFT JOIN expense_categories ec ON ec.id = expenses.expense_category_id
          WHERE expenses.tenant_id = $1
            AND COALESCE(expenses.expense_date, expenses.created_at)::date >= $2::date
            AND COALESCE(expenses.expense_date, expenses.created_at)::date < $3::date
@@ -106,32 +98,14 @@ export const getExpensesByCategoryService = async (user, requestQuery = {}) => {
         [user.tenant_id, startDate, endDate]
     );
 
-    const byKey = new Map();
-    for (const row of result.rows) {
-        const raw = String(row.category || "Uncategorized");
-        const canonical =
-            EXPENSE_CATEGORIES.find((name) => name.toLowerCase() === raw.toLowerCase()) || raw;
-        const existing = byKey.get(canonical);
-        const count = Number(row.count) || 0;
-        const total = Number(row.total) || 0;
-        if (existing) {
-            existing.count += count;
-            existing.total += total;
-        } else {
-            byKey.set(canonical, { category: canonical, count, total });
-        }
-    }
-
-    const categories = [];
-    for (const name of EXPENSE_CATEGORIES) {
-        const hit = byKey.get(name);
-        if (hit && hit.count > 0) {
-            categories.push(hit);
-            byKey.delete(name);
-        }
-    }
-    const extras = [...byKey.values()].sort((a, b) => b.total - a.total || a.category.localeCompare(b.category));
-    categories.push(...extras);
+    const categories = result.rows
+        .map((row) => ({
+            category: String(row.category || "Uncategorized"),
+            count: Number(row.count) || 0,
+            total: Number(row.total) || 0,
+        }))
+        .filter((row) => row.count > 0)
+        .sort((a, b) => b.total - a.total || a.category.localeCompare(b.category));
 
     const total = categories.reduce((sum, row) => sum + row.total, 0);
     const count = categories.reduce((sum, row) => sum + row.count, 0);
@@ -139,7 +113,16 @@ export const getExpensesByCategoryService = async (user, requestQuery = {}) => {
 };
 
 export const getExpenseByIdService = async (id) => {
-    const result = await pool.query("SELECT id, amount, description, note, category, payment_method, expensed_by, expense_date, created_at FROM expenses where id = $1", [id]);
+    const result = await pool.query(
+        `SELECT expenses.id, expenses.amount, expenses.description, expenses.note,
+                expenses.expense_category_id,
+                COALESCE(NULLIF(TRIM(ec.name), ''), NULLIF(TRIM(expenses.category), '')) AS category,
+                expenses.payment_method, expenses.expensed_by, expenses.expense_date, expenses.created_at
+         FROM expenses
+         LEFT JOIN expense_categories ec ON ec.id = expenses.expense_category_id
+         WHERE expenses.id = $1`,
+        [id]
+    );
     return result.rows[0];
 }
 
@@ -168,21 +151,31 @@ export const createExpenseService = async (payload) => {
         if (fullName) resolvedExpensedBy = fullName;
     }
 
+    const linked = await resolveExpenseCategory(tenant_id, { expense_category_id: payload.expense_category_id, category });
     const result = await pool.query(`
-        INSERT INTO expenses (id, amount, voucher, description, note, category, payment_method, expense_date, expensed_by, tenant_id, creator_id, warehouse_id, created_at)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING *`,
-        [id, numericAmount, voucher || null, description || null, note, category || null, payment_method || null, expense_date || now, resolvedExpensedBy || null, tenant_id, creator_id, warehouse_id || null, now]
+        INSERT INTO expenses (id, amount, voucher, description, note, category, expense_category_id, payment_method, expense_date, expensed_by, tenant_id, creator_id, warehouse_id, created_at)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING *`,
+        [id, numericAmount, voucher || null, description || null, note, linked.name, linked.id, payment_method || null, expense_date || now, resolvedExpensedBy || null, tenant_id, creator_id, warehouse_id || null, now]
     );
 
     return result.rows[0];
 }
 
 export const updateExpenseService = async (payload) => {
-    const { id, note } = payload;
-    const result = await pool.query(`
-        UPDATE expenses SET note=$1, updated_at=$2 WHERE id=$3 RETURNING *`,
-        [ note, new Date(), id]
-    );
+    const { id, note, tenant_id, expense_category_id, category } = payload;
+    const wantsCategory = Boolean(String(expense_category_id || "").trim() || String(category || "").trim());
+    const linked = wantsCategory
+        ? await resolveExpenseCategory(tenant_id, { expense_category_id, category, allowInactive: true })
+        : null;
+    const result = linked
+        ? await pool.query(
+            `UPDATE expenses SET note=$1, category=$2, expense_category_id=$3, updated_at=$4 WHERE id=$5 RETURNING *`,
+            [note, linked.name, linked.id, new Date(), id]
+        )
+        : await pool.query(
+            `UPDATE expenses SET note=$1, updated_at=$2 WHERE id=$3 RETURNING *`,
+            [note, new Date(), id]
+        );
 
     return result.rows[0];
 }

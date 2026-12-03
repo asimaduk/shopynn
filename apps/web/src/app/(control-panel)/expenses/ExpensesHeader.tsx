@@ -87,6 +87,22 @@ function ExpensesHeader({ expenseCount, expenseTotal, isLoading, filterLabel, on
 					animate={{ opacity: 1, x: 0, transition: { delay: 0.2 } }}
 				>
 					<Button
+						variant="outlined"
+						color="inherit"
+						component={NavLinkAdapter}
+						to="/expenses/categories"
+						size={isMobile ? 'small' : 'medium'}
+					>
+						<FuseSvgIcon size={20}>heroicons-outline:tag</FuseSvgIcon>
+						<span className="mx-1 sm:mx-2">Categories</span>
+					</Button>
+				</motion.div>
+				<motion.div
+					className="flex grow-0"
+					initial={{ opacity: 0, x: 20 }}
+					animate={{ opacity: 1, x: 0, transition: { delay: 0.2 } }}
+				>
+					<Button
 						className=""
 						variant="contained"
 						color="secondary"

@@ -84,18 +84,6 @@ const InputField = ({
     </View>
 );
 
-const categories = [
-    'General',
-    'Logistics',
-    'Utilities',
-    'Maintenance',
-    'Welfare',
-    'Rent',
-    'Salaries & Wages',
-    'Taxes & Levies',
-    'Marketing'
-];
-
 const paymentMethods = [
     'Cash',
     'Mobile Money',
@@ -107,7 +95,11 @@ const CreateExpenditure = ({ navigation }) => {
     const { colors } = useTheme();
     const [description, setDescription] = useState('');
     const [amount, setAmount] = useState('');
-    const [category, setCategory] = useState('');
+    const [category, setCategory] = useState(null);
+    const [categories, setCategories] = useState([]);
+    const [categoriesLoading, setCategoriesLoading] = useState(true);
+    const [newCategoryName, setNewCategoryName] = useState('');
+    const [addingCategory, setAddingCategory] = useState(false);
     const [paymentMethod, setPaymentMethod] = useState('');
     const [expenseDate, setExpenseDate] = useState(() => toLocalYmd(new Date()));
     const [expenseDateValue, setExpenseDateValue] = useState(new Date());
@@ -119,6 +111,23 @@ const CreateExpenditure = ({ navigation }) => {
     const [selectedWarehouse, setSelectedWarehouse] = useState(null);
     const [warehouseSearch, setWarehouseSearch] = useState('');
     const [showDatePicker, setShowDatePicker] = useState(false);
+
+    const loadCategories = useCallback(async () => {
+        setCategoriesLoading(true);
+        try {
+            const rows = await expensesApi.categories();
+            setCategories(Array.isArray(rows) ? rows.filter((row) => row?.is_active !== false) : []);
+        } catch (err) {
+            const msg = err?.response?.data?.message || err?.message || 'Could not load categories.';
+            AppAlert.alert('Categories', msg);
+        } finally {
+            setCategoriesLoading(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        loadCategories();
+    }, [loadCategories]);
 
     const backPress = () => {
         navigation.goBack();
@@ -139,7 +148,7 @@ const CreateExpenditure = ({ navigation }) => {
     }, []);
 
     const handleSave = () => {
-        if (!description?.trim() || !amount?.trim() || !category?.trim() || !paymentMethod?.trim() || !expenseDate?.trim()) {
+        if (!description?.trim() || !amount?.trim() || !category?.id || !paymentMethod?.trim() || !expenseDate?.trim()) {
             AppAlert.alert('Error', 'Please fill in all required fields (Description, Amount, Category, Payment Method, Expense Date).');
             return;
         }
@@ -150,7 +159,8 @@ const CreateExpenditure = ({ navigation }) => {
                 const body = {
                     description: description.trim(),
                     amount: parseFloat(amount) || 0,
-                    category: category.trim(),
+                    category: category.name,
+                    expense_category_id: category.id,
                     payment_method: paymentMethod?.trim() || undefined,
                     note: notes?.trim() || undefined,
                 };
@@ -236,7 +246,7 @@ const CreateExpenditure = ({ navigation }) => {
                     />
                     <InputField
                         label="Category *"
-                        value={category}
+                        value={category?.name || ''}
                         placeholder="Select Category"
                         icon="tag"
                         readOnly={true}
@@ -297,22 +307,79 @@ const CreateExpenditure = ({ navigation }) => {
                 title="Select Category"
                 height="60%"
             >
-                <ScrollView contentContainerStyle={{ padding: 20 }}>
-                    {categories.map((item, index) => (
+                <ScrollView contentContainerStyle={{ padding: 20 }} keyboardShouldPersistTaps="handled">
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 16 }}>
+                        <TextInput
+                            placeholder="New category"
+                            placeholderTextColor={colors.placeholder}
+                            value={newCategoryName}
+                            onChangeText={setNewCategoryName}
+                            style={{
+                                flex: 1,
+                                borderWidth: 1,
+                                borderColor: colors.inputBorder,
+                                borderRadius: 8,
+                                paddingHorizontal: 12,
+                                paddingVertical: 10,
+                                color: colors.text,
+                                backgroundColor: colors.inputBackground,
+                            }}
+                        />
                         <TouchableOpacity
-                            key={index}
-                            style={{ paddingVertical: 15, paddingHorizontal: 12, borderBottomWidth: 1, borderBottomColor: colors.border, backgroundColor: category === item ? colors.primaryShade : colors.surface, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
-                            onPress={() => {
-                                setCategory(item);
-                                setShowCategoryModal(false);
+                            activeOpacity={0.8}
+                            disabled={addingCategory || !newCategoryName.trim()}
+                            onPress={async () => {
+                                const next = newCategoryName.trim();
+                                if (!next) return;
+                                setAddingCategory(true);
+                                try {
+                                    const created = await expensesApi.createCategory({ name: next });
+                                    setCategories((prev) => {
+                                        const without = prev.filter((row) => row.id !== created?.id);
+                                        return [...without, created];
+                                    });
+                                    if (created?.id) setCategory(created);
+                                    setNewCategoryName('');
+                                    setShowCategoryModal(false);
+                                } catch (err) {
+                                    const msg = err?.response?.data?.message || err?.message || 'Could not add that category.';
+                                    AppAlert.alert('Category', msg);
+                                } finally {
+                                    setAddingCategory(false);
+                                }
+                            }}
+                            style={{
+                                backgroundColor: config.THEME_COLOR,
+                                paddingHorizontal: 14,
+                                paddingVertical: 12,
+                                borderRadius: 8,
+                                opacity: addingCategory || !newCategoryName.trim() ? 0.45 : 1,
                             }}
                         >
-                            <AppText label={item} fontSize={16} color={colors.text} />
-                            {category === item && (
-                                <Lucide name="check" size={20} color={config.THEME_COLOR} />
-                            )}
+                            <AppText label={addingCategory ? '…' : 'Add'} color={colors.textInverse} variant={1} />
                         </TouchableOpacity>
-                    ))}
+                    </View>
+                    {categoriesLoading ? (
+                        <AppText label="Loading categories…" color={colors.textSecondary} />
+                    ) : categories.length === 0 ? (
+                        <AppText label="No categories yet. Add one above." color={colors.textSecondary} />
+                    ) : (
+                        categories.map((item) => (
+                            <TouchableOpacity
+                                key={item.id}
+                                style={{ paddingVertical: 15, paddingHorizontal: 12, borderBottomWidth: 1, borderBottomColor: colors.border, backgroundColor: category?.id === item.id ? colors.primaryShade : colors.surface, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
+                                onPress={() => {
+                                    setCategory(item);
+                                    setShowCategoryModal(false);
+                                }}
+                            >
+                                <AppText label={item.name} fontSize={16} color={colors.text} />
+                                {category?.id === item.id && (
+                                    <Lucide name="check" size={20} color={config.THEME_COLOR} />
+                                )}
+                            </TouchableOpacity>
+                        ))
+                    )}
                 </ScrollView>
             </AppModal>
 

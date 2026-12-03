@@ -430,17 +430,37 @@ async function seedSixMonthActivity(client, { tenantId, userId, warehouseId, cus
 			const label = pick(rand, tmpl.descriptions || [tmpl.description || tmpl.category]);
 			const createdAt = new Date(day);
 			createdAt.setHours(11 + randInt(rand, 0, 6), randInt(rand, 0, 59), 0, 0);
+			const categoryId = uuidv4();
+			const categoryRow = await client.query(
+				`WITH inserted AS (
+					INSERT INTO expense_categories (id, tenant_id, name, is_active, sort_order)
+					SELECT $1, $2, $3, true, 200
+					WHERE NOT EXISTS (
+						SELECT 1 FROM expense_categories
+						WHERE tenant_id = $2 AND lower(btrim(name)) = lower(btrim($3))
+					)
+					RETURNING id, name
+				)
+				SELECT id, name FROM inserted
+				UNION ALL
+				SELECT id, name FROM expense_categories
+				WHERE tenant_id = $2 AND lower(btrim(name)) = lower(btrim($3))
+				LIMIT 1`,
+				[categoryId, tenantId, tmpl.category]
+			);
+			const linked = categoryRow.rows[0];
 			await client.query(
 				`INSERT INTO expenses (
-					id, amount, description, note, category, payment_method, expense_date,
+					id, amount, description, note, category, expense_category_id, payment_method, expense_date,
 					expensed_by, tenant_id, creator_id, warehouse_id, created_at
-				 ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $7)`,
+				 ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $8)`,
 				[
 					uuidv4(),
 					amount,
 					label,
 					label,
-					tmpl.category,
+					linked?.name || tmpl.category,
+					linked?.id || null,
 					tmpl.payment_method,
 					createdAt,
 					'Demo Owner',

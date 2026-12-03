@@ -529,6 +529,18 @@ create table categories (
     updated_at timestamp
 );
 
+create table expense_categories (
+    id varchar(40) primary key,
+    tenant_id varchar(40) not null references tenants(id) on delete cascade,
+    name varchar(70) not null,
+    is_active boolean not null default true,
+    sort_order integer not null default 200,
+    created_at timestamp,
+    updated_at timestamp
+);
+
+create unique index expense_categories_tenant_name_uidx on expense_categories (tenant_id, lower(btrim(name)));
+
 create table expenses (
     id varchar(40) primary key,
     amount decimal(10,2),
@@ -543,8 +555,11 @@ create table expenses (
     created_at timestamp,
     updated_at timestamp,
     expense_date timestamp,
-    expensed_by varchar(255)
+    expensed_by varchar(255),
+    expense_category_id varchar(40) references expense_categories(id)
 );
+
+create index expenses_expense_category_id_idx on expenses (expense_category_id);
 
 create table payments (
     id varchar(40) primary key,

@@ -13,6 +13,7 @@ const ExpenseModel = (data: PartialDeep<any>) =>
 		voucher: '',
 		note: '',
 		category: '',
+		expense_category_id: '',
 		warehouse: '',
 		expensed_by: ''
 	});

@@ -302,12 +302,13 @@ export const getProfitAndLossService = async (user, requestQuery = {}) => {
     const expenses = Number(expenseResult.rows[0]?.total ?? 0);
 
     const byCategoryResult = await pool.query(
-        `SELECT COALESCE(NULLIF(TRIM(category), ''), 'Uncategorized') AS category,
-                COALESCE(SUM(amount), 0)::numeric AS total
-         FROM expenses
-         WHERE tenant_id = $1
-           AND COALESCE(expense_date, created_at)::date >= $2::date
-           AND COALESCE(expense_date, created_at)::date < $3::date
+        `SELECT COALESCE(NULLIF(TRIM(ec.name), ''), NULLIF(TRIM(e.category), ''), 'Uncategorized') AS category,
+                COALESCE(SUM(e.amount), 0)::numeric AS total
+         FROM expenses e
+         LEFT JOIN expense_categories ec ON ec.id = e.expense_category_id
+         WHERE e.tenant_id = $1
+           AND COALESCE(e.expense_date, e.created_at)::date >= $2::date
+           AND COALESCE(e.expense_date, e.created_at)::date < $3::date
          GROUP BY 1
          ORDER BY total DESC`,
         [tenant_id, startDate, endDate]
