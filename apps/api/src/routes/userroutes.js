@@ -55,8 +55,9 @@ router.post('/me/change-email/verify', auth, credentialCheckLimit, blockDemoSens
 router.post('/me/change-phone/send-otp', auth, otpSendLimit, blockDemoSensitive, sendChangePhoneOtp);
 router.post('/me/change-phone/verify', auth, credentialCheckLimit, blockDemoSensitive, verifyChangePhoneOtp);
 router.put('/toggle-active', auth, requireActiveSubscription, requirePermission('users.toggle_active'), blockDemoSensitive, toggleUserActive);
-router.post('/reset-password', auth, requireActiveSubscription, blockDemoSensitive, resetPassword);
-router.post('/change-password', auth, requireActiveSubscription, blockDemoSensitive, changePasswordWithTemporary);
+/** Own password, including the first-login change. A pending paid plan must not block this. */
+router.post('/reset-password', auth, blockDemoSensitive, resetPassword);
+router.post('/change-password', auth, blockDemoSensitive, changePasswordWithTemporary);
 router.put('/:id/delete', auth, requireActiveSubscription, requirePermission('users.delete'), blockDemoSensitive, deleteUser);
 router.put('/:id', auth, requireActiveSubscription, blockDemoSensitive, updateUser);
 router.get('/:id', auth, requireActiveSubscription, requireAnyPermission('users.details.view', 'users.view'), getUserDetails);
