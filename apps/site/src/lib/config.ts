@@ -15,11 +15,15 @@ export const PLAY_STORE_URL = (import.meta.env.VITE_PLAY_STORE_URL || "/#mobile"
 export const APP_STORE_LIVE = Boolean(import.meta.env.VITE_APP_STORE_URL?.trim());
 export const PLAY_STORE_LIVE = Boolean(import.meta.env.VITE_PLAY_STORE_URL?.trim());
 
-/** Public desktop installer URLs; keep empty until installers are uploaded. */
-export const DESKTOP_WINDOWS_URL = (import.meta.env.VITE_DESKTOP_WINDOWS_URL || "").trim();
-export const DESKTOP_MAC_URL = (import.meta.env.VITE_DESKTOP_MAC_URL || "").trim();
-export const DESKTOP_WINDOWS_LIVE = Boolean(DESKTOP_WINDOWS_URL);
-export const DESKTOP_MAC_LIVE = Boolean(DESKTOP_MAC_URL);
+/** Public desktop installer URLs; default to the API proxy so raw bucket URLs stay hidden. */
+export const DESKTOP_WINDOWS_URL = (
+	import.meta.env.VITE_DESKTOP_WINDOWS_URL ||
+	`${API_BASE_URL}/api/public/desktop/download/windows`
+).trim();
+export const DESKTOP_MAC_URL = (
+	import.meta.env.VITE_DESKTOP_MAC_URL ||
+	`${API_BASE_URL}/api/public/desktop/download/macos`
+).trim();
 
 export const SOCIAL_LINKS = [
   { name: "Facebook", href: "https://www.facebook.com/shopynn" },

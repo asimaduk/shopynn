@@ -21,6 +21,10 @@ import {
     publicVerifyStorefrontOrderPayment,
 } from "../controllers/storefront.js";
 import {
+    publicDownloadDesktop,
+    publicGetDesktopLatest,
+} from "../controllers/desktopDownloads.js";
+import {
     publicGetPrintAgentLatest,
     publicGetMacosInstallScript,
     publicGetMacosInstallCommand,
@@ -41,6 +45,10 @@ router.get("/chat/session/:token", publicGetSiteChat);
 router.post("/chat/session/:token/messages", publicChatMessageLimit, publicSendSiteChatMessage);
 
 router.get("/billing/catalog", getBillingCatalogPublic);
+
+// Shopynn Desktop installers (binaries proxied; clients never see object-storage URLs)
+router.get("/desktop/latest", publicGetDesktopLatest);
+router.get("/desktop/download/:platform", publicDownloadDesktop);
 
 // Shopynn Print installers (binaries proxied; clients never see object-storage URLs)
 router.get("/print-agent/latest", publicGetPrintAgentLatest);

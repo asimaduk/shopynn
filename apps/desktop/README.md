@@ -56,9 +56,24 @@ Output:
 - `dist/mac-arm64/Shopynn.app`
 - `dist/mac-arm64/Shopynn-mac-arm64.zip`
 
+## Publish installers
+
+Upload the built installers to private S3 and refresh the API-backed manifest:
+
+```bash
+cd apps/desktop
+npm run publish:release
+```
+
+Public download URLs stay stable:
+
+- `https://api.shopynn.app/api/public/desktop/latest`
+- `https://api.shopynn.app/api/public/desktop/download/windows`
+- `https://api.shopynn.app/api/public/desktop/download/macos`
+
 ## Marketing site download links
 
-Set these on the `@shopynn/site` deploy and redeploy the site:
+By default the marketing site uses the API proxy URLs above. If you ever need to override them, set these on the `@shopynn/site` deploy and redeploy the site:
 
 - `VITE_DESKTOP_WINDOWS_URL`
 - `VITE_DESKTOP_MAC_URL`

@@ -8,7 +8,8 @@
   "scripts": {
     "start": "electron .",
     "pack:mac": "electron-builder --mac dmg",
-    "pack:win": "electron-builder --win nsis --x64"
+    "pack:win": "electron-builder --win nsis --x64",
+    "publish:release": "node publish-release.mjs"
   },
   "devDependencies": {
     "electron": "^33.4.11",

@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "name": "Shopynn Desktop",
+  "version": "1.0.0",
+  "published_at": "2026-12-04T22:44:08.698Z",
+  "notes": "Install on the shop computer, sign in with the normal Shopynn account, and stay online while using the live dashboard.",
+  "platforms": {
+    "macos": {
+      "filename": "Shopynn-mac-arm64.zip",
+      "url": "https://api.shopynn.app/api/public/desktop/download/macos",
+      "sha256": "37f93c1d271867e02eceeedb9b7f78295ea9d59257d73a545f019a838e8cb011",
+      "size": 99436540
+    },
+    "windows": {
+      "filename": "Shopynn-Setup.exe",
+      "url": "https://api.shopynn.app/api/public/desktop/download/windows",
+      "sha256": "81e98338c0e26fe107e6de1499642292047ec889201b9b4695f2769c0b0a4ab7",
+      "size": 81907638
+    }
+  }
+}

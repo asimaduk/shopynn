@@ -5,9 +5,7 @@ import { LegalPageShell } from "@/components/landing/legal-page-shell";
 import {
   APP_STORE_LIVE,
   APP_STORE_URL,
-  DESKTOP_MAC_LIVE,
   DESKTOP_MAC_URL,
-  DESKTOP_WINDOWS_LIVE,
   DESKTOP_WINDOWS_URL,
   PLAY_STORE_LIVE,
   PLAY_STORE_URL,
@@ -61,22 +59,18 @@ function DownloadRoute() {
 
             <div className="mt-6 grid gap-3 sm:grid-cols-2">
               <a
-                href={DESKTOP_WINDOWS_LIVE ? DESKTOP_WINDOWS_URL : "/#contact"}
-                className={`rounded-xl border p-4 transition ${DESKTOP_WINDOWS_LIVE ? "border-border hover:bg-muted/40" : "border-dashed border-border/70 opacity-70"}`}
+                href={DESKTOP_WINDOWS_URL}
+                className="rounded-xl border border-border p-4 transition hover:bg-muted/40"
               >
                 <div className="font-medium">Windows</div>
-                <div className="mt-1 text-sm text-muted-foreground">
-                  {DESKTOP_WINDOWS_LIVE ? "Download the Shopynn installer (.exe)" : "Upload the installer and set VITE_DESKTOP_WINDOWS_URL"}
-                </div>
+                <div className="mt-1 text-sm text-muted-foreground">Download the Shopynn installer (.exe).</div>
               </a>
               <a
-                href={DESKTOP_MAC_LIVE ? DESKTOP_MAC_URL : "/#contact"}
-                className={`rounded-xl border p-4 transition ${DESKTOP_MAC_LIVE ? "border-border hover:bg-muted/40" : "border-dashed border-border/70 opacity-70"}`}
+                href={DESKTOP_MAC_URL}
+                className="rounded-xl border border-border p-4 transition hover:bg-muted/40"
               >
                 <div className="font-medium">Mac</div>
-                <div className="mt-1 text-sm text-muted-foreground">
-                  {DESKTOP_MAC_LIVE ? "Download the Mac app (.zip)" : "Zip the app, upload it, and set VITE_DESKTOP_MAC_URL"}
-                </div>
+                <div className="mt-1 text-sm text-muted-foreground">Download the Mac app (.zip).</div>
               </a>
             </div>
 

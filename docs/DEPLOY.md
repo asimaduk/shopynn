@@ -92,8 +92,8 @@ Never commit real `.env` files or the Firebase JSON under `secrets/`.
 
 - `VITE_API_BASE_URL` — Railway API origin (no trailing slash), e.g. `https://api.shopynn.app`
 - `VITE_WEB_APP_URL` — dashboard origin for sign-in links (`https://dashboard.shopynn.app`), then redeploy site
-- `VITE_DESKTOP_WINDOWS_URL` — hosted Windows installer URL for `shopynn.app/download`
-- `VITE_DESKTOP_MAC_URL` — hosted Mac zip URL for `shopynn.app/download`
+- `VITE_DESKTOP_WINDOWS_URL` — optional override for the default API-proxied Windows installer URL on `shopynn.app/download`
+- `VITE_DESKTOP_MAC_URL` — optional override for the default API-proxied Mac zip URL on `shopynn.app/download`
 - `VITE_APP_STORE_URL` / `VITE_PLAY_STORE_URL` — mobile store links for `shopynn.app/download`
 - Any analytics keys
 
@@ -131,3 +131,12 @@ After install, merchants set the checkout PC’s LAN IP in:
 **Windows USB:** many printers still need a one-time [Zadig](https://zadig.akeo.ie/) **WinUSB** install so libusb can open the device. The installer finish page and `WINDOWS_USB_DRIVER.txt` cover this.
 
 See [`apps/print/README.md`](../apps/print/README.md) for health checks, firewall, Zadig steps, and uninstall.
+
+## Desktop app
+
+- Build the installers from `apps/desktop`
+- Publish with `npm run publish:release --prefix apps/desktop`
+- API download URLs stay stable:
+  - `https://api.shopynn.app/api/public/desktop/latest`
+  - `https://api.shopynn.app/api/public/desktop/download/windows`
+  - `https://api.shopynn.app/api/public/desktop/download/macos`
