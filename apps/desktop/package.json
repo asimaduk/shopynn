@@ -1,0 +1,48 @@
+{
+  "name": "@shopynn/desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Shopynn desktop window. Double-click the shortcut and the till opens.",
+  "main": "main.js",
+  "author": "Shopynn",
+  "scripts": {
+    "start": "electron .",
+    "pack:mac": "electron-builder --mac dmg",
+    "pack:win": "electron-builder --win nsis --x64"
+  },
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.shopynn.desktop",
+    "productName": "Shopynn",
+    "executableName": "Shopynn",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "package.json",
+      "assets/**"
+    ],
+    "mac": {
+      "category": "public.app-category.business",
+      "icon": "assets/icon.png",
+      "target": ["dmg"]
+    },
+    "win": {
+      "icon": "assets/icon.ico",
+      "target": ["nsis"]
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Shopynn",
+      "artifactName": "Shopynn-Setup.${ext}"
+    }
+  }
+}

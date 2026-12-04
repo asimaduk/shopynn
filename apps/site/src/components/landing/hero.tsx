@@ -1,6 +1,6 @@
 import { motion } from "framer-motion";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, Apple, Play } from "lucide-react";
+import { ArrowRight, Apple, Laptop, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DEMO_URL, SIGN_IN_URL } from "@/lib/config";
 
@@ -54,7 +54,7 @@ export function Hero() {
             <a href={SIGN_IN_URL}>Login</a>
           </Button>
           <Button size="lg" variant="ghost" className="h-12 px-4 gap-2 text-muted-foreground" asChild>
-            <a href="#mobile"><Apple className="h-4 w-4" /> / <Play className="h-4 w-4" /> Download App</a>
+            <a href="/download"><Laptop className="h-4 w-4" /> <Apple className="h-4 w-4" /> / <Play className="h-4 w-4" /> Download apps</a>
           </Button>
         </motion.div>
 

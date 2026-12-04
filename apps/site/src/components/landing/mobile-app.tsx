@@ -104,6 +104,15 @@ export function MobileApp() {
               </div>
             </a>
           )}
+
+          <p className="mt-4 text-xs text-muted-foreground">
+            Need the full desktop app for a shop computer? Use the
+            {" "}
+            <a href="/download" className="underline underline-offset-2">
+              download page
+            </a>
+            .
+          </p>
         </motion.div>
 
         <motion.div

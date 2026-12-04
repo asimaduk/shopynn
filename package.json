@@ -2,7 +2,11 @@
   "name": "shopynn",
   "private": true,
   "workspaces": [
-    "apps/*"
+    "apps/api",
+    "apps/web",
+    "apps/site",
+    "apps/mobile",
+    "apps/print"
   ],
   "scripts": {
     "dev:api": "npm run dev -w @shopynn/api",
@@ -10,6 +14,7 @@
     "dev:site": "npm run dev -w @shopynn/site",
     "dev:mobile": "npm run start -w @shopynn/mobile",
     "dev:print": "npm run dev -w @shopynn/print",
+    "dev:desktop": "npm --prefix apps/desktop start",
     "build": "turbo run build",
     "lint": "turbo run lint",
     "build:web": "npm run build -w @shopynn/web",

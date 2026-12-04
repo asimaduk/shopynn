@@ -42,7 +42,8 @@ Create **two** Vercel projects from the **same** Git repo:
      bash scripts/vercel-ignore-site.sh
      ```
    - Equivalent: `npx turbo-ignore @shopynn/site`
-   - Env: `VITE_API_BASE_URL` (Railway API origin), `VITE_WEB_APP_URL` (dashboard origin, `https://dashboard.shopynn.app`)
+  - Env: `VITE_API_BASE_URL` (Railway API origin), `VITE_WEB_APP_URL` (dashboard origin, `https://dashboard.shopynn.app`)
+  - Optional download envs: `VITE_DESKTOP_WINDOWS_URL`, `VITE_DESKTOP_MAC_URL`, `VITE_APP_STORE_URL`, `VITE_PLAY_STORE_URL`
    - These must also be listed under `build.env` in root `turbo.json` (Turbo strips undeclared Vercel envs)
 
 `turbo-ignore` / these scripts exit `0` to **skip** the deploy when the commit does not touch that app (so an API-only push will not rebuild Vercel).
@@ -91,6 +92,9 @@ Never commit real `.env` files or the Firebase JSON under `secrets/`.
 
 - `VITE_API_BASE_URL` — Railway API origin (no trailing slash), e.g. `https://api.shopynn.app`
 - `VITE_WEB_APP_URL` — dashboard origin for sign-in links (`https://dashboard.shopynn.app`), then redeploy site
+- `VITE_DESKTOP_WINDOWS_URL` — hosted Windows installer URL for `shopynn.app/download`
+- `VITE_DESKTOP_MAC_URL` — hosted Mac zip URL for `shopynn.app/download`
+- `VITE_APP_STORE_URL` / `VITE_PLAY_STORE_URL` — mobile store links for `shopynn.app/download`
 - Any analytics keys
 
 ### Mobile — `@shopynn/mobile`

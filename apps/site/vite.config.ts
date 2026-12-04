@@ -39,6 +39,8 @@ export default defineConfig({
 					"import.meta.env.VITE_API_BASE_URL": JSON.stringify(viteApiBaseUrl),
 					"import.meta.env.VITE_APP_STORE_URL": JSON.stringify(process.env.VITE_APP_STORE_URL ?? ""),
 					"import.meta.env.VITE_PLAY_STORE_URL": JSON.stringify(process.env.VITE_PLAY_STORE_URL ?? ""),
+					"import.meta.env.VITE_DESKTOP_WINDOWS_URL": JSON.stringify(process.env.VITE_DESKTOP_WINDOWS_URL ?? ""),
+					"import.meta.env.VITE_DESKTOP_MAC_URL": JSON.stringify(process.env.VITE_DESKTOP_MAC_URL ?? ""),
 				},
 			}
 		: {},
