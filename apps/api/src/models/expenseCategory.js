@@ -34,11 +34,19 @@ export const seedDefaultExpenseCategories = async (tenantId, db = pool) => {
     if (!tenantId) return;
     for (const [name, sortOrder] of DEFAULT_EXPENSE_CATEGORIES) {
         await db.query(
-            `INSERT INTO expense_categories (id, tenant_id, name, is_active, sort_order)
-             SELECT $1, $2, $3, true, $4
+            `WITH incoming AS (
+                 SELECT $1::varchar(40) AS id,
+                        $2::varchar(40) AS tenant_id,
+                        $3::varchar(70) AS name,
+                        $4::integer AS sort_order
+             )
+             INSERT INTO expense_categories (id, tenant_id, name, is_active, sort_order)
+             SELECT incoming.id, incoming.tenant_id, incoming.name, true, incoming.sort_order
+             FROM incoming
              WHERE NOT EXISTS (
-                 SELECT 1 FROM expense_categories
-                 WHERE tenant_id = $2 AND lower(btrim(name)) = lower(btrim($3))
+                 SELECT 1 FROM expense_categories ec
+                 WHERE ec.tenant_id = incoming.tenant_id
+                   AND lower(btrim(ec.name)) = lower(btrim(incoming.name))
              )`,
             [uuidv4(), tenantId, name, sortOrder]
         );
