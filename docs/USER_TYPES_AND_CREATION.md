@@ -206,9 +206,10 @@ Users inherit their **tenant’s** plan features (not per-user plans).
 | Tier | Staff users | Customer online orders | Examples gated to Premium |
 |------|-------------|------------------------|---------------------------|
 | Free | Onboarding owner | No | Many advanced features |
-| Basic | Up to 3 / 1 branch | No | Multi-store, many admin modules |
-| Standard | Up to 12 / 5 branches | No | Still no full B2C order suite on lower tiers |
-| Premium | Up to 25 / 10 branches | Yes | Notifications inbox, exports, `payments.view`, etc. |
+| Solo | Up to 2 / 1 branch | No | Second branch, transfers, many admin modules |
+| Basic | Up to 5 / 2 branches | No | Roles, stock counts, adjustments, reorder/expiry |
+| Standard | Up to 15 / 5 branches | No | Still no full B2C order suite on lower tiers |
+| Premium | Up to 30 / 10 branches | Yes | Notifications inbox, exports, `payments.view`, etc. |
 
 See [PRICING_PACKAGES.md](./PRICING_PACKAGES.md) and `seed-permissions.sql` / `subscription_tier_features` for the canonical feature matrix.
 

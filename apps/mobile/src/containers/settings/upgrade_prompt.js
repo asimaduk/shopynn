@@ -13,7 +13,7 @@ import { useFocusEffect } from '@react-navigation/native';
 const SCREEN_COPY = {
     ProductTransfers: {
         title: 'Stock transfers',
-        plan: 'Business',
+        plan: 'Starter',
         description: 'Move inventory between branches with full transfer history.',
         bullets: ['Create transfers between stores', 'Track in-transit stock', 'Audit trail per branch'],
     },
@@ -31,8 +31,8 @@ const SCREEN_COPY = {
     },
     Warehouses: {
         title: 'Multi-store / branches',
-        plan: 'Business',
-        description: 'Manage multiple stores or branches on one account.',
+        plan: 'Starter',
+        description: 'Starter includes two branches. Business and Scale add more.',
         bullets: ['Branch setup', 'Per-store inventory', 'Transfers between stores'],
     },
     Orders: {
@@ -50,7 +50,7 @@ const SCREEN_COPY = {
     Users: {
         title: 'User management',
         plan: 'Starter',
-        description: 'Add staff and manage up to 3 users on the Starter plan.',
+        description: 'Add staff and manage up to 5 users on the Starter plan. The owner counts as one.',
         bullets: ['Create users', 'Deactivate accounts', 'Upgrade for more users and roles'],
     },
     Roles: {

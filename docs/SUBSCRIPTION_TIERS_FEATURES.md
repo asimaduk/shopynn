@@ -6,29 +6,31 @@ It is based on backend feature-gating (see `apps/api/alt.sql`, `subscription_tie
 
 Marketing names: **Solo**, **Starter** (Basic), **Business** (Standard), **Scale** (Premium).
 
-> Key rule: **Orders / customer ordering is Scale/Premium-only.** Solo matches Starter features and is limited to 1 user and 1 branch.
+> Key rule: **Orders / customer ordering is Scale/Premium-only.** Solo matches the Starter till and is limited to 2 users and 1 branch. It does not include a second branch or stock transfers.
 
 ## At a glance
 
 ### Solo
 
 - Same day-to-day till as Starter: **Inventory, Products, Sales, Purchases, Customers, Suppliers, receipts, reports**
-- Limits: **1 branch, 1 user**
-- Best for: an owner selling alone. Adding a cashier means moving to Starter.
+- Limits: **1 branch, 2 users** (the owner counts as one)
+- Best for: an owner and one cashier. A second branch means Starter.
 
 ### Starter (Basic)
 
-- Core single-store operations: **Inventory, Products, Sales, Purchases, Customers, Suppliers**
+- Core operations: **Inventory, Products, Sales, Purchases, Customers, Suppliers**
 - Receipt sharing, customer/supplier create & edit
+- **Two branches** and **stock transfers** between them
 - Payments + subscription viewing
 - **Reports view + CSV/Excel export** (incl. accountant pack)
-- Best for: a single branch getting started with day-to-day operations
+- Limits: **up to 2 branches, up to 5 users** (the owner counts as one)
+- Best for: two shops and a small team
 
 ### Business (Standard)
 
 - Everything in Starter, plus:
-  - **Multi-store access**
-  - **Operational workflows** (Transfers, Adjustments, **Stock counts**)
+  - **More branches** (up to 5) and **more users** (up to 15)
+  - **Operational workflows** (Adjustments, **Stock counts**)
   - **Admin tools** (Users, Roles & Permissions, Locations)
   - **Inventory insights** (Reorder + Expiring)
   - **Purchase order workflow**
@@ -73,8 +75,8 @@ Marketing names: **Solo**, **Starter** (Basic), **Business** (Standard), **Scale
 
 ### Transfers & adjustments (operational controls)
 
-- **Starter**: Not included
-- **Business**: Transfers (view/details/create) + Adjustments (view/details/create)
+- **Starter**: Transfers between its two branches (view/details/create/receive). Adjustments not included
+- **Business**: Adjustments (view/details/create), plus transfers
 - **Scale**: Full access
 
 ### Reporting

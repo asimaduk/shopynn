@@ -5,28 +5,28 @@ Budget-friendly monthly tiers (Ghana), hosting included, WhatsApp support.
 ## Monthly subscription (GHS)
 
 ### Solo — GHS 99 / month
-- Best for: the owner selling alone
+- Best for: an owner and one cashier
 - Includes: the same till as Starter (inventory, products, sales, purchases, cash, MoMo, credit, customers, suppliers, receipts, reports)
-- Limits: 1 branch, 1 user
+- Limits: 1 branch, 2 users (the owner counts as one)
 - Support: business-hours WhatsApp support
 - Assisted go-live: GHS 500 (same setup work as a single shop)
 
 ### Starter (Basic) — GHS 149 / month
-- Best for: single store getting started
-- Includes: core inventory, products, sales (incl. receipt sharing), purchases, customers & suppliers (create/edit), payments & subscription viewing
-- Limits: 1 branch, up to 3 users
+- Best for: two shops and a small team
+- Includes: core inventory, products, sales (incl. receipt sharing), purchases, customers & suppliers (create/edit), stock transfers between the two branches, payments & subscription viewing
+- Limits: up to 2 branches, up to 5 users (the owner counts as one)
 - Support: business-hours WhatsApp support
 
 ### Business (Standard) — GHS 349 / month
 - Best for: multi-branch operations needing controls
-- Includes: everything in Starter, plus multi-store access, transfers, adjustments, **stock counts**, reorder/expiring insights, users/roles/permissions, locations, purchase orders workflow, reports (view), **notifications**
-- Limits: up to 5 branches, up to 12 users
+- Includes: everything in Starter, plus more branches, adjustments, **stock counts**, reorder/expiring insights, users/roles/permissions, locations, purchase orders workflow, reports (view), **notifications**
+- Limits: up to 5 branches, up to 15 users (the owner counts as one)
 - Support: business-hours WhatsApp support
 
 ### Scale (Premium) — GHS 649 / month
 - Best for: full platform + customer ordering
 - Includes: everything in Business, plus Orders/customer ordering, exports & data export, audit logs, advanced order analytics/automation
-- Limits: up to 10 branches, up to 25 users (custom for larger teams)
+- Limits: up to 10 branches, up to 30 users (the owner counts as one; custom for larger teams)
 - Support: priority WhatsApp support
 
 ## One-time assisted go-live (GHS, optional)

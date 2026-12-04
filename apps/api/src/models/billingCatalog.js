@@ -45,11 +45,20 @@ const catalogNeedsSeed = async () => {
     return Number(health.rows[0]?.paid_plans || 0) < 4;
 };
 
-/** Idempotent: Solo tier + the same feature set as Starter. */
+/** Features Starter has that Solo must not inherit (second branch and stock transfers). */
+const SOLO_EXCLUDED_FEATURES = [
+    "stores.multi_access",
+    "transfers.view",
+    "transfers.details.view",
+    "transfers.create",
+    "transfers.receive",
+];
+
+/** Idempotent: Solo tier + the Starter till, without a second branch or transfers. */
 const ensureSoloTierRows = async () => {
     await pool.query(
         `INSERT INTO subscription_tiers (id, code, name, description, created_at, updated_at)
-         SELECT gen_random_uuid()::text, 'solo', 'Solo', 'One branch, one user', now(), now()
+         SELECT gen_random_uuid()::text, 'solo', 'Solo', 'One branch, two users', now(), now()
          WHERE NOT EXISTS (SELECT 1 FROM subscription_tiers WHERE lower(code) = 'solo')`
     );
     await pool.query(
@@ -59,11 +68,13 @@ const ensureSoloTierRows = async () => {
          JOIN subscription_tiers basic ON lower(basic.code) = 'basic'
          JOIN subscription_tier_features stf ON stf.tier_id = basic.id
          WHERE lower(solo.code) = 'solo'
+           AND lower(stf.feature_code) <> ALL($1::text[])
            AND NOT EXISTS (
              SELECT 1 FROM subscription_tier_features existing
              WHERE existing.tier_id = solo.id
                AND lower(existing.feature_code) = lower(stf.feature_code)
-           )`
+           )`,
+        [SOLO_EXCLUDED_FEATURES]
     );
 };
 

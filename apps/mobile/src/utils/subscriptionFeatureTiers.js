@@ -16,8 +16,8 @@ const FREE_TIER_FEATURES = new Set([
 
 /** Not on Basic/Starter — requires Standard/Business or Premium/Scale. */
 const BASIC_EXCLUDED = new Set([
-    'stores.multi_access', 'inventory.reorder.view',
-    'inventory.expiring.view', 'transfers.view', 'transfers.details.view', 'transfers.create', 'transfers.receive', 'adjustments.view',
+    'inventory.reorder.view',
+    'inventory.expiring.view', 'adjustments.view',
     'adjustments.details.view', 'adjustments.create', 'roles.view', 'roles.create', 'roles.update', 'roles.delete', 'permissions.view',
     'users.roles.view', 'locations.view', 'locations.create', 'locations.update', 'stock_counts.view', 'stock_counts.details.view',
     'stock_counts.create', 'notifications.view', 'notifications.mark_read', 'notifications.settings.view',

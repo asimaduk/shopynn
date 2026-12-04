@@ -15,7 +15,7 @@ const TIER_TO_TYPE: Record<string, ChooseableSubscriptionType> = {
 
 const PAID_FEATURES: Record<ChooseableSubscriptionType, ChooseablePlan['features']> = {
 	5: [
-		'1 branch · 1 user',
+		'1 branch · 2 users',
 		'Inventory, products & categories',
 		'Sales & purchases with returns',
 		'Cash, MoMo, and credit',
@@ -23,7 +23,8 @@ const PAID_FEATURES: Record<ChooseableSubscriptionType, ChooseablePlan['features
 		'Customers, suppliers & reports'
 	],
 	2: [
-		'1 branch · up to 3 users',
+		'Up to 2 branches · up to 5 users',
+		'Stock transfers between those branches',
 		'Inventory, products & categories (create, import, export)',
 		'Sales & purchases with returns',
 		'Share or print sales receipts',
@@ -32,10 +33,10 @@ const PAID_FEATURES: Record<ChooseableSubscriptionType, ChooseablePlan['features
 		'Dashboard, company profile & receipt settings'
 	],
 	3: [
-		'Up to 5 branches · up to 12 users',
+		'Up to 5 branches · up to 15 users',
 		'Everything in Starter',
 		'Multi-store switching',
-		'Stock transfers & adjustments',
+		'Stock adjustments',
 		'Stock counts',
 		'Reorder list, expiring stock & low-stock alerts',
 		'Supplier purchases & stock receipts',
@@ -43,7 +44,7 @@ const PAID_FEATURES: Record<ChooseableSubscriptionType, ChooseablePlan['features
 		'Staff notifications · locations within branches'
 	],
 	4: [
-		'Up to 10 branches · up to 25 users',
+		'Up to 10 branches · up to 30 users',
 		'Everything in Business',
 		'Customer online orders (store queue, fulfilment & delivery)',
 		'Audit logs',
@@ -54,8 +55,8 @@ const PAID_FEATURES: Record<ChooseableSubscriptionType, ChooseablePlan['features
 };
 
 const PAID_DESCRIPTIONS: Record<ChooseableSubscriptionType, string> = {
-	5: 'Best for an owner selling alone.',
-	2: 'Best for a single store getting started.',
+	5: 'Best for an owner and one cashier.',
+	2: 'Best for two shops and a small team.',
 	3: 'Best for multi-branch teams that need controls and reporting.',
 	4: 'Best for full operations, customer ordering at scale, and administration.'
 };

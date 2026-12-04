@@ -29,28 +29,28 @@ const PLANS = [
         title: 'Solo',
         amountBold: 'GH₵ 99.00',
         amountSub: 'per month',
-        description: 'Owner selling alone. 1 user and 1 store. Same till as Starter.',
+        description: 'Owner and one cashier. 2 users and 1 store. Same till as Starter.',
     },
     {
         v: 2,
         title: 'Starter',
         amountBold: 'GH₵ 149.00',
         amountSub: 'per month',
-        description: 'Single-store operations with core workflows. Up to 3 users and 1 store.',
+        description: 'Two shops and a small team, with stock transfers. Up to 5 users and 2 stores.',
     },
     {
         v: 3,
         title: 'Business',
         amountBold: 'GH₵ 349.00',
         amountSub: 'per month',
-        description: 'Multi-store trading and scale. Up to 12 users and 5 stores.',
+        description: 'Multi-store trading and scale. Up to 15 users and 5 stores.',
     },
     {
         v: 4,
         title: 'Scale',
         amountBold: 'GH₵ 649.00',
         amountSub: 'per month',
-        description: 'Full feature access for larger teams. Up to 25 users and 10 stores. Accept online orders.',
+        description: 'Full feature access for larger teams. Up to 30 users and 10 stores. Accept online orders.',
     },
 ];
 

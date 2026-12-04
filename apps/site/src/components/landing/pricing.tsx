@@ -11,10 +11,10 @@ const STATIC_PLANS = [
   {
     name: "Solo",
     price: "GHS 99",
-    desc: "One person, one branch. The same till as Starter.",
+    desc: "One branch for an owner and one cashier. The same till as Starter.",
     plan: "solo",
     features: [
-      "1 branch · 1 user",
+      "1 branch · 2 users",
       "Inventory, products, sales & purchases",
       "Cash, MoMo, and credit",
       "Customers & suppliers",
@@ -25,10 +25,11 @@ const STATIC_PLANS = [
   {
     name: "Starter",
     price: "GHS 149",
-    desc: "Single-store inventory and sales to get started.",
+    desc: "Two branches and a small team, with stock transfers between them.",
     plan: "basic",
     features: [
-      "1 branch · up to 3 users",
+      "Up to 2 branches · up to 5 users",
+      "Stock transfers between those branches",
       "Inventory, products, sales & purchases",
       "Customers & suppliers (create & edit)",
       "Share or print receipts · reports & export",
@@ -43,9 +44,9 @@ const STATIC_PLANS = [
     popular: true,
     plan: "standard",
     features: [
-      "Up to 5 branches · up to 12 users",
+      "Up to 5 branches · up to 15 users",
       "Everything in Starter",
-      "Transfers, adjustments & stock counts",
+      "Stock adjustments & stock counts",
       "Supplier purchases · roles & permissions",
       "Reorder & expiry lists · notifications",
     ],
@@ -57,7 +58,7 @@ const STATIC_PLANS = [
     desc: "Full platform plus customer online ordering.",
     plan: "premium",
     features: [
-      "Up to 10 branches · up to 25 users",
+      "Up to 10 branches · up to 30 users",
       "Everything in Business",
       "Customer online orders & fulfilment",
       "Product catalog CSV export",
@@ -159,6 +160,9 @@ export function Pricing() {
             </motion.div>
           ))}
         </div>
+        <p className="mt-4 text-center text-sm text-muted-foreground">
+          User limits include the owner.
+        </p>
 
         <motion.div
           initial={{ opacity: 0, y: 20 }}

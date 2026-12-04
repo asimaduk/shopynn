@@ -44,7 +44,7 @@ const FEATURE_PREFIX_COPY: Record<string, UpgradeCopy> = {
 	},
 	'users.': {
 		featureTitle: 'User management',
-		description: 'Add staff and manage team access. Starter includes up to 3 users.',
+		description: 'Add staff and manage team access. Starter includes up to 5 users. The owner counts as one.',
 		bullets: ['Create users', 'Deactivate accounts', 'Upgrade for more users and custom roles']
 	},
 	'roles.': {
@@ -59,12 +59,12 @@ const FEATURE_PREFIX_COPY: Record<string, UpgradeCopy> = {
 	},
 	'stores.multi_access': {
 		featureTitle: 'Multi-store / branches',
-		description: 'Run more than one warehouse or branch on one account.',
+		description: 'Starter includes two branches. Business and Scale add more.',
 		bullets: ['Multiple warehouses', 'Per-branch stock', 'Transfers between stores']
 	},
 	'warehouses.': {
 		featureTitle: 'Stores / branches',
-		description: 'Manage multiple storage locations on Business and above.',
+		description: 'Starter includes two branches. Business and Scale add more.',
 		bullets: ['Branch setup', 'Per-store inventory', 'Reference codes on Scale']
 	},
 	'notifications.': {

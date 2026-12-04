@@ -12,7 +12,7 @@ const faqs = [
   },
   {
     q: "Can I run more than one shop or warehouse?",
-    a: "Yes. Business and Scale support multiple branches with stock transfers, role-based access for staff, and reporting across locations. Starter is single-branch.",
+    a: "Yes. Starter includes two branches and stock transfers between them. Business and Scale add more branches, roles, and stock controls. Solo stays one branch.",
   },
   {
     q: "Does Shopynn work with Mobile Money?",

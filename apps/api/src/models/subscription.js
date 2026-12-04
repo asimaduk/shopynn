@@ -91,10 +91,10 @@ export const getTenantLinkedSubscriptionService = async (tenant_id) => {
 /** Max users / warehouses (branches) per tier — align with docs/PRICING_PACKAGES.md */
 const TIER_LIMITS = {
     free: { maxUsers: 3, maxWarehouses: 1 },
-    solo: { maxUsers: 1, maxWarehouses: 1 },
-    basic: { maxUsers: 3, maxWarehouses: 1 },
-    standard: { maxUsers: 12, maxWarehouses: 5 },
-    premium: { maxUsers: 25, maxWarehouses: 10 },
+    solo: { maxUsers: 2, maxWarehouses: 1 },
+    basic: { maxUsers: 5, maxWarehouses: 2 },
+    standard: { maxUsers: 15, maxWarehouses: 5 },
+    premium: { maxUsers: 30, maxWarehouses: 10 },
 };
 
 /** Subscription rows are named after display plans; tier rows use the legacy codes. */
