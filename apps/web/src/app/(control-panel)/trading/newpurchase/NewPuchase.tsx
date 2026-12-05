@@ -7,7 +7,13 @@ import { useMemo, useState } from 'react';
 import FuseSvgIcon from '@fuse/core/FuseSvgIcon';
 import { useThemeMediaQuery } from '@fuse/hooks';
 import ConfirmDialog, { PAYMENT_STATUS, PAYMENT_TYPE } from './ConfirmDialog';
-import PosProductTile from '../PosProductTile';
+import PosProductTile, { PosProductListRow } from '../PosProductTile';
+import PosCatalogViewToggle from '../PosCatalogViewToggle';
+import PosCatalogSortButton, {
+	sortPosCatalogProducts,
+	type PosCatalogSortMode
+} from '../PosCatalogSortButton';
+import { usePosCatalogViewMode } from '../usePosCatalogViewMode';
 import Typography from '@mui/material/Typography';
 
 import ECommerceApi, {
@@ -104,6 +110,8 @@ function NewPurchase() {
     };
     const [filterText, setFilterText] = useState('');
     const [orderFilterText, setOrderFilterText] = useState('');
+    const [catalogView, setCatalogView] = usePosCatalogViewMode();
+    const [catalogSort, setCatalogSort] = useState<PosCatalogSortMode>('default');
     const voiceSearch = useVoiceSearch({
         onResult: setFilterText,
         onError: (message) => toast.error(message)
@@ -136,7 +144,7 @@ function NewPurchase() {
     const filteredProducts = useMemo(() => {
         const list = products ?? [];
         const q = filterText.trim().toLowerCase();
-        return list.filter((p) => {
+        const filtered = list.filter((p) => {
             const inCategory =
                 category?.id == 0 || (Array.isArray(p.categories) && p.categories.indexOf(`${category?.id}`) > -1);
             if (!inCategory) return false;
@@ -146,7 +154,8 @@ function NewPurchase() {
             const barCode = String((p as { bar_code?: string }).bar_code ?? '').toLowerCase();
             return name.includes(q) || sku.includes(q) || barCode.includes(q);
         });
-    }, [products, category?.id, category?.name, filterText]);
+        return sortPosCatalogProducts(filtered, catalogSort);
+    }, [products, category?.id, category?.name, filterText, catalogSort]);
 
     const filteredCurrentOrder = useMemo(() => {
         const list = Array.isArray(currentOrder) ? currentOrder : [];
@@ -560,44 +569,75 @@ function NewPurchase() {
                         </Box>
                     )}
 
-                    <Typography className="text-sm tracking-tight my-2">
-                        Products (
-                        {isLoading
-                            ? '…'
-                            : filteredProducts.length === (products?.length ?? 0)
-                                ? filteredProducts.length
-                                : `${filteredProducts.length} / ${products?.length ?? 0}`}
-                        )
-                    </Typography>
+                    <Box className="my-2 flex items-center justify-between gap-2">
+                        <Typography className="text-sm tracking-tight">
+                            Products (
+                            {isLoading
+                                ? '…'
+                                : filteredProducts.length === (products?.length ?? 0)
+                                    ? filteredProducts.length
+                                    : `${filteredProducts.length} / ${products?.length ?? 0}`}
+                            )
+                        </Typography>
+                        <Box className="flex items-center gap-1">
+                            <PosCatalogSortButton
+                                value={catalogSort}
+                                onChange={setCatalogSort}
+                            />
+                            <PosCatalogViewToggle
+                                value={catalogView}
+                                onChange={setCatalogView}
+                            />
+                        </Box>
+                    </Box>
 
                     <Paper
-                        className="w-full p-2 overflow-y-auto flex-1 min-h-0"
+                        className="w-full overflow-y-auto flex-1 min-h-0"
                         sx={{
-                            display: 'grid',
-                            gridTemplateColumns: {
-                                xs: 'repeat(2, minmax(0, 1fr))',
-                                sm: 'repeat(3, minmax(0, 1fr))',
-                                md: 'repeat(4, minmax(0, 1fr))',
-                                lg: 'repeat(6, minmax(0, 1fr))',
-                                xl: 'repeat(6, minmax(0, 1fr))',
-                            },
-                            gap: 1,
-                            alignContent: 'start',
-                            bgcolor: 'background.paper',
+                            ...(catalogView === 'grid'
+                                ? {
+                                        p: 1,
+                                        display: 'grid',
+                                        gridTemplateColumns: {
+                                            xs: 'repeat(2, minmax(0, 1fr))',
+                                            sm: 'repeat(3, minmax(0, 1fr))',
+                                            md: 'repeat(4, minmax(0, 1fr))',
+                                            lg: 'repeat(6, minmax(0, 1fr))',
+                                            xl: 'repeat(6, minmax(0, 1fr))'
+                                        },
+                                        gap: 1,
+                                        alignContent: 'start'
+                                    }
+                                : {
+                                        p: 0,
+                                        display: 'block'
+                                    }),
+                            bgcolor: 'background.paper'
                         }}
                     >
                         {filteredProducts.map((product, i) => {
                             const minStock = Number((product as any)?.minimum_stock_level);
-                            return (
+                            const qty = Number(product.inventory ?? 0) || 0;
+                            const price = productLastCost(product);
+                            const minLevel =
+                                Number.isFinite(minStock) && minStock > 0 ? minStock : null;
+                            return catalogView === 'list' ? (
+                                <PosProductListRow
+                                    key={product.id ?? i}
+                                    name={product.name}
+                                    quantity={qty}
+                                    price={price}
+                                    minimumStockLevel={minLevel}
+                                    onClick={() => handleAddOrder(product)}
+                                />
+                            ) : (
                                 <PosProductTile
                                     key={product.id ?? i}
                                     name={product.name}
                                     thumbnail={product.thumbnail}
-                                    quantity={Number(product.inventory ?? 0) || 0}
-                                    price={productLastCost(product)}
-                                    minimumStockLevel={
-                                        Number.isFinite(minStock) && minStock > 0 ? minStock : null
-                                    }
+                                    quantity={qty}
+                                    price={price}
+                                    minimumStockLevel={minLevel}
                                     onClick={() => handleAddOrder(product)}
                                 />
                             );
@@ -609,7 +649,8 @@ function NewPurchase() {
                                 sx={(theme) => ({
                                     border: `1px dashed ${theme.palette.divider}`,
                                     borderRadius: 2,
-                                    bgcolor: theme.palette.mode === 'dark' ? 'action.hover' : 'grey.50'
+                                    bgcolor: theme.palette.mode === 'dark' ? 'action.hover' : 'grey.50',
+                                    ...(catalogView === 'list' ? { m: 1 } : null)
                                 })}
                             >
                                 <Box

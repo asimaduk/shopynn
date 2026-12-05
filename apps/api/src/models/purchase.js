@@ -123,33 +123,33 @@ export const getAllPurchasesService = async (user, requestQuery = {}) => {
 };
 
 /**
- * Purchases summary (MTD by default) for a tenant.
+ * Purchases summary for a tenant.
  * Returns:
  *  - totalPurchases: sum of total_amount
  *  - purchaseCount: number of purchase records
  *  - supplierCount: distinct suppliers in the period
  *  - supplierPurchases: list of purchases with supplier info (invoice_number, total_amount, date)
  * Date range:
- *  - default: current month (date_trunc('month', CURRENT_DATE) to today)
- *  - override via startDate/endDate or from/to in query
+ *  - default: all time when start/end omitted
+ *  - override via startDate/endDate or from/to (endDate treated as exclusive day bound)
  * Respects user_type: non-admin only sees purchases where receiver_id = user.id.
  */
 export const getPurchasesSummaryService = async (user, requestQuery = {}) => {
     const { tenant_id, id: userId } = user;
 
     const today = new Date();
-    const defaultStart = new Date(today.getFullYear(), today.getMonth(), 1);
+    const hasRange = Boolean(
+        requestQuery.startDate || requestQuery.from || requestQuery.endDate || requestQuery.to
+    );
+    // Missing range = all time (mobile/web "All time" sends no dates).
+    const startDate = hasRange
+        ? requestQuery.startDate || requestQuery.from || "1970-01-01"
+        : "1970-01-01";
+    const endDate = hasRange
+        ? requestQuery.endDate || requestQuery.to || today.toISOString().slice(0, 10)
+        : "9999-12-31";
 
-    const startDate =
-        requestQuery.startDate ||
-        requestQuery.from ||
-        defaultStart.toISOString().slice(0, 10);
-    const endDate =
-        requestQuery.endDate ||
-        requestQuery.to ||
-        today.toISOString().slice(0, 10);
-
-    const conditions = ["p.tenant_id = $1", "p.created_at BETWEEN $2 AND $3"];
+    const conditions = ["p.tenant_id = $1", "p.created_at >= $2::date", "p.created_at < $3::date"];
     const params = [tenant_id, startDate, endDate];
     let paramIndex = 4;
 
@@ -211,7 +211,8 @@ export const getPurchasesSummaryService = async (user, requestQuery = {}) => {
 
 /**
  * Suppliers summary: total purchases, purchase count, and per-supplier totals.
- * Default: MTD (month to date). Override via startDate/endDate or from/to.
+ * Default: all time when start/end omitted. Override via startDate/endDate or from/to
+ * (endDate treated as exclusive day bound).
  * Filters: tenant_id (from user), optional warehouse_id.
  * Respects user_type: non-admin only sees purchases where receiver_id = user.id.
  */
@@ -219,18 +220,18 @@ export const getSuppliersSummaryService = async (user, requestQuery = {}) => {
     const { tenant_id, id: userId } = user;
 
     const today = new Date();
-    const defaultStart = new Date(today.getFullYear(), today.getMonth(), 1);
+    const hasRange = Boolean(
+        requestQuery.startDate || requestQuery.from || requestQuery.endDate || requestQuery.to
+    );
+    // Missing range = all time (mobile/web "All time" sends no dates).
+    const startDate = hasRange
+        ? requestQuery.startDate || requestQuery.from || "1970-01-01"
+        : "1970-01-01";
+    const endDate = hasRange
+        ? requestQuery.endDate || requestQuery.to || today.toISOString().slice(0, 10)
+        : "9999-12-31";
 
-    const startDate =
-        requestQuery.startDate ||
-        requestQuery.from ||
-        defaultStart.toISOString().slice(0, 10);
-    const endDate =
-        requestQuery.endDate ||
-        requestQuery.to ||
-        today.toISOString().slice(0, 10);
-
-    const conditions = ["p.tenant_id = $1", "p.created_at BETWEEN $2 AND $3"];
+    const conditions = ["p.tenant_id = $1", "p.created_at >= $2::date", "p.created_at < $3::date"];
     const params = [tenant_id, startDate, endDate];
     let paramIndex = 4;
 

@@ -608,7 +608,7 @@ const Customers = ({ navigation }) => {
                         item={item}
                         onPress={() => navigation.navigate('CustomerDetails', { item })}
                         onEdit={
-                            item.source === 'account'
+                            item.source === 'account' || item.is_walk_in
                                 ? undefined
                                 : () => navigation.navigate('CustomerForm', { item })
                         }

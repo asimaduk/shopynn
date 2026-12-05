@@ -78,23 +78,23 @@ export const getAllTransfersService = async (user, requestQuery = {}) => {
 
 /**
  * Transfers summary for a tenant over a date range.
+ * Missing start/end = all time (mobile/web "All time" sends no dates).
  */
 export const getTransfersSummaryService = async (user, requestQuery = {}) => {
     const { tenant_id } = user;
 
     const today = new Date();
-    const defaultStart = new Date(today.getFullYear(), today.getMonth(), 1);
+    const hasRange = Boolean(
+        requestQuery.startDate || requestQuery.from || requestQuery.endDate || requestQuery.to
+    );
+    const startDate = hasRange
+        ? requestQuery.startDate || requestQuery.from || "1970-01-01"
+        : "1970-01-01";
+    const endDate = hasRange
+        ? requestQuery.endDate || requestQuery.to || today.toISOString().slice(0, 10)
+        : "9999-12-31";
 
-    const startDate =
-        requestQuery.startDate ||
-        requestQuery.from ||
-        defaultStart.toISOString().slice(0, 10);
-    const endDate =
-        requestQuery.endDate ||
-        requestQuery.to ||
-        today.toISOString().slice(0, 10);
-
-    const conditions = ["t.tenant_id = $1", "t.created_at BETWEEN $2 AND $3"];
+    const conditions = ["t.tenant_id = $1", "t.created_at >= $2::date", "t.created_at < $3::date"];
     const params = [tenant_id, startDate, endDate];
     let paramIndex = 4;
 

@@ -409,9 +409,9 @@ const LINE_RETURNED_QTY_SQL = `COALESCE((
 ), 0)`;
 
 /**
- * Top 5 selling products by total revenue (units sold + revenue per product), net of returns.
+ * Top selling products (units sold + revenue per product), net of returns.
  * Respects tenant_id and user_type (non-admin sees only own sales).
- * Optional query: startDate, endDate to restrict date range.
+ * Optional query: startDate, endDate, sort_by=revenue|units, limit.
  */
 export const getTopSellingProductsService = async (user, requestQuery = {}) => {
     const { tenant_id, id: userId } = user;
@@ -436,6 +436,14 @@ export const getTopSellingProductsService = async (user, requestQuery = {}) => {
     const limit = Number.isFinite(limitRaw) ? Math.min(Math.max(limitRaw, 1), 20) : 5;
     params.push(limit);
 
+    const sortKey = String(requestQuery.sort_by || requestQuery.sortBy || "revenue")
+        .trim()
+        .toLowerCase();
+    const orderBy =
+        sortKey === "units" || sortKey === "quantity" || sortKey === "qty"
+            ? "units_sold DESC NULLS LAST, total_revenue DESC NULLS LAST"
+            : "total_revenue DESC NULLS LAST, units_sold DESC NULLS LAST";
+
     const where = conditions.join(" AND ");
     const query = `
         SELECT
@@ -450,7 +458,7 @@ export const getTopSellingProductsService = async (user, requestQuery = {}) => {
         WHERE ${where}
         GROUP BY p.id, p.name, p.sku
         HAVING COALESCE(SUM(GREATEST(sd.quantity - ${LINE_RETURNED_QTY_SQL}, 0)), 0) > 0
-        ORDER BY total_revenue DESC NULLS LAST
+        ORDER BY ${orderBy}
         LIMIT $${paramIndex}
     `;
     const result = await pool.query(query, params);

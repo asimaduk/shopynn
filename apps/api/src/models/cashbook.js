@@ -4,6 +4,17 @@ import { toMoney, normalizeSalePaymentMethod } from "./saleCredit.js";
 
 const METHODS = new Set(["cash", "momo", "bank", "other"]);
 
+/** SQL expression: map free-text payment methods into cashbook wallet buckets. */
+const METHOD_BUCKET_SQL = (col) => `
+CASE
+  WHEN lower(coalesce(${col}, '')) IN ('momo', 'mobile_money') THEN 'momo'
+  WHEN lower(coalesce(${col}, '')) IN ('cash') THEN 'cash'
+  WHEN lower(coalesce(${col}, '')) IN ('bank', 'card') THEN 'bank'
+  WHEN lower(coalesce(${col}, '')) IN ('other') THEN 'other'
+  WHEN lower(coalesce(${col}, '')) IN ('store_credit', 'credit') THEN 'skip'
+  ELSE 'other'
+END`;
+
 export function normalizeCashbookMethod(method, paymentType) {
     const fromType = normalizeSalePaymentMethod(method, paymentType);
     if (fromType === "store_credit" || fromType === "card") return fromType === "card" ? "bank" : "other";
@@ -90,17 +101,17 @@ export async function createManualCashbookEntryService(user, payload = {}) {
     return row.rows[0];
 }
 
-function walletBucket() {
+function emptyWallets() {
     return { cash: 0, momo: 0, bank: 0, other: 0 };
-}
-
-function addWallet(w, method, signedAmount) {
-    const key = METHODS.has(method) ? method : "other";
-    w[key] = toMoney((w[key] || 0) + signedAmount);
 }
 
 /**
  * Cash-based cashbook: sale collections + expenses + cashbook_entries (purchase + manual).
+ *
+ * Query:
+ *  - startDate/endDate (end exclusive day bound) — omit for all time
+ *  - limit (default 50, max 200 UI / 5000 export)
+ *  - offset (default 0)
  */
 export async function getCashbookService(user, requestQuery = {}) {
     const { tenant_id, user_type, id: userId } = user;
@@ -108,14 +119,13 @@ export async function getCashbookService(user, requestQuery = {}) {
     const hasRange = Boolean(
         requestQuery.startDate || requestQuery.from || requestQuery.endDate || requestQuery.to
     );
-    // Match reports UI: missing range = all time. With a range, endDate may be exclusive (day after).
     const defaultEnd = new Date();
     const startDate = hasRange
         ? requestQuery.startDate || requestQuery.from || "1970-01-01"
         : "1970-01-01";
     const endExclusiveRaw =
         requestQuery.endDate || requestQuery.to || (hasRange ? defaultEnd.toISOString().slice(0, 10) : null);
-    // Convert exclusive end (web/mobile convention) to inclusive date for BETWEEN/display.
+
     let endDateInclusive;
     if (!hasRange || !endExclusiveRaw) {
         endDateInclusive = defaultEnd.toISOString().slice(0, 10);
@@ -125,161 +135,214 @@ export async function getCashbookService(user, requestQuery = {}) {
         endDateInclusive = endEx.toISOString().slice(0, 10);
         if (endDateInclusive < startDate) endDateInclusive = String(endExclusiveRaw).slice(0, 10);
     }
-    // Prefer inclusive filter via [start, endExclusive)
-    const endExclusive = hasRange
-        ? String(endExclusiveRaw).slice(0, 10)
-        : "9999-12-31";
+    const endExclusive = hasRange ? String(endExclusiveRaw).slice(0, 10) : "9999-12-31";
 
-    const records = [];
-    let totalInflow = 0;
-    let totalOutflow = 0;
-    const periodWallets = walletBucket();
+    const limitRaw = parseInt(requestQuery.limit ?? "50", 10);
+    const offsetRaw = parseInt(requestQuery.offset ?? "0", 10);
+    const forExport = String(requestQuery.export || "") === "1" || String(requestQuery.export || "") === "true";
+    const maxLimit = forExport ? 5000 : 200;
+    const limit = Number.isFinite(limitRaw) ? Math.min(Math.max(limitRaw, 1), maxLimit) : 50;
+    const offset = Number.isFinite(offsetRaw) && offsetRaw > 0 ? offsetRaw : 0;
 
-    // Sale collections (true cash in)
-    const salesWhere = [
-        "sp.tenant_id = $1",
-        "sp.created_at::date >= $2::date",
-        "sp.created_at::date < $3::date",
-    ];
-    const salesParams = [tenant_id, startDate, endExclusive];
-    if (user_type != 1) {
-        salesWhere.push("s.creator_id = $4");
-        salesParams.push(userId);
-    }
-    const salesResult = await pool.query(
-        `SELECT sp.id, sp.amount, sp.payment_method, sp.created_at, s.invoice_number
-         FROM sale_payments sp
-         INNER JOIN sales s ON s.id = sp.sale_id AND s.tenant_id = sp.tenant_id
-         WHERE ${salesWhere.join(" AND ")}
-         ORDER BY sp.created_at ASC`,
-        salesParams
+    const restrictCreator = user_type != 1;
+    const salesCreatorSql = restrictCreator ? "AND s.creator_id = $4" : "";
+    const salesParams = restrictCreator
+        ? [tenant_id, startDate, endExclusive, userId]
+        : [tenant_id, startDate, endExclusive];
+    const rangeParams = [tenant_id, startDate, endExclusive];
+
+    const saleMethod = METHOD_BUCKET_SQL("sp.payment_method");
+    const expenseMethod = METHOD_BUCKET_SQL("payment_method");
+    const entryMethod = METHOD_BUCKET_SQL("method");
+
+    // —— Period totals (full range, not just the page) ——
+    const [salesInRes, expenseOutRes, entriesAggRes] = await Promise.all([
+        pool.query(
+            `SELECT
+                COALESCE(SUM(sp.amount) FILTER (WHERE ${saleMethod} <> 'skip' AND sp.amount > 0), 0)::numeric AS total_in,
+                COALESCE(SUM(sp.amount) FILTER (WHERE ${saleMethod} = 'cash' AND sp.amount > 0), 0)::numeric AS cash,
+                COALESCE(SUM(sp.amount) FILTER (WHERE ${saleMethod} = 'momo' AND sp.amount > 0), 0)::numeric AS momo,
+                COALESCE(SUM(sp.amount) FILTER (WHERE ${saleMethod} = 'bank' AND sp.amount > 0), 0)::numeric AS bank,
+                COALESCE(SUM(sp.amount) FILTER (WHERE ${saleMethod} = 'other' AND sp.amount > 0), 0)::numeric AS other
+             FROM sale_payments sp
+             INNER JOIN sales s ON s.id = sp.sale_id AND s.tenant_id = sp.tenant_id
+             WHERE sp.tenant_id = $1
+               AND sp.created_at::date >= $2::date
+               AND sp.created_at::date < $3::date
+               ${salesCreatorSql}`,
+            salesParams
+        ),
+        pool.query(
+            `SELECT
+                COALESCE(SUM(amount) FILTER (WHERE amount > 0), 0)::numeric AS total_out,
+                COALESCE(SUM(amount) FILTER (WHERE ${expenseMethod} = 'cash' AND amount > 0), 0)::numeric AS cash,
+                COALESCE(SUM(amount) FILTER (WHERE ${expenseMethod} = 'momo' AND amount > 0), 0)::numeric AS momo,
+                COALESCE(SUM(amount) FILTER (WHERE ${expenseMethod} = 'bank' AND amount > 0), 0)::numeric AS bank,
+                COALESCE(SUM(amount) FILTER (WHERE ${expenseMethod} = 'other' AND amount > 0), 0)::numeric AS other
+             FROM expenses
+             WHERE tenant_id = $1
+               AND COALESCE(expense_date, created_at)::date >= $2::date
+               AND COALESCE(expense_date, created_at)::date < $3::date`,
+            rangeParams
+        ),
+        pool.query(
+            `SELECT
+                COALESCE(SUM(amount) FILTER (WHERE direction = 'in' AND amount > 0), 0)::numeric AS total_in,
+                COALESCE(SUM(amount) FILTER (WHERE direction = 'out' AND amount > 0), 0)::numeric AS total_out,
+                COALESCE(SUM(CASE WHEN direction = 'in' AND ${entryMethod} = 'cash' THEN amount
+                                  WHEN direction = 'out' AND ${entryMethod} = 'cash' THEN -amount ELSE 0 END), 0)::numeric AS cash,
+                COALESCE(SUM(CASE WHEN direction = 'in' AND ${entryMethod} = 'momo' THEN amount
+                                  WHEN direction = 'out' AND ${entryMethod} = 'momo' THEN -amount ELSE 0 END), 0)::numeric AS momo,
+                COALESCE(SUM(CASE WHEN direction = 'in' AND ${entryMethod} = 'bank' THEN amount
+                                  WHEN direction = 'out' AND ${entryMethod} = 'bank' THEN -amount ELSE 0 END), 0)::numeric AS bank,
+                COALESCE(SUM(CASE WHEN direction = 'in' AND ${entryMethod} = 'other' THEN amount
+                                  WHEN direction = 'out' AND ${entryMethod} = 'other' THEN -amount ELSE 0 END), 0)::numeric AS other
+             FROM cashbook_entries
+             WHERE tenant_id = $1
+               AND entry_date >= $2::date
+               AND entry_date < $3::date`,
+            rangeParams
+        ),
+    ]);
+
+    const salesIn = salesInRes.rows[0] || {};
+    const expenseOut = expenseOutRes.rows[0] || {};
+    const entriesAgg = entriesAggRes.rows[0] || {};
+
+    const totalInflow = toMoney(
+        Number(salesIn.total_in || 0) + Number(entriesAgg.total_in || 0)
     );
-    for (const row of salesResult.rows) {
-        const amount = toMoney(row.amount);
-        if (amount <= 0) continue;
-        const rawMethod = String(row.payment_method || "").toLowerCase();
-        if (rawMethod === "store_credit" || rawMethod === "credit") continue;
-        const method = normalizeCashbookMethod(row.payment_method);
-        totalInflow += amount;
-        addWallet(periodWallets, method, amount);
-        const d = row.created_at;
-        const date = d instanceof Date ? d.toISOString().slice(0, 10) : String(d).slice(0, 10);
-        records.push({
-            id: row.id,
-            date,
-            direction: "in",
-            amount,
-            method,
-            type: "sale_payment",
-            reference: row.invoice_number || null,
-            note: null,
-        });
+    const totalOutflow = toMoney(
+        Number(expenseOut.total_out || 0) + Number(entriesAgg.total_out || 0)
+    );
+
+    const periodWallets = {
+        cash: toMoney(Number(salesIn.cash || 0) - Number(expenseOut.cash || 0) + Number(entriesAgg.cash || 0)),
+        momo: toMoney(Number(salesIn.momo || 0) - Number(expenseOut.momo || 0) + Number(entriesAgg.momo || 0)),
+        bank: toMoney(Number(salesIn.bank || 0) - Number(expenseOut.bank || 0) + Number(entriesAgg.bank || 0)),
+        other: toMoney(Number(salesIn.other || 0) - Number(expenseOut.other || 0) + Number(entriesAgg.other || 0)),
+    };
+
+    // —— All-time wallet balances (aggregates, not row scans) ——
+    const [allSalesRes, allExpensesRes, allEntriesRes] = await Promise.all([
+        pool.query(
+            `SELECT ${saleMethod} AS method, COALESCE(SUM(sp.amount), 0)::numeric AS total
+             FROM sale_payments sp
+             WHERE sp.tenant_id = $1 AND sp.amount > 0
+             GROUP BY 1`,
+            [tenant_id]
+        ),
+        pool.query(
+            `SELECT ${expenseMethod} AS method, COALESCE(SUM(amount), 0)::numeric AS total
+             FROM expenses
+             WHERE tenant_id = $1 AND amount > 0
+             GROUP BY 1`,
+            [tenant_id]
+        ),
+        pool.query(
+            `SELECT ${entryMethod} AS method,
+                    COALESCE(SUM(CASE WHEN direction = 'in' THEN amount ELSE -amount END), 0)::numeric AS total
+             FROM cashbook_entries
+             WHERE tenant_id = $1 AND amount > 0
+             GROUP BY 1`,
+            [tenant_id]
+        ),
+    ]);
+
+    const allTimeWallets = emptyWallets();
+    for (const row of allSalesRes.rows) {
+        if (row.method === "skip" || !METHODS.has(row.method)) continue;
+        allTimeWallets[row.method] = toMoney(allTimeWallets[row.method] + Number(row.total || 0));
+    }
+    for (const row of allExpensesRes.rows) {
+        if (row.method === "skip" || !METHODS.has(row.method)) continue;
+        allTimeWallets[row.method] = toMoney(allTimeWallets[row.method] - Number(row.total || 0));
+    }
+    for (const row of allEntriesRes.rows) {
+        if (row.method === "skip" || !METHODS.has(row.method)) continue;
+        allTimeWallets[row.method] = toMoney(allTimeWallets[row.method] + Number(row.total || 0));
     }
 
-    // Expenses (cash out)
-    const expensesResult = await pool.query(
-        `SELECT id, amount, payment_method, COALESCE(expense_date, created_at) AS dt, voucher, description
-         FROM expenses
-         WHERE tenant_id = $1
-           AND COALESCE(expense_date, created_at)::date >= $2::date
-           AND COALESCE(expense_date, created_at)::date < $3::date
-         ORDER BY dt ASC`,
-        [tenant_id, startDate, endExclusive]
-    );
-    for (const row of expensesResult.rows) {
-        const amount = toMoney(row.amount);
-        if (amount <= 0) continue;
-        const method = normalizeCashbookMethod(row.payment_method);
-        totalOutflow += amount;
-        addWallet(periodWallets, method, -amount);
-        const d = row.dt;
-        const date = d instanceof Date ? d.toISOString().slice(0, 10) : String(d).slice(0, 10);
-        records.push({
-            id: row.id,
-            date,
-            direction: "out",
-            amount,
-            method,
-            type: "expense",
-            reference: row.voucher || null,
-            note: row.description || null,
-        });
-    }
+    // —— Paged movements (newest first) ——
+    const unionSql = `
+        SELECT * FROM (
+            SELECT
+                sp.id::text AS id,
+                (sp.created_at::date)::text AS date,
+                sp.created_at AS sort_ts,
+                'in'::text AS direction,
+                sp.amount::numeric AS amount,
+                ${saleMethod} AS method,
+                'sale_payment'::text AS type,
+                s.invoice_number AS reference,
+                NULL::text AS note
+            FROM sale_payments sp
+            INNER JOIN sales s ON s.id = sp.sale_id AND s.tenant_id = sp.tenant_id
+            WHERE sp.tenant_id = $1
+              AND sp.created_at::date >= $2::date
+              AND sp.created_at::date < $3::date
+              AND sp.amount > 0
+              ${salesCreatorSql}
 
-    // Manual + purchase payment deltas
-    const entriesResult = await pool.query(
-        `SELECT id, direction, amount, method, entry_date, note, source, source_id
-         FROM cashbook_entries
-         WHERE tenant_id = $1
-           AND entry_date >= $2::date
-           AND entry_date < $3::date
-         ORDER BY entry_date ASC, created_at ASC`,
-        [tenant_id, startDate, endExclusive]
-    );
-    for (const row of entriesResult.rows) {
-        const amount = toMoney(row.amount);
-        if (amount <= 0) continue;
-        const method = normalizeCashbookMethod(row.method);
-        const signed = row.direction === "in" ? amount : -amount;
-        if (row.direction === "in") totalInflow += amount;
-        else totalOutflow += amount;
-        addWallet(periodWallets, method, signed);
-        const d = row.entry_date;
-        const date = d instanceof Date ? d.toISOString().slice(0, 10) : String(d).slice(0, 10);
-        records.push({
-            id: row.id,
-            date,
-            direction: row.direction,
-            amount,
-            method,
-            type: row.source === "manual" ? "manual" : "purchase_payment",
-            reference: row.source_id || null,
-            note: row.note || null,
-        });
-    }
+            UNION ALL
 
-    records.sort((a, b) => {
-        const c = a.date.localeCompare(b.date);
-        return c !== 0 ? c : String(a.id || "").localeCompare(String(b.id || ""));
-    });
+            SELECT
+                id::text,
+                (COALESCE(expense_date, created_at)::date)::text,
+                COALESCE(expense_date, created_at),
+                'out'::text,
+                amount::numeric,
+                ${expenseMethod},
+                'expense'::text,
+                voucher,
+                description
+            FROM expenses
+            WHERE tenant_id = $1
+              AND COALESCE(expense_date, created_at)::date >= $2::date
+              AND COALESCE(expense_date, created_at)::date < $3::date
+              AND amount > 0
 
-    // All-time wallet pots (from day one)
-    const allTimeWallets = walletBucket();
-    const allSales = await pool.query(
-        `SELECT sp.amount, sp.payment_method
-         FROM sale_payments sp
-         WHERE sp.tenant_id = $1`,
-        [tenant_id]
-    );
-    for (const row of allSales.rows) {
-        const rawMethod = String(row.payment_method || "").toLowerCase();
-        if (rawMethod === "store_credit" || rawMethod === "credit") continue;
-        const amount = toMoney(row.amount);
-        if (amount <= 0) continue;
-        addWallet(allTimeWallets, normalizeCashbookMethod(row.payment_method), amount);
-    }
-    const allExpenses = await pool.query(
-        `SELECT amount, payment_method FROM expenses WHERE tenant_id = $1`,
-        [tenant_id]
-    );
-    for (const row of allExpenses.rows) {
-        const amount = toMoney(row.amount);
-        if (amount <= 0) continue;
-        addWallet(allTimeWallets, normalizeCashbookMethod(row.payment_method), -amount);
-    }
-    const allEntries = await pool.query(
-        `SELECT direction, amount, method FROM cashbook_entries WHERE tenant_id = $1`,
-        [tenant_id]
-    );
-    for (const row of allEntries.rows) {
-        const amount = toMoney(row.amount);
-        if (amount <= 0) continue;
-        addWallet(
-            allTimeWallets,
-            normalizeCashbookMethod(row.method),
-            row.direction === "in" ? amount : -amount
-        );
-    }
+            UNION ALL
+
+            SELECT
+                id::text,
+                entry_date::text,
+                entry_date::timestamp,
+                direction::text,
+                amount::numeric,
+                ${entryMethod},
+                CASE WHEN source = 'manual' THEN 'manual' ELSE 'purchase_payment' END,
+                source_id::text,
+                note
+            FROM cashbook_entries
+            WHERE tenant_id = $1
+              AND entry_date >= $2::date
+              AND entry_date < $3::date
+              AND amount > 0
+        ) m
+        WHERE method <> 'skip'
+        ORDER BY date DESC, sort_ts DESC, id DESC
+    `;
+
+    const countParams = salesParams;
+    const pageParams = [...salesParams, limit, offset];
+
+    const [countRes, pageRes] = await Promise.all([
+        pool.query(`SELECT COUNT(*)::int AS total FROM (${unionSql}) counted`, countParams),
+        pool.query(`${unionSql} LIMIT $${salesParams.length + 1} OFFSET $${salesParams.length + 2}`, pageParams),
+    ]);
+
+    const recordsTotal = Number(countRes.rows[0]?.total || 0);
+    const records = (pageRes.rows || []).map((row) => ({
+        id: row.id,
+        date: row.date,
+        direction: row.direction,
+        amount: toMoney(row.amount),
+        method: METHODS.has(row.method) ? row.method : "other",
+        type: row.type,
+        reference: row.reference || null,
+        note: row.note || null,
+    }));
 
     const wallets = ["cash", "momo", "bank", "other"].map((method) => ({
         method,
@@ -290,10 +353,14 @@ export async function getCashbookService(user, requestQuery = {}) {
     return {
         startDate: hasRange ? startDate : null,
         endDate: hasRange ? endDateInclusive : null,
-        totalInflow: toMoney(totalInflow),
-        totalOutflow: toMoney(totalOutflow),
+        totalInflow,
+        totalOutflow,
         netFlow: toMoney(totalInflow - totalOutflow),
         records,
+        records_total: recordsTotal,
+        limit,
+        offset,
+        has_more: offset + records.length < recordsTotal,
         wallets,
     };
 }

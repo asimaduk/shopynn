@@ -4,7 +4,6 @@ import {
     StyleSheet,
     TouchableOpacity,
     FlatList,
-    RefreshControl,
     ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -39,6 +38,8 @@ const OutstandingBalances = ({ navigation }) => {
     const [items, setItems] = useState([]);
     const [totalOutstanding, setTotalOutstanding] = useState(0);
     const [drill, setDrill] = useState(null);
+
+    const isCustomers = party === 'customers';
 
     const load = useCallback(async () => {
         try {
@@ -89,10 +90,7 @@ const OutstandingBalances = ({ navigation }) => {
 
     const openCount = useMemo(() => {
         if (mode === 'group' && !drill) {
-            return groups.reduce(
-                (n, g) => n + (Number(g.open_sales || g.open_purchases) || 0),
-                0
-            );
+            return groups.reduce((n, g) => n + (Number(g.open_sales || g.open_purchases) || 0), 0);
         }
         return items.length;
     }, [mode, drill, groups, items]);
@@ -117,48 +115,54 @@ const OutstandingBalances = ({ navigation }) => {
         setLoading(true);
     };
 
+    const setViewMode = (next) => {
+        if (next === mode && !drill) return;
+        setMode(next);
+        setDrill(null);
+        setLoading(true);
+    };
+
     const renderGroup = ({ item }) => {
-        const isCustomer = party === 'customers';
-        const name = isCustomer ? item.customer_name : item.supplier_name;
-        const phone = isCustomer ? item.customer_phone : item.supplier_phone;
-        const open = isCustomer ? item.open_sales : item.open_purchases;
+        const name = isCustomers ? item.customer_name : item.supplier_name;
+        const phone = isCustomers ? item.customer_phone : item.supplier_phone;
+        const open = isCustomers ? item.open_sales : item.open_purchases;
         const credit = Number(item.store_credit_balance) || 0;
         return (
             <TouchableOpacity
                 activeOpacity={0.75}
                 onPress={() => {
                     setDrill(
-                        isCustomer
+                        isCustomers
                             ? { customer_id: item.customer_id, customer_name: name }
                             : { supplier_id: item.supplier_id, supplier_name: name }
                     );
                     setMode('detail');
                     setLoading(true);
                 }}
-                style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                style={[styles.row, { borderBottomColor: colors.borderLight || colors.border }]}
             >
-                <View style={[styles.avatar, { backgroundColor: colors.primaryShade }]}>
+                <View style={[styles.avatar, { backgroundColor: `${config.THEME_COLOR}14` }]}>
                     <AppText
                         label={initialsFromName(name)}
-                        fontSize={14}
+                        fontSize={13}
                         variant={1}
                         color={config.THEME_COLOR}
                     />
                 </View>
-                <View style={styles.cardBody}>
+                <View style={styles.rowBody}>
                     <AppText label={name || '—'} fontSize={15} variant={1} color={colors.text} numberOfLines={1} />
                     <AppText
-                        label={`${phone || '—'} · ${open || 0} open`}
+                        label={[phone || null, `${open || 0} open`].filter(Boolean).join(' · ')}
                         fontSize={12}
                         color={colors.textTertiary}
                         style={{ marginTop: 3 }}
                         numberOfLines={1}
                     />
-                    {isCustomer && credit > 0 ? (
+                    {isCustomers && credit > 0 ? (
                         <View style={[styles.creditPill, { backgroundColor: colors.surfaceSecondary }]}>
                             <Lucide name="gift" size={11} color={colors.textSecondary} />
                             <AppText
-                                label={`Credit ${formatCurrency(credit)}`}
+                                label={`Store credit ${formatCurrency(credit)}`}
                                 fontSize={11}
                                 color={colors.textSecondary}
                                 style={{ marginLeft: 4 }}
@@ -171,37 +175,43 @@ const OutstandingBalances = ({ navigation }) => {
                         label={formatCurrency(Number(item.balance_due) || 0)}
                         fontSize={15}
                         variant={1}
-                        color={config.THEME_COLOR}
+                        color={colors.text}
+                        style={{ fontVariant: ['tabular-nums'] }}
                     />
-                    <Lucide name="chevron-right" size={16} color={colors.textTertiary} style={{ marginTop: 4 }} />
+                    <Lucide name="chevron-right" size={16} color={colors.textTertiary} style={{ marginTop: 2 }} />
                 </View>
             </TouchableOpacity>
         );
     };
 
     const renderItem = ({ item }) => {
-        const isCustomer = party === 'customers';
-        const partyName = isCustomer ? item.customer : item.supplier;
+        const partyName = isCustomers ? item.customer : item.supplier;
+        const paid = Number(item.amount_paid) || 0;
+        const total = Number(item.total_amount ?? item.amount) || 0;
+        // When drilled into one party, don't repeat their name on every row.
+        const subtitle = drill
+            ? paid > 0
+                ? `Paid ${formatCurrency(paid)}${total > 0 ? ` of ${formatCurrency(total)}` : ''}`
+                : total > 0
+                  ? `Unpaid · ${formatCurrency(total)} total`
+                  : 'Nothing paid yet'
+            : `${partyName || '—'} · ${paid > 0 ? `paid ${formatCurrency(paid)}` : 'unpaid'}`;
         return (
             <TouchableOpacity
                 activeOpacity={0.75}
                 onPress={() => {
-                    if (isCustomer) {
+                    if (isCustomers) {
                         navigation.navigate('SaleDetails', { item, saleId: item.id });
                     } else {
                         navigation.navigate('PurchaseDetails', { item, purchaseId: item.id });
                     }
                 }}
-                style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                style={[styles.row, { borderBottomColor: colors.borderLight || colors.border }]}
             >
-                <View style={[styles.avatar, { backgroundColor: colors.primaryShade }]}>
-                    <Lucide
-                        name={isCustomer ? 'receipt' : 'truck'}
-                        size={18}
-                        color={config.THEME_COLOR}
-                    />
+                <View style={[styles.avatar, { backgroundColor: colors.surfaceSecondary }]}>
+                    <Lucide name={isCustomers ? 'receipt' : 'file-text'} size={16} color={colors.textSecondary} />
                 </View>
-                <View style={styles.cardBody}>
+                <View style={styles.rowBody}>
                     <AppText
                         label={`#${item.invoice_number || item.id}`}
                         fontSize={15}
@@ -210,7 +220,7 @@ const OutstandingBalances = ({ navigation }) => {
                         numberOfLines={1}
                     />
                     <AppText
-                        label={`${partyName || '—'} · paid ${formatCurrency(Number(item.amount_paid) || 0)}`}
+                        label={subtitle}
                         fontSize={12}
                         color={colors.textTertiary}
                         style={{ marginTop: 3 }}
@@ -222,9 +232,10 @@ const OutstandingBalances = ({ navigation }) => {
                         label={formatCurrency(Number(item.balance_due) || 0)}
                         fontSize={15}
                         variant={1}
-                        color={config.THEME_COLOR}
+                        color={colors.text}
+                        style={{ fontVariant: ['tabular-nums'] }}
                     />
-                    <Lucide name="chevron-right" size={16} color={colors.textTertiary} style={{ marginTop: 4 }} />
+                    <Lucide name="chevron-right" size={16} color={colors.textTertiary} style={{ marginTop: 2 }} />
                 </View>
             </TouchableOpacity>
         );
@@ -233,136 +244,141 @@ const OutstandingBalances = ({ navigation }) => {
     const showingGroups = mode === 'group' && !drill;
     const listData = showingGroups ? groups : items;
     const headerLabel = drill
-        ? party === 'customers'
+        ? isCustomers
             ? drill.customer_name
             : drill.supplier_name
         : 'Balances owed';
+
+    const heroEyebrow = isCustomers ? 'Customers owe you' : 'You owe suppliers';
+    const listTitle = drill
+        ? isCustomers
+            ? 'Open sales'
+            : 'Open purchases'
+        : showingGroups
+          ? isCustomers
+              ? 'By customer'
+              : 'By supplier'
+          : isCustomers
+            ? 'By sale'
+            : 'By purchase';
 
     return (
         <SafeAreaView edges={['bottom', 'left', 'right']} style={{ flex: 1, backgroundColor: colors.background }}>
             <ScreenHeader onPress={handleBack} label={headerLabel} />
 
             <View style={styles.content}>
-                <View style={[styles.hero, { backgroundColor: colors.primaryShade, borderColor: colors.border }]}>
-                    <View style={[styles.heroIconWrap, { backgroundColor: colors.surface }]}>
-                        <Lucide name="wallet" size={22} color={config.THEME_COLOR} />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                        <AppText label="Total outstanding" fontSize={12} color={colors.textSecondary} />
-                        <AppText
-                            label={formatCurrency(totalOutstanding)}
-                            fontSize={26}
-                            variant={1}
-                            color={config.THEME_COLOR}
-                            style={{ marginTop: 2 }}
-                        />
-                        <AppText
-                            label={
-                                drill
-                                    ? `${openCount} open for this ${party === 'customers' ? 'customer' : 'supplier'}`
-                                    : `${openCount} open · ${listData.length} listed`
-                            }
-                            fontSize={12}
-                            color={colors.textTertiary}
-                            style={{ marginTop: 4 }}
-                        />
+                {/* Amount-first summary */}
+                <View style={styles.hero}>
+                    <AppText label={heroEyebrow} fontSize={13} color={colors.textSecondary} />
+                    <AppText
+                        label={formatCurrency(totalOutstanding)}
+                        fontSize={34}
+                        variant={1}
+                        color={colors.text}
+                        style={{ marginTop: 4, fontVariant: ['tabular-nums'] }}
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.7}
+                    />
+                    <View style={styles.metaRow}>
+                        <View style={[styles.metaChip, { backgroundColor: colors.surfaceSecondary }]}>
+                            <Lucide name="layers" size={12} color={colors.textSecondary} />
+                            <AppText
+                                label={`${openCount} open`}
+                                fontSize={12}
+                                color={colors.textSecondary}
+                                style={{ marginLeft: 5 }}
+                            />
+                        </View>
+                        {!drill ? (
+                            <View style={[styles.metaChip, { backgroundColor: colors.surfaceSecondary }]}>
+                                <Lucide
+                                    name={isCustomers ? 'users' : 'truck'}
+                                    size={12}
+                                    color={colors.textSecondary}
+                                />
+                                <AppText
+                                    label={`${listData.length} ${showingGroups ? (isCustomers ? 'customers' : 'suppliers') : isCustomers ? 'sales' : 'purchases'}`}
+                                    fontSize={12}
+                                    color={colors.textSecondary}
+                                    style={{ marginLeft: 5 }}
+                                />
+                            </View>
+                        ) : null}
                     </View>
                 </View>
 
                 {!drill ? (
-                    <>
-                        <View style={[styles.segmentTrack, { backgroundColor: colors.surfaceSecondary }]}>
+                    <View style={styles.controls}>
+                        {/* Primary: who */}
+                        <View style={[styles.partyTrack, { backgroundColor: colors.surfaceSecondary }]}>
                             {[
-                                { key: 'customers', label: 'Customers', icon: 'users' },
-                                { key: 'suppliers', label: 'Suppliers', icon: 'truck' },
+                                { key: 'customers', label: 'Customers' },
+                                { key: 'suppliers', label: 'Suppliers' },
                             ].map((seg) => {
                                 const active = party === seg.key;
                                 return (
                                     <TouchableOpacity
                                         key={seg.key}
-                                        activeOpacity={0.75}
+                                        activeOpacity={0.8}
                                         onPress={() => switchParty(seg.key)}
                                         style={[
-                                            styles.segmentBtn,
-                                            active && {
-                                                backgroundColor: colors.surface,
-                                                shadowColor: '#000',
-                                                shadowOpacity: 0.06,
-                                                shadowRadius: 4,
-                                                shadowOffset: { width: 0, height: 1 },
-                                                elevation: 1,
-                                            },
+                                            styles.partyBtn,
+                                            active && { backgroundColor: colors.surface },
                                         ]}
                                     >
-                                        <Lucide
-                                            name={seg.icon}
-                                            size={14}
-                                            color={active ? config.THEME_COLOR : colors.textTertiary}
-                                        />
                                         <AppText
                                             label={seg.label}
-                                            fontSize={13}
-                                            variant={active ? 1 : 2}
-                                            color={active ? colors.text : colors.textSecondary}
-                                            style={{ marginLeft: 6 }}
+                                            fontSize={14}
+                                            variant={1}
+                                            color={active ? colors.text : colors.textTertiary}
                                         />
                                     </TouchableOpacity>
                                 );
                             })}
                         </View>
 
-                        <View style={[styles.segmentTrack, { backgroundColor: colors.surfaceSecondary }]}>
+                        {/* Secondary: how to browse — text tabs, not a second fat segment */}
+                        <View style={styles.viewTabs}>
                             {[
                                 {
                                     key: 'group',
-                                    label: party === 'customers' ? 'By customer' : 'By supplier',
-                                    icon: 'users',
+                                    label: isCustomers ? 'People' : 'Vendors',
                                 },
                                 {
                                     key: 'detail',
-                                    label: party === 'customers' ? 'By sale' : 'By purchase',
-                                    icon: 'receipt',
+                                    label: isCustomers ? 'Sales' : 'Purchases',
                                 },
-                            ].map((seg) => {
-                                const active = mode === seg.key;
+                            ].map((tab) => {
+                                const active = mode === tab.key;
                                 return (
                                     <TouchableOpacity
-                                        key={seg.key}
-                                        activeOpacity={0.75}
-                                        onPress={() => {
-                                            setMode(seg.key);
-                                            setDrill(null);
-                                            setLoading(true);
-                                        }}
-                                        style={[
-                                            styles.segmentBtn,
-                                            active && {
-                                                backgroundColor: colors.surface,
-                                                shadowColor: '#000',
-                                                shadowOpacity: 0.06,
-                                                shadowRadius: 4,
-                                                shadowOffset: { width: 0, height: 1 },
-                                                elevation: 1,
-                                            },
-                                        ]}
+                                        key={tab.key}
+                                        activeOpacity={0.7}
+                                        onPress={() => setViewMode(tab.key)}
+                                        style={styles.viewTab}
                                     >
-                                        <Lucide
-                                            name={seg.icon}
-                                            size={14}
-                                            color={active ? config.THEME_COLOR : colors.textTertiary}
-                                        />
                                         <AppText
-                                            label={seg.label}
+                                            label={tab.label}
                                             fontSize={13}
                                             variant={active ? 1 : 2}
-                                            color={active ? colors.text : colors.textSecondary}
-                                            style={{ marginLeft: 6 }}
+                                            color={active ? config.THEME_COLOR : colors.textTertiary}
+                                        />
+                                        <View
+                                            style={[
+                                                styles.viewTabUnderline,
+                                                {
+                                                    backgroundColor: active
+                                                        ? config.THEME_COLOR
+                                                        : 'transparent',
+                                                },
+                                            ]}
                                         />
                                     </TouchableOpacity>
                                 );
                             })}
                         </View>
-                    </>
+                    </View>
                 ) : (
                     <TouchableOpacity
                         activeOpacity={0.7}
@@ -371,17 +387,25 @@ const OutstandingBalances = ({ navigation }) => {
                             setMode('group');
                             setLoading(true);
                         }}
-                        style={styles.backToCustomers}
+                        style={styles.drillBack}
                     >
                         <Lucide name="arrow-left" size={14} color={config.THEME_COLOR} />
                         <AppText
-                            label={party === 'customers' ? 'All customers' : 'All suppliers'}
+                            label={isCustomers ? 'All customers' : 'All suppliers'}
                             fontSize={13}
+                            variant={1}
                             color={config.THEME_COLOR}
                             style={{ marginLeft: 6 }}
                         />
                     </TouchableOpacity>
                 )}
+
+                <AppText
+                    label={listTitle}
+                    fontSize={12}
+                    color={colors.textTertiary}
+                    style={styles.listLabel}
+                />
 
                 {loading ? (
                     <View style={styles.center}>
@@ -389,45 +413,49 @@ const OutstandingBalances = ({ navigation }) => {
                     </View>
                 ) : (
                     <FlatList
+                        style={[
+                            styles.listPanel,
+                            { backgroundColor: colors.surface, borderColor: colors.border },
+                        ]}
                         data={listData}
                         keyExtractor={(item) =>
                             String(item.customer_id || item.supplier_id || item.id)
                         }
                         renderItem={showingGroups ? renderGroup : renderItem}
-                        contentContainerStyle={{ paddingBottom: 40, flexGrow: 1 }}
-                        refreshControl={
-                            <RefreshControl
-                                refreshing={refreshing}
-                                onRefresh={onRefresh}
-                                tintColor={config.THEME_COLOR}
-                            />
-                        }
+                        contentContainerStyle={{ flexGrow: 1, paddingBottom: 8 }}
+                        refreshing={refreshing}
+                        onRefresh={onRefresh}
                         ListEmptyComponent={
-                            <View style={styles.center}>
+                            <View style={styles.empty}>
                                 <View
                                     style={[
                                         styles.emptyIcon,
-                                        { backgroundColor: colors.surfaceSecondary },
+                                        { backgroundColor: `${config.THEME_COLOR}12` },
                                     ]}
                                 >
-                                    <Lucide name="circle-check" size={32} color={colors.textTertiary} />
+                                    <Lucide name="wallet" size={28} color={config.THEME_COLOR} />
                                 </View>
                                 <AppText
-                                    label="No outstanding balances"
-                                    fontSize={15}
+                                    label="You're all caught up"
+                                    fontSize={17}
                                     variant={1}
                                     color={colors.text}
-                                    style={{ marginTop: 12 }}
+                                    style={{ marginTop: 14 }}
                                 />
                                 <AppText
                                     label={
-                                        party === 'customers'
-                                            ? 'Credit and partial sales will show here'
-                                            : 'Unpaid and partial purchases will show here'
+                                        isCustomers
+                                            ? 'Credit and partial sales will appear here when customers still owe a balance.'
+                                            : 'Unpaid and partial purchases will appear here when you still owe suppliers.'
                                     }
                                     fontSize={13}
                                     color={colors.textTertiary}
-                                    style={{ marginTop: 4, textAlign: 'center' }}
+                                    style={{
+                                        marginTop: 6,
+                                        textAlign: 'center',
+                                        lineHeight: 19,
+                                        maxWidth: 280,
+                                    }}
                                 />
                             </View>
                         }
@@ -441,63 +469,91 @@ const OutstandingBalances = ({ navigation }) => {
 const styles = StyleSheet.create({
     content: {
         flex: 1,
-        paddingHorizontal: 14,
-        paddingTop: 8,
+        paddingHorizontal: 16,
+        paddingTop: 4,
     },
     hero: {
+        paddingTop: 8,
+        paddingBottom: 18,
+    },
+    metaRow: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 8,
+        marginTop: 12,
+    },
+    metaChip: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 14,
-        padding: 16,
-        borderRadius: 14,
-        borderWidth: StyleSheet.hairlineWidth,
-        marginBottom: 14,
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+        borderRadius: 8,
     },
-    heroIconWrap: {
-        width: 48,
-        height: 48,
-        borderRadius: 14,
-        alignItems: 'center',
-        justifyContent: 'center',
+    controls: {
+        marginBottom: 4,
     },
-    segmentTrack: {
+    partyTrack: {
         flexDirection: 'row',
         borderRadius: 12,
-        padding: 4,
-        marginBottom: 10,
-        gap: 4,
+        padding: 3,
+        gap: 3,
     },
-    segmentBtn: {
+    partyBtn: {
         flex: 1,
-        flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        paddingVertical: 10,
+        paddingVertical: 11,
         borderRadius: 10,
     },
-    backToCustomers: {
+    viewTabs: {
         flexDirection: 'row',
-        alignItems: 'center',
-        marginBottom: 12,
-        paddingVertical: 4,
+        gap: 20,
+        marginTop: 14,
+        marginBottom: 2,
+        paddingHorizontal: 2,
     },
-    card: {
+    viewTab: {
+        paddingBottom: 8,
+    },
+    viewTabUnderline: {
+        height: 2,
+        borderRadius: 1,
+        marginTop: 6,
+    },
+    drillBack: {
         flexDirection: 'row',
         alignItems: 'center',
-        padding: 14,
-        borderRadius: 12,
+        paddingVertical: 8,
+        marginBottom: 4,
+    },
+    listLabel: {
+        marginTop: 10,
+        marginBottom: 8,
+        textTransform: 'uppercase',
+        letterSpacing: 0.6,
+    },
+    listPanel: {
+        flex: 1,
+        borderRadius: 14,
         borderWidth: StyleSheet.hairlineWidth,
-        marginBottom: 10,
+        marginBottom: 12,
+    },
+    row: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 14,
+        paddingVertical: 14,
+        borderBottomWidth: StyleSheet.hairlineWidth,
         gap: 12,
     },
     avatar: {
-        width: 44,
-        height: 44,
-        borderRadius: 12,
+        width: 40,
+        height: 40,
+        borderRadius: 20,
         alignItems: 'center',
         justifyContent: 'center',
     },
-    cardBody: {
+    rowBody: {
         flex: 1,
         minWidth: 0,
     },
@@ -513,10 +569,17 @@ const styles = StyleSheet.create({
         paddingVertical: 3,
         borderRadius: 6,
     },
+    empty: {
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingHorizontal: 28,
+        paddingVertical: 56,
+    },
     emptyIcon: {
         width: 64,
         height: 64,
-        borderRadius: 32,
+        borderRadius: 20,
         alignItems: 'center',
         justifyContent: 'center',
     },
@@ -525,7 +588,6 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
         paddingTop: 48,
-        paddingHorizontal: 24,
     },
 });
 

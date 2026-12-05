@@ -18,6 +18,7 @@ import { normalizeBulkDiscount, DEFAULT_BULK_DISCOUNT } from '../../utils/bulkDi
 import { normalizeFeePayer } from '../../utils/momoFeePayer';
 import AppAlert from '../../utils/appAlert';
 import TourAnchor from '../../features/tour/TourAnchor';
+import { formatPhone } from '../../utils/format';
 
 const { width } = Dimensions.get('screen');
 const SUPPORT_EMAIL = 'hello@shopynn.app';
@@ -59,6 +60,8 @@ const CompanyProfile = ({ navigation }) => {
     const [bulkEnabled, setBulkEnabled] = useState(DEFAULT_BULK_DISCOUNT.enabled);
     const [bulkThreshold, setBulkThreshold] = useState(String(DEFAULT_BULK_DISCOUNT.quantity_threshold));
     const [momoFeePayer, setMomoFeePayer] = useState('customer');
+    /** Snapshot after load — used to enable Save only when something changed. */
+    const [savedSnapshot, setSavedSnapshot] = useState(null);
     const currentUser = useSelector(({ user }) => user);
 
     const industryOptions = useMemo(
@@ -157,10 +160,50 @@ const CompanyProfile = ({ navigation }) => {
             const bulk = normalizeBulkDiscount(c?.settings?.bulk_discount);
             setBulkEnabled(bulk.enabled);
             setBulkThreshold(String(bulk.quantity_threshold));
-            setMomoFeePayer(normalizeFeePayer(c?.settings?.momo_fee_payer));
+            const feePayer = normalizeFeePayer(c?.settings?.momo_fee_payer);
+            setMomoFeePayer(feePayer);
+            setSavedSnapshot({
+                companyName: name,
+                organization: (c?.organization || name || '').trim(),
+                companyPhone: c?.phone || appSettings.companyPhone || '',
+                companyEmail: c?.email || appSettings.companyEmail || '',
+                companyAddress: c?.address || appSettings.companyAddress || '',
+                serverLogoKey: c?.logo ?? null,
+                bulkEnabled: bulk.enabled,
+                bulkThreshold: String(bulk.quantity_threshold),
+                momoFeePayer: feePayer,
+            });
         },
         [appSettings, syncIndustryFromCompany],
     );
+
+    const hasChanges = useMemo(() => {
+        if (localLogoAsset?.uri) return true;
+        if (!savedSnapshot) return false;
+        if (!identityLocked) {
+            if ((companyName || '').trim() !== (savedSnapshot.companyName || '').trim()) return true;
+            if ((organization || '').trim() !== (savedSnapshot.organization || '').trim()) return true;
+            if ((companyPhone || '').trim() !== (savedSnapshot.companyPhone || '').trim()) return true;
+            if ((companyEmail || '').trim() !== (savedSnapshot.companyEmail || '').trim()) return true;
+            if ((companyAddress || '').trim() !== (savedSnapshot.companyAddress || '').trim()) return true;
+        }
+        if (Boolean(bulkEnabled) !== Boolean(savedSnapshot.bulkEnabled)) return true;
+        if (String(bulkThreshold || '') !== String(savedSnapshot.bulkThreshold || '')) return true;
+        if (String(momoFeePayer || '') !== String(savedSnapshot.momoFeePayer || '')) return true;
+        return false;
+    }, [
+        localLogoAsset,
+        savedSnapshot,
+        identityLocked,
+        companyName,
+        organization,
+        companyPhone,
+        companyEmail,
+        companyAddress,
+        bulkEnabled,
+        bulkThreshold,
+        momoFeePayer,
+    ]);
 
     const load = useCallback(async () => {
         setLoading(true);
@@ -357,6 +400,17 @@ const CompanyProfile = ({ navigation }) => {
                     },
                 },
             });
+            setSavedSnapshot({
+                companyName: nextName,
+                organization: nextOrg,
+                companyPhone: nextPhone,
+                companyEmail: nextEmail,
+                companyAddress: nextAddress,
+                serverLogoKey: nextLogo,
+                bulkEnabled: bulk.enabled,
+                bulkThreshold: String(bulk.quantity_threshold),
+                momoFeePayer: nextSettings?.momo_fee_payer || momoFeePayer,
+            });
             AppAlert.alert('Saved', identityLocked ? 'Preferences updated.' : 'Company profile was updated.');
         } catch (err) {
             const msg = err?.response?.data?.message || err?.message || 'Could not save company profile.';
@@ -398,14 +452,14 @@ const CompanyProfile = ({ navigation }) => {
                     <TouchableOpacity
                         activeOpacity={0.7}
                         onPress={handleSave}
-                        disabled={saving}
+                        disabled={saving || !hasChanges}
                         style={{
                             paddingHorizontal: 14,
                             paddingVertical: 8,
                             marginRight: 8,
                             borderRadius: 999,
                             backgroundColor: config.THEME_COLOR,
-                            opacity: saving ? 0.6 : 1,
+                            opacity: saving || !hasChanges ? 0.45 : 1,
                             flexDirection: 'row',
                             alignItems: 'center',
                         }}>
@@ -415,7 +469,11 @@ const CompanyProfile = ({ navigation }) => {
                                 <AppText label="Saving…" variant={1} color={colors.textInverse} />
                             </>
                         ) : (
-                            <AppText label="Save" variant={1} color={colors.textInverse} />
+                            <AppText
+                                label={identityLocked ? 'Save prefs' : 'Save'}
+                                variant={1}
+                                color={colors.textInverse}
+                            />
                         )}
                     </TouchableOpacity>
                 </ScreenHeader>
@@ -474,11 +532,16 @@ const CompanyProfile = ({ navigation }) => {
                     <Lucide name="camera" color={colors.text} size={15} />
                 </TouchableOpacity>
                 <AppText label={companyName || 'Company name'} variant={1} style={{ marginTop: 10, textAlign: 'center', fontSize: 22 }} color={colors.text} />
-                <AppText
-                    label={organization ? `[${organization}]` : ''}
-                    style={{ textAlign: 'center', paddingBottom: 10, minHeight: 20 }}
-                    color={colors.textSecondary}
-                />
+                {organization &&
+                organization.trim().toLowerCase() !== String(companyName || '').trim().toLowerCase() ? (
+                    <AppText
+                        label={organization}
+                        style={{ textAlign: 'center', paddingBottom: 10 }}
+                        color={colors.textSecondary}
+                    />
+                ) : (
+                    <View style={{ paddingBottom: 10 }} />
+                )}
                 <ScrollView style={{ flex: 1, paddingHorizontal: 20 }} keyboardShouldPersistTaps="handled">
                     {identityLocked ? (
                         <TouchableOpacity
@@ -589,7 +652,11 @@ const CompanyProfile = ({ navigation }) => {
                                 <AppText label="Phone" fontSize={12} color={colors.textSecondary} style={{ marginBottom: 6 }} />
                                 <View style={inputWrapStyle}>
                                     <TextInput
-                                        value={companyPhone}
+                                        value={
+                                            identityLocked
+                                                ? formatPhone(companyPhone) || companyPhone
+                                                : companyPhone
+                                        }
                                         onChangeText={setCompanyPhone}
                                         editable={!identityLocked}
                                         placeholder="Phone"

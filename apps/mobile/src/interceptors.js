@@ -235,9 +235,32 @@ axios.interceptors.response.use(
                     [{ text: 'OK', style: 'cancel' }],
                 );
             }
+        } else if (status === 403 && !isAuthEndpoint && responseCode === 'DEMO_ACTION_BLOCKED') {
+            if (!originalRequest?.skipErrorAlert) {
+                AppAlert.alert(
+                    'Demo only',
+                    extractServerErrorMessage(error) ||
+                        'This action is disabled in the live demo.',
+                    [{ text: 'OK', style: 'cancel' }],
+                );
+            }
+        } else if (status === 403 && !isAuthEndpoint && responseCode === 'DEMO_MONEY_BLOCKED') {
+            if (!originalRequest?.skipErrorAlert) {
+                AppAlert.alert(
+                    'Demo only',
+                    extractServerErrorMessage(error) ||
+                        'Payments are disabled in the live demo.',
+                    [{ text: 'OK', style: 'cancel' }],
+                );
+            }
         } else if (status === 403 && !isAuthEndpoint) {
             if (!originalRequest?.skipErrorAlert) {
-                showSessionExpired();
+                // Unknown 403s are often permission/policy — not always an expired session.
+                AppAlert.alert(
+                    'Not allowed',
+                    extractServerErrorMessage(error) || 'You cannot do that right now.',
+                    [{ text: 'OK', style: 'cancel' }],
+                );
             }
         } else if (status >= 500 && originalRequest?.method?.toLowerCase() === 'get') {
             const retries = originalRequest._retryCount ?? 0;

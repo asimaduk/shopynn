@@ -33,8 +33,14 @@ export function mapProfitLoss(data: any): { cards: ReportCard[]; rows: ReportRow
 	};
 }
 
-export function mapCashbook(data: any): { cards: ReportCard[]; rows: ReportRow[]; wallets: any[] } {
-	if (!data) return { cards: [], rows: [], wallets: [] };
+export function mapCashbook(data: any): {
+	cards: ReportCard[];
+	rows: ReportRow[];
+	wallets: any[];
+	recordsTotal: number;
+	hasMore: boolean;
+} {
+	if (!data) return { cards: [], rows: [], wallets: [], recordsTotal: 0, hasMore: false };
 	const records = Array.isArray(data.records) ? data.records : [];
 	const wallets = Array.isArray(data.wallets) ? data.wallets : [];
 	return {
@@ -52,7 +58,9 @@ export function mapCashbook(data: any): { cards: ReportCard[]; rows: ReportRow[]
 			Reference: r.reference || '—',
 			Note: r.note || '—'
 		})),
-		wallets
+		wallets,
+		recordsTotal: Number(data.records_total ?? records.length) || 0,
+		hasMore: !!data.has_more
 	};
 }
 
@@ -95,13 +103,20 @@ export function mapSalesSummary(data: any): { cards: ReportCard[]; rows: ReportR
 	};
 }
 
-export function mapTopProducts(data: any): { cards: ReportCard[]; rows: ReportRow[] } {
+export function mapTopProducts(
+	data: any,
+	sortBy: 'revenue' | 'units' = 'revenue'
+): { cards: ReportCard[]; rows: ReportRow[] } {
 	const list = Array.isArray(data) ? data : [];
 	const first = list[0];
 	return {
 		cards: first
 			? [
-					{ label: 'Best seller', value: String(first.product_name ?? '—'), color: '#10b981' },
+					{
+						label: sortBy === 'units' ? 'Top by units' : 'Best seller',
+						value: String(first.product_name ?? '—'),
+						color: '#10b981'
+					},
 					{ label: 'Units sold', value: formatQty(first.units_sold ?? 0), color: '#6366f1' },
 					{ label: 'Revenue', value: formatCurrency(first.total_revenue), color: '#f59e0b' }
 				]

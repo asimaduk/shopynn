@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
@@ -47,7 +47,8 @@ import {
 	useGetStockSummaryQuery,
 	useGetTopProductsQuery,
 	useGetTransfersSummaryQuery,
-	useGetUsersSummaryQuery
+	useGetUsersSummaryQuery,
+	useLazyGetCashbookQuery
 } from './ReportsApi';
 import { DATE_PRESET_OPTIONS, DatePresetId, getApiDateRange } from './reportDateRange';
 import { getReportAccentColor } from './reportSections';
@@ -75,8 +76,18 @@ type ReportDetailViewProps = {
 
 function useReportRows(
 	reportId: string,
-	dateArg: { startDate: string; endDate: string } | undefined
-): { cards: ReportCard[]; rows: ReportRow[]; wallets: any[]; loading: boolean; isError: boolean } {
+	dateArg: { startDate: string; endDate: string } | undefined,
+	topSortBy: 'revenue' | 'units' = 'revenue',
+	cashbookLimit = 100
+): {
+	cards: ReportCard[];
+	rows: ReportRow[];
+	wallets: any[];
+	recordsTotal: number;
+	hasMore: boolean;
+	loading: boolean;
+	isError: boolean;
+} {
 	const skipPl = reportId !== 'profit-loss';
 	const skipCash = reportId !== 'cashbook';
 	const skipStock = reportId !== 'stock-summary';
@@ -89,11 +100,32 @@ function useReportRows(
 	const skipAdj = reportId !== 'adjustments';
 	const skipAudit = reportId !== 'audit-trail';
 
+	const topArg = useMemo(
+		() => ({
+			...(dateArg || {}),
+			sort_by: topSortBy,
+			limit: 20
+		}),
+		[dateArg, topSortBy]
+	);
+
+	const cashArg = useMemo(
+		() => ({
+			...(dateArg || {}),
+			limit: cashbookLimit,
+			offset: 0
+		}),
+		[dateArg, cashbookLimit]
+	);
+
 	const pl = useGetProfitAndLossQuery(dateArg, { skip: skipPl });
-	const cash = useGetCashbookQuery(dateArg, { skip: skipCash });
+	const cash = useGetCashbookQuery(cashArg, {
+		skip: skipCash,
+		placeholderData: (previousData) => previousData
+	});
 	const stock = useGetStockSummaryQuery(undefined, { skip: skipStock });
 	const sales = useGetSalesSummaryQuery(dateArg, { skip: skipSales });
-	const top = useGetTopProductsQuery(dateArg, { skip: skipTop });
+	const top = useGetTopProductsQuery(topArg, { skip: skipTop });
 	const cust = useGetCustomersReportQuery(dateArg, { skip: skipCust });
 	const staff = useGetUsersSummaryQuery(dateArg, { skip: skipStaff });
 	const pur = useGetPurchasesSuppliersSummaryQuery(dateArg, { skip: skipPur });
@@ -101,12 +133,14 @@ function useReportRows(
 	const adj = useGetAdjustmentsSummaryQuery(dateArg, { skip: skipAdj });
 	const audit = useGetAuditLogsForRangeQuery(dateArg, { skip: skipAudit });
 
+	const emptyMeta = { wallets: [] as any[], recordsTotal: 0, hasMore: false };
+
 	return useMemo(() => {
 		switch (reportId) {
 			case 'profit-loss':
 				return {
 					...mapProfitLoss(pl.data),
-					wallets: [],
+					...emptyMeta,
 					loading: pl.isLoading || pl.isFetching,
 					isError: pl.isError
 				};
@@ -114,75 +148,75 @@ function useReportRows(
 				const mapped = mapCashbook(cash.data);
 				return {
 					...mapped,
-					loading: cash.isLoading || cash.isFetching,
+					loading: cash.isLoading && !cash.data,
 					isError: cash.isError
 				};
 			}
 			case 'stock-summary':
 				return {
 					...mapStockSummary(stock.data),
-					wallets: [],
+					...emptyMeta,
 					loading: stock.isLoading || stock.isFetching,
 					isError: stock.isError
 				};
 			case 'sales-summary':
 				return {
 					...mapSalesSummary(sales.data),
-					wallets: [],
+					...emptyMeta,
 					loading: sales.isLoading || sales.isFetching,
 					isError: sales.isError
 				};
 			case 'top-products':
 				return {
-					...mapTopProducts(top.data),
-					wallets: [],
+					...mapTopProducts(top.data, topSortBy),
+					...emptyMeta,
 					loading: top.isLoading || top.isFetching,
 					isError: top.isError
 				};
 			case 'sales-by-customer':
 				return {
 					...mapCustomersReport(cust.data),
-					wallets: [],
+					...emptyMeta,
 					loading: cust.isLoading || cust.isFetching,
 					isError: cust.isError
 				};
 			case 'sales-by-staff':
 				return {
 					...mapStaffReport(staff.data),
-					wallets: [],
+					...emptyMeta,
 					loading: staff.isLoading || staff.isFetching,
 					isError: staff.isError
 				};
 			case 'purchase-summary':
 				return {
 					...mapPurchasesSuppliers(pur.data),
-					wallets: [],
+					...emptyMeta,
 					loading: pur.isLoading || pur.isFetching,
 					isError: pur.isError
 				};
 			case 'transfers':
 				return {
 					...mapTransfers(tr.data),
-					wallets: [],
+					...emptyMeta,
 					loading: tr.isLoading || tr.isFetching,
 					isError: tr.isError
 				};
 			case 'adjustments':
 				return {
 					...mapAdjustments(adj.data),
-					wallets: [],
+					...emptyMeta,
 					loading: adj.isLoading || adj.isFetching,
 					isError: adj.isError
 				};
 			case 'audit-trail':
 				return {
 					...mapAuditLogs(audit.data),
-					wallets: [],
+					...emptyMeta,
 					loading: audit.isLoading || audit.isFetching,
 					isError: audit.isError
 				};
 			default:
-				return { cards: [], rows: [], wallets: [], loading: false, isError: false };
+				return { cards: [], rows: [], ...emptyMeta, loading: false, isError: false };
 		}
 	}, [
 		reportId,
@@ -206,6 +240,7 @@ function useReportRows(
 		top.isLoading,
 		top.isFetching,
 		top.isError,
+		topSortBy,
 		cust.data,
 		cust.isLoading,
 		cust.isFetching,
@@ -266,7 +301,10 @@ export default function ReportDetailView(props: ReportDetailViewProps) {
 	const [entryAmount, setEntryAmount] = useState('');
 	const [entryDate, setEntryDate] = useState('');
 	const [entryNote, setEntryNote] = useState('');
+	const [topSortBy, setTopSortBy] = useState<'revenue' | 'units'>('revenue');
+	const [cashbookLimit, setCashbookLimit] = useState(100);
 	const [createEntry, { isLoading: savingEntry }] = useCreateCashbookEntryMutation();
+	const [fetchCashbookExport] = useLazyGetCashbookQuery();
 	const canAddCashbook = hasPermissionCodes(user, 'expenses.create');
 
 	const dateArg = useMemo(() => {
@@ -278,20 +316,28 @@ export default function ReportDetailView(props: ReportDetailViewProps) {
 		return getApiDateRange(preset);
 	}, [reportId, preset, customStart, customEnd]);
 
-	const { cards, rows, wallets, loading, isError } = useReportRows(reportId, dateArg);
+	const dateArgKey = dateArg ? `${dateArg.startDate}|${dateArg.endDate}` : 'all';
+	useEffect(() => {
+		setCashbookLimit(100);
+	}, [dateArgKey, reportId]);
+
+	const { cards, rows, wallets, recordsTotal, hasMore, loading, isError } = useReportRows(
+		reportId,
+		dateArg,
+		topSortBy,
+		cashbookLimit
+	);
 
 	const tableColumns = useMemo(() => {
 		if (!rows.length) return [] as string[];
 		return Object.keys(rows[0] as object);
 	}, [rows]);
 
-	const handleExportCsv = () => {
-		if (!rows.length || !tableColumns.length) return;
+	const downloadCsv = (exportRows: ReportRow[], columns: string[]) => {
+		if (!exportRows.length || !columns.length) return;
 		const esc = (v: string) => `"${String(v).replace(/"/g, '""')}"`;
-		const header = tableColumns.map(esc).join(',');
-		const lines = rows.map((row) =>
-			tableColumns.map((c) => esc(String(row[c] ?? ''))).join(',')
-		);
+		const header = columns.map(esc).join(',');
+		const lines = exportRows.map((row) => columns.map((c) => esc(String(row[c] ?? ''))).join(','));
 		const blob = new Blob([[header, ...lines].join('\n')], { type: 'text/csv;charset=utf-8' });
 		const url = URL.createObjectURL(blob);
 		const a = document.createElement('a');
@@ -299,6 +345,26 @@ export default function ReportDetailView(props: ReportDetailViewProps) {
 		a.download = `${reportId}-report.csv`;
 		a.click();
 		URL.revokeObjectURL(url);
+	};
+
+	const handleExportCsv = async () => {
+		if (reportId === 'cashbook') {
+			try {
+				const data = await fetchCashbookExport({
+					...(dateArg || {}),
+					limit: 5000,
+					offset: 0,
+					export: 1
+				}).unwrap();
+				const mapped = mapCashbook(data);
+				const cols = mapped.rows.length ? Object.keys(mapped.rows[0] as object) : tableColumns;
+				downloadCsv(mapped.rows, cols);
+			} catch {
+				/* keep silent; toast may surface */
+			}
+			return;
+		}
+		downloadCsv(rows, tableColumns);
 	};
 
 	const perm =
@@ -407,8 +473,10 @@ export default function ReportDetailView(props: ReportDetailViewProps) {
 							variant="outlined"
 							color="inherit"
 							size="medium"
-							disabled={!rows.length}
-							onClick={handleExportCsv}
+							disabled={reportId === 'cashbook' ? recordsTotal === 0 && !rows.length : !rows.length}
+							onClick={() => {
+								void handleExportCsv();
+							}}
 							startIcon={<FuseSvgIcon size={18}>heroicons-outline:arrow-down-tray</FuseSvgIcon>}
 							sx={{ textTransform: 'none', fontWeight: 600 }}
 						>
@@ -470,6 +538,32 @@ export default function ReportDetailView(props: ReportDetailViewProps) {
 						)}
 					</Box>
 				)}
+
+				{reportId === 'top-products' ? (
+					<Box className="mb-5">
+						<ToggleButtonGroup
+							size="small"
+							exclusive
+							value={topSortBy}
+							onChange={(_e, next: 'revenue' | 'units' | null) => {
+								if (next) setTopSortBy(next);
+							}}
+							sx={{
+								'& .MuiToggleButton-root': {
+									textTransform: 'none',
+									px: 1.5,
+									py: 0.5,
+									fontSize: '0.8125rem',
+									fontWeight: 600,
+									borderColor: theme.palette.divider
+								}
+							}}
+						>
+							<ToggleButton value="revenue">By sales</ToggleButton>
+							<ToggleButton value="units">By units</ToggleButton>
+						</ToggleButtonGroup>
+					</Box>
+				) : null}
 
 				<Dialog
 					open={customOpen}
@@ -624,7 +718,9 @@ export default function ReportDetailView(props: ReportDetailViewProps) {
 									Results
 								</Typography>
 								<Typography variant="caption" className="text-secondary tabular-nums">
-									{rows.length} row{rows.length === 1 ? '' : 's'}
+									{reportId === 'cashbook' && recordsTotal > 0
+										? `Showing ${rows.length} of ${recordsTotal}`
+										: `${rows.length} row${rows.length === 1 ? '' : 's'}`}
 								</Typography>
 							</Box>
 							<Divider />
@@ -641,52 +737,75 @@ export default function ReportDetailView(props: ReportDetailViewProps) {
 									</Typography>
 								</Box>
 							) : (
-								<TableContainer sx={{ maxHeight: { xs: 'none', md: 560 } }}>
-									<Table size="small" stickyHeader>
-										<TableHead>
-											<TableRow>
-												{tableColumns.map((col) => (
-													<TableCell
-														key={col}
-														sx={{
-															fontWeight: 700,
-															fontSize: '0.7rem',
-															textTransform: 'uppercase',
-															letterSpacing: '0.05em',
-															bgcolor: theme.palette.background.paper,
-															borderBottom: `1px solid ${theme.palette.divider}`,
-															py: 1
-														}}
-													>
-														{col}
-													</TableCell>
-												))}
-											</TableRow>
-										</TableHead>
-										<TableBody>
-											{rows.map((row, idx) => (
-												<TableRow
-													key={idx}
-													hover
-													sx={{
-														'&:nth-of-type(even)': {
-															bgcolor: alpha(
-																theme.palette.action.hover,
-																theme.palette.mode === 'dark' ? 0.04 : 0.4
-															)
-														}
-													}}
-												>
+								<>
+									<TableContainer sx={{ maxHeight: { xs: 'none', md: 560 } }}>
+										<Table size="small" stickyHeader>
+											<TableHead>
+												<TableRow>
 													{tableColumns.map((col) => (
-														<TableCell key={col} sx={{ py: 1.25, fontSize: '0.8125rem' }}>
-															{String(row[col] ?? '')}
+														<TableCell
+															key={col}
+															sx={{
+																fontWeight: 700,
+																fontSize: '0.7rem',
+																textTransform: 'uppercase',
+																letterSpacing: '0.05em',
+																bgcolor: theme.palette.background.paper,
+																borderBottom: `1px solid ${theme.palette.divider}`,
+																py: 1
+															}}
+														>
+															{col}
 														</TableCell>
 													))}
 												</TableRow>
-											))}
-										</TableBody>
-									</Table>
-								</TableContainer>
+											</TableHead>
+											<TableBody>
+												{rows.map((row, idx) => (
+													<TableRow
+														key={idx}
+														hover
+														sx={{
+															'&:nth-of-type(even)': {
+																bgcolor: alpha(
+																	theme.palette.action.hover,
+																	theme.palette.mode === 'dark' ? 0.04 : 0.4
+																)
+															}
+														}}
+													>
+														{tableColumns.map((col) => (
+															<TableCell key={col} sx={{ py: 1.25, fontSize: '0.8125rem' }}>
+																{String(row[col] ?? '')}
+															</TableCell>
+														))}
+													</TableRow>
+												))}
+											</TableBody>
+										</Table>
+									</TableContainer>
+									{reportId === 'cashbook' && hasMore && cashbookLimit < 200 ? (
+										<Box className="px-3 sm:px-4 py-3 flex justify-center border-t" sx={{ borderColor: 'divider' }}>
+											<Button
+												variant="outlined"
+												color="inherit"
+												size="small"
+												disabled={loading}
+												onClick={() => setCashbookLimit((n) => Math.min(n + 100, 200))}
+												sx={{ textTransform: 'none', fontWeight: 600 }}
+											>
+												Load more
+											</Button>
+										</Box>
+									) : null}
+									{reportId === 'cashbook' && hasMore && cashbookLimit >= 200 ? (
+										<Box className="px-3 sm:px-4 py-3 text-center border-t" sx={{ borderColor: 'divider' }}>
+											<Typography variant="caption" className="text-secondary">
+												Showing first 200 movements. Export CSV for the full list.
+											</Typography>
+										</Box>
+									) : null}
+								</>
 							)}
 						</Paper>
 					</>

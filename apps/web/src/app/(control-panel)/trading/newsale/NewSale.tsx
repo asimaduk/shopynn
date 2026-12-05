@@ -24,7 +24,13 @@ import { useThemeMediaQuery } from '@fuse/hooks';
 import SelectHeldSale from './SelectHeldSale';
 import ConfirmDialog from './ConfirmDialog';
 import StockNoticeDialog from './StockNoticeDialog';
-import PosProductTile from '../PosProductTile';
+import PosProductTile, { PosProductListRow } from '../PosProductTile';
+import PosCatalogViewToggle from '../PosCatalogViewToggle';
+import PosCatalogSortButton, {
+	sortPosCatalogProducts,
+	type PosCatalogSortMode
+} from '../PosCatalogSortButton';
+import { usePosCatalogViewMode } from '../usePosCatalogViewMode';
 import PaymentDialog, { type PosCartSnapshot } from './PaymentDialog';
 import A4ReceiptPreviewDialog, { type A4SaleReceiptPayload } from './A4ReceiptPreviewDialog';
 import SaleInvoiceDialog from '../sales/SaleInvoiceDialog';
@@ -158,6 +164,8 @@ function NewSale() {
     const isMobile = useThemeMediaQuery((theme) => theme.breakpoints.down('lg'));
     const isNarrow = useThemeMediaQuery((theme) => theme.breakpoints.down('md'));
     const [mobilePane, setMobilePane] = useState<'products' | 'cart'>('products');
+    const [catalogView, setCatalogView] = usePosCatalogViewMode();
+    const [catalogSort, setCatalogSort] = useState<PosCatalogSortMode>('default');
     const canMultiStores = hasPermissionCodes(user, 'stores.multi_access');
     const [openHeld, setOpenHeld] = useState(false);
     const [selectedValue, setSelectedValue] = useState(null);
@@ -238,7 +246,7 @@ function NewSale() {
     const filteredProducts = useMemo(() => {
         const list = Array.isArray(products) ? products : [];
         const q = filterText.trim().toLowerCase();
-        return list?.filter((p) => {
+        const filtered = list.filter((p) => {
             const inCategory =
                 category?.id == 0 ||
                 (Array.isArray(p.categories) && p.categories.indexOf(category?.id) > -1);
@@ -249,7 +257,8 @@ function NewSale() {
             const barCode = String((p as { bar_code?: string }).bar_code ?? '').toLowerCase();
             return name.includes(q) || sku.includes(q) || barCode.includes(q);
         });
-    }, [products, category?.id, filterText]);
+        return sortPosCatalogProducts(filtered, catalogSort);
+    }, [products, category?.id, filterText, catalogSort]);
 
     const filteredCurrentOrder = useMemo(() => {
         const list = Array.isArray(currentOrder) ? currentOrder : [];
@@ -1067,56 +1076,97 @@ function NewSale() {
                         </Box>
                     )}
 
-                    <Typography className="text-sm tracking-tight my-2">
-                        Products (
-                        {isLoading
-                            ? '…'
-                            : filteredProducts.length === productsTotalCount
-                                ? filteredProducts.length
-                                : `${filteredProducts.length} / ${productsTotalCount}`}
-                        )
-                    </Typography>
+                    <Box className="my-2 flex items-center justify-between gap-2">
+                        <Typography className="text-sm tracking-tight">
+                            Products (
+                            {isLoading
+                                ? '…'
+                                : filteredProducts.length === productsTotalCount
+                                    ? filteredProducts.length
+                                    : `${filteredProducts.length} / ${productsTotalCount}`}
+                            )
+                        </Typography>
+                        <Box className="flex items-center gap-1">
+                            <PosCatalogSortButton
+                                value={catalogSort}
+                                onChange={setCatalogSort}
+                            />
+                            <PosCatalogViewToggle
+                                value={catalogView}
+                                onChange={setCatalogView}
+                            />
+                        </Box>
+                    </Box>
 
                     <Paper
-                        className="w-full p-2 mt-1 overflow-y-auto overflow-x-hidden flex-1 min-h-0"
+                        className="w-full mt-1 overflow-y-auto overflow-x-hidden flex-1 min-h-0"
                         sx={{
-                            display: 'grid',
-                            gridTemplateColumns: {
-                                xs: 'repeat(2, minmax(0, 1fr))',
-                                sm: 'repeat(3, minmax(0, 1fr))',
-                                md: 'repeat(4, minmax(0, 1fr))',
-                                lg: 'repeat(6, minmax(0, 1fr))',
-                                xl: 'repeat(6, minmax(0, 1fr))',
-                            },
-                            gap: 1,
-                            alignContent: 'start',
-                            bgcolor: 'background.paper',
+                            ...(catalogView === 'grid'
+                                ? {
+                                        p: 1,
+                                        display: 'grid',
+                                        gridTemplateColumns: {
+                                            xs: 'repeat(2, minmax(0, 1fr))',
+                                            sm: 'repeat(3, minmax(0, 1fr))',
+                                            md: 'repeat(4, minmax(0, 1fr))',
+                                            lg: 'repeat(6, minmax(0, 1fr))',
+                                            xl: 'repeat(6, minmax(0, 1fr))'
+                                        },
+                                        gap: 1,
+                                        alignContent: 'start'
+                                    }
+                                : {
+                                        p: 0,
+                                        display: 'block'
+                                    }),
+                            bgcolor: 'background.paper'
                         }}
                     >
                         {isLoading && filteredProducts.length === 0
-                            ? Array.from({ length: 12 }).map((_, i) => (
-                                    <Box
-                                        key={`pos-skel-${i}`}
-                                        sx={(theme) => ({
-                                            p: 1,
-                                            borderRadius: 2,
-                                            border: `1px solid ${theme.palette.divider}`,
-                                            backgroundColor: theme.palette.background.paper
-                                        })}
-                                    >
-                                        <Skeleton
-                                            variant="rounded"
-                                            sx={{ width: '100%', height: { xs: 88, sm: 96, md: 104 } }}
-                                        />
-                                        <Skeleton variant="text" sx={{ mt: 1, width: '90%' }} />
-                                        <Box sx={{ display: 'flex', justifyContent: 'space-between', mt: 1 }}>
-                                            <Skeleton variant="text" width={32} />
-                                            <Skeleton variant="text" width={64} />
+                            ? catalogView === 'grid'
+                                ? Array.from({ length: 12 }).map((_, i) => (
+                                        <Box
+                                            key={`pos-skel-${i}`}
+                                            sx={(theme) => ({
+                                                p: 1,
+                                                borderRadius: 2,
+                                                border: `1px solid ${theme.palette.divider}`,
+                                                backgroundColor: theme.palette.background.paper
+                                            })}
+                                        >
+                                            <Skeleton
+                                                variant="rounded"
+                                                sx={{ width: '100%', height: { xs: 88, sm: 96, md: 104 } }}
+                                            />
+                                            <Skeleton variant="text" sx={{ mt: 1, width: '90%' }} />
+                                            <Box sx={{ display: 'flex', justifyContent: 'space-between', mt: 1 }}>
+                                                <Skeleton variant="text" width={32} />
+                                                <Skeleton variant="text" width={64} />
+                                            </Box>
                                         </Box>
-                                    </Box>
-                                ))
+                                    ))
+                                : Array.from({ length: 10 }).map((_, i) => (
+                                        <Box
+                                            key={`pos-list-skel-${i}`}
+                                            sx={{ display: 'flex', gap: 1.25, px: 1.25, py: 1 }}
+                                        >
+                                            <Skeleton variant="text" sx={{ flex: 1 }} />
+                                            <Skeleton variant="text" width={36} />
+                                            <Skeleton variant="text" width={72} />
+                                        </Box>
+                                    ))
                             : null}
-                        {filteredProducts.map((product, i) => (
+                        {filteredProducts.map((product, i) =>
+                            catalogView === 'list' ? (
+                                <PosProductListRow
+                                    key={product.id ?? i}
+                                    name={product.name}
+                                    quantity={getPosProductDisplayQty(product, resolvedWarehouseId)}
+                                    price={Number(product.unit_price) || 0}
+                                    minimumStockLevel={getPosProductMinStock(product, resolvedWarehouseId)}
+                                    onClick={() => handleAddOrder(product)}
+                                />
+                            ) : (
                                 <PosProductTile
                                     key={product.id ?? i}
                                     name={product.name}
@@ -1126,7 +1176,8 @@ function NewSale() {
                                     minimumStockLevel={getPosProductMinStock(product, resolvedWarehouseId)}
                                     onClick={() => handleAddOrder(product)}
                                 />
-                        ))}
+                            )
+                        )}
 
                         {!isLoading && filteredProducts.length === 0 && (
                             <Box
@@ -1134,7 +1185,8 @@ function NewSale() {
                                 sx={(theme) => ({
                                     border: `1px dashed ${theme.palette.divider}`,
                                     borderRadius: 2,
-                                    bgcolor: theme.palette.mode === 'dark' ? 'action.hover' : 'grey.50'
+                                    bgcolor: theme.palette.mode === 'dark' ? 'action.hover' : 'grey.50',
+                                    ...(catalogView === 'list' ? { m: 1 } : null)
                                 })}
                             >
                                 <Box

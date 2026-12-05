@@ -95,6 +95,10 @@ function toDisplayTransaction(t) {
     const amountNum = Number(t.quantity || 0) * Number(t.unit_price || 0);
     const userName = [t.first_name, t.last_name].filter(Boolean).join(' ').trim();
     const qtyNum = Number(t.quantity || 0);
+    const saleId = t.sale_id || t.saleId || null;
+    const purchaseId = t.purchase_id || t.purchaseId || null;
+    const customerName = String(t.customer || t.customer_name || '').trim();
+    const supplierName = String(t.supplier || t.supplier_name || '').trim();
     return {
         id: t.id || t.transactionId || String(t._id || ''),
         type: displayType,
@@ -110,6 +114,10 @@ function toDisplayTransaction(t) {
         notes: t.notes || t.note || (isOpening ? 'Opening stock' : ''),
         invoice_number: t.invoice_number || t.invoiceNumber || (isOpening ? 'Opening' : t.id) || '—',
         warehouse: t.warehouse || '',
+        sale_id: saleId,
+        purchase_id: purchaseId,
+        customer: customerName || (isSale ? 'Walk-in' : ''),
+        supplier: supplierName,
     };
 }
 
@@ -180,6 +188,8 @@ const ProductTransactions = ({ navigation, route }) => {
                 return (
                     String(t.description ?? '').toLowerCase().includes(q) ||
                     String(t.user ?? '').toLowerCase().includes(q) ||
+                    String(t.customer ?? '').toLowerCase().includes(q) ||
+                    String(t.supplier ?? '').toLowerCase().includes(q) ||
                     inv.includes(q)
                 );
             });
@@ -719,7 +729,13 @@ const ProductTransactions = ({ navigation, route }) => {
                     renderItem={({ item }) => (
                         <TransactionItem
                             item={item}
-                            onPress={() => navigation.navigate('TransactionDetails', { item })}
+                            onPress={() =>
+                                navigation.navigate('TransactionDetails', {
+                                    item,
+                                    saleId: item.sale_id || null,
+                                    purchaseId: item.purchase_id || null,
+                                })
+                            }
                         />
                     )}
                 />

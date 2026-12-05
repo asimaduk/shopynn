@@ -48,6 +48,42 @@ const paymentStatusLabel = (status) => {
     return '—';
 };
 
+const SALE_STATUS_MAP = { 0: 'Pending', 1: 'Delivered', 2: 'Cancelled' };
+
+const formatSaleDetailDate = (isoStr) => {
+    if (!isoStr) return '—';
+    const d = new Date(isoStr);
+    if (Number.isNaN(d.getTime())) return String(isoStr);
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const yesterday = new Date(today);
+    yesterday.setDate(yesterday.getDate() - 1);
+    const dDate = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    if (dDate.getTime() === today.getTime()) return 'Today';
+    if (dDate.getTime() === yesterday.getTime()) return 'Yesterday';
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return `${months[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
+};
+
+/** Normalize API sale-by-id payload into the shape Sale Details UI expects. */
+const normalizeSaleDetails = (row) => {
+    if (!row || typeof row !== 'object') return row;
+    const attendant = [row.attendant_first_name, row.attendant_last_name].filter(Boolean).join(' ').trim();
+    const statusFromCode =
+        row.current_status != null ? SALE_STATUS_MAP[row.current_status] : undefined;
+    return {
+        ...row,
+        customer: row.customer ?? 'Walk-in',
+        itemCount: row.itemCount ?? row.number_of_items ?? row.products?.length ?? 0,
+        amount: row.amount ?? row.total_amount ?? 0,
+        status: row.status || statusFromCode || 'Delivered',
+        user: row.user || attendant || '—',
+        date: row.date || formatSaleDetailDate(row.sale_date || row.created_at),
+        invoice_number: row.invoice_number,
+        payment_refrence: row.payment_refrence ?? row.payment_reference,
+    };
+};
+
 const COLLECT_METHOD_LABELS = { cash: 'Cash', momo: 'MoMo', store_credit: 'Store credit' };
 const EMPTY_MOMO = { ref: null, face: 0, charge: 0, paid: false, needsOtp: false, status: '' };
 const newRequestId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
@@ -64,7 +100,7 @@ const SaleDetails = ({ navigation, route }) => {
     const user = useSelector(({ user }) => user);
     const appSettings = useSelector((s) => s.appSettings) || {};
     const { item: paramItem, saleId, mode } = route.params || {};
-    const [item, setItem] = useState(paramItem);
+    const [item, setItem] = useState(() => (paramItem ? normalizeSaleDetails(paramItem) : null));
     const isPendingUpload = mode === 'pending-upload' || !!paramItem?.payload;
     const [loading, setLoading] = useState(!isPendingUpload && !!(saleId || paramItem?.id));
     const [showInvoiceShare, setShowInvoiceShare] = useState(false);
@@ -102,7 +138,7 @@ const SaleDetails = ({ navigation, route }) => {
         if (!id || isPendingUpload) return;
         try {
             const data = await salesApi.get(id);
-            if (data) setItem((prev) => ({ ...prev, ...data }));
+            if (data) setItem((prev) => normalizeSaleDetails({ ...(prev || {}), ...data }));
         } catch (_) {
             /* keep current */
         }
@@ -115,7 +151,7 @@ const SaleDetails = ({ navigation, route }) => {
         let mounted = true;
         setLoading(true);
         salesApi.get(id).then((data) => {
-            if (mounted && data) setItem((prev) => ({ ...prev, ...data }));
+            if (mounted && data) setItem((prev) => normalizeSaleDetails({ ...(prev || {}), ...data }));
         }).catch(() => {}).finally(() => { if (mounted) setLoading(false); });
         return () => { mounted = false; };
     }, [saleId, paramItem?.id]);
@@ -150,9 +186,13 @@ const SaleDetails = ({ navigation, route }) => {
             ? Number(item.returned_amount) || 0
             : saleReturns.reduce((sum, r) => sum + (Number(r.total_amount) || 0), 0);
     const returnState = saleReturnState(item?.amount ?? item?.total_amount, returnedAmount);
-    const headerLabel = returnState === 'full' ? 'Refunded' : item.status;
+    const headerLabel = returnState === 'full' ? 'Refunded' : item?.status || 'Sale';
     const headerColor =
-        returnState === 'full' ? colors.textSecondary : item.status === 'Delivered' ? config.GREEN_COLOR : config.THEME_COLOR;
+        returnState === 'full'
+            ? colors.textSecondary
+            : item?.status === 'Delivered'
+              ? config.GREEN_COLOR
+              : config.THEME_COLOR;
     const storeCreditBalance = Number(item?.store_credit_balance ?? 0);
     const canCollectPayment = !isPendingUpload && canCollect && (item?.can_collect_payment || balanceDue > 0.02);
 
@@ -644,6 +684,23 @@ const SaleDetails = ({ navigation, route }) => {
             <SafeAreaView edges={['bottom', 'left', 'right']} style={{ flex: 1, backgroundColor: colors.background, justifyContent: 'center', alignItems: 'center' }}>
                 <ActivityIndicator size="large" color={config.THEME_COLOR} />
                 <AppText label="Loading sale..." fontSize={14} color={colors.textSecondary} style={{ marginTop: 12 }} />
+            </SafeAreaView>
+        );
+    }
+
+    if (!item) {
+        return (
+            <SafeAreaView edges={['bottom', 'left', 'right']} style={{ flex: 1, backgroundColor: colors.background }}>
+                <ScreenHeader onPress={backPress} label={'Sale Details'} />
+                <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }}>
+                    <AppText label="Sale not found" fontSize={16} variant={1} color={colors.text} />
+                    <AppText
+                        label="This sale could not be loaded. Go back and try again."
+                        fontSize={14}
+                        color={colors.textSecondary}
+                        style={{ marginTop: 8, textAlign: 'center' }}
+                    />
+                </View>
             </SafeAreaView>
         );
     }

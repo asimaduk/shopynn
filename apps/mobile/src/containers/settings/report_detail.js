@@ -1,8 +1,9 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useMemo } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View, TouchableOpacity, ActivityIndicator, Platform, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
 import { Lucide } from '@react-native-vector-icons/lucide';
+import { FlashList } from '@shopify/flash-list';
 import ScreenHeader from '../../components/screen_header';
 import AppText from '../../components/text';
 import config from '../../config';
@@ -25,6 +26,8 @@ const formatter = new Intl.NumberFormat('en-GH', { style: 'currency', currency: 
 const formatCurrency = (value) => formatter.format(Number(value)).replace(/GH₵\s?|GHS\s?/, 'GH₵ ').trim();
 const toLocalYmd = (d) =>
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+const CASHBOOK_PAGE_SIZE = 50;
 
 // Sample data per report type
 // const SAMPLE = {
@@ -262,6 +265,25 @@ const CASHBOOK_TYPE_LABELS = {
     purchase_payment: 'Supplier payment',
     manual: 'Manual entry',
 };
+
+const mapCashbookRows = (records) =>
+    (Array.isArray(records) ? records : []).map((rec) => {
+        const amt = Number(rec.amount) || 0;
+        return {
+            id: rec.id,
+            date: rec.date,
+            direction: rec.direction,
+            method: rec.method,
+            kind: rec.type,
+            ref: rec.reference,
+            note: rec.note,
+            amount: amt,
+            type: CASHBOOK_TYPE_LABELS[rec.type] || rec.type,
+            in: rec.direction === 'in' ? amt : 0,
+            out: rec.direction === 'out' ? amt : 0,
+        };
+    });
+
 const CASHBOOK_METHODS = [
     { value: 'cash', label: 'Cash', icon: 'banknote' },
     { value: 'momo', label: 'MoMo', icon: 'smartphone' },
@@ -285,13 +307,20 @@ const ReportDetail = ({ navigation, route }) => {
     const subscriptionFeatures = useSelector(({ appSettings }) => appSettings?.subscriptionFeatures || []);
     const reportId = route.params?.reportId || 'stock-summary';
     const title = route.params?.title || 'Report';
+    const isCashbook = reportId === 'cash-flow';
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [exporting, setExporting] = useState(false);
     const [showExportFormatModal, setShowExportFormatModal] = useState(false);
     const [showDateFilter, setShowDateFilter] = useState(false);
     const [showCustomDatePicker, setShowCustomDatePicker] = useState(false);
-    const [selectedDateRange, setSelectedDateRange] = useState('all_time');
+    // Cashbook defaults to last 30 days — all-time movement lists grow without bound.
+    const [selectedDateRange, setSelectedDateRange] = useState(
+        route.params?.reportId === 'cash-flow' ? 'last_30_days' : 'all_time'
+    );
+    const [cashbookHasMore, setCashbookHasMore] = useState(false);
+    const [cashbookTotal, setCashbookTotal] = useState(0);
+    const [cashbookLoadingMore, setCashbookLoadingMore] = useState(false);
     const [customStartDate, setCustomStartDate] = useState(new Date());
     const [customEndDate, setCustomEndDate] = useState(new Date());
     /** Committed custom range used for fetches — updated only on Apply. */
@@ -306,6 +335,8 @@ const ReportDetail = ({ navigation, route }) => {
     const [showEndPicker, setShowEndPicker] = useState(false);
     const [reportData, setReportData] = useState({cards: [], rows: []});
     const [selectedStaff, setSelectedStaff] = useState('all');
+    /** Top products: revenue (default) | units */
+    const [topSortBy, setTopSortBy] = useState('revenue');
     const canExport = hasPermission(user, ['reports.export']) && hasFeature(user, ['reports.export'], subscriptionFeatures);
     const canAddCashEntry = hasPermission(user, 'expenses.create');
     const [showEntryModal, setShowEntryModal] = useState(false);
@@ -398,10 +429,15 @@ const ReportDetail = ({ navigation, route }) => {
                 }
             } 
             else if (reportId === 'cash-flow') {
-                const res = await dashboardApi.cashFlow(params);
+                const res = await dashboardApi.cashFlow({
+                    ...params,
+                    limit: CASHBOOK_PAGE_SIZE,
+                    offset: 0,
+                });
                 if (res) {
                     const net = Number(res.netFlow) || 0;
-                    const records = Array.isArray(res.records) ? res.records : [];
+                    setCashbookHasMore(!!res.has_more);
+                    setCashbookTotal(Number(res.records_total) || 0);
                     setReportData({
                         cards: [
                             {
@@ -414,23 +450,7 @@ const ReportDetail = ({ navigation, route }) => {
                             { label: 'Money out', value: formatCurrency(res.totalOutflow || 0), icon: 'arrow-up-right', color: '#ef4444' },
                         ],
                         wallets: Array.isArray(res.wallets) ? res.wallets : [],
-                        rows: records.map((rec) => {
-                            const amt = Number(rec.amount) || 0;
-                            return {
-                                id: rec.id,
-                                date: rec.date,
-                                direction: rec.direction,
-                                method: rec.method,
-                                kind: rec.type,
-                                ref: rec.reference,
-                                note: rec.note,
-                                amount: amt,
-                                // Plain fields so CSV / Excel / PDF exports stay readable
-                                type: CASHBOOK_TYPE_LABELS[rec.type] || rec.type,
-                                in: rec.direction === 'in' ? amt : 0,
-                                out: rec.direction === 'out' ? amt : 0,
-                            };
-                        }),
+                        rows: mapCashbookRows(res.records),
                     });
                 }
             }
@@ -472,16 +492,35 @@ const ReportDetail = ({ navigation, route }) => {
                     setReportData(data);
                 }
             } else if (reportId === 'top-products') {
-                const res = await salesApi.topSelling(params);
+                const res = await salesApi.topSelling({
+                    ...params,
+                    sort_by: topSortBy,
+                    limit: 20,
+                });
                 if (res) {
-                    // console.log('top selling res', res);
+                    const list = Array.isArray(res) ? res : [];
                     const data = {
                         cards: [
-                            { label: 'Best seller', value: res[0]?.product_name ?? 'Not Available', icon: 'trending-up', color: '#10b981' },
-                            { label: 'Units sold', value: res[0]?.units_sold ?? 0, icon: 'layers', color: '#10b981' },
-                            { label: 'Total sales', value: formatCurrency(res[0]?.total_revenue ?? 0), icon: 'wallet', color: '#f59e0b' },
+                            {
+                                label: topSortBy === 'units' ? 'Top by units' : 'Best seller',
+                                value: list[0]?.product_name ?? 'Not Available',
+                                icon: 'trending-up',
+                                color: '#10b981',
+                            },
+                            {
+                                label: 'Units sold',
+                                value: list[0]?.units_sold ?? 0,
+                                icon: 'layers',
+                                color: '#10b981',
+                            },
+                            {
+                                label: 'Total sales',
+                                value: formatCurrency(list[0]?.total_revenue ?? 0),
+                                icon: 'wallet',
+                                color: '#f59e0b',
+                            },
                         ],
-                        rows: res.map((item) => ({
+                        rows: list.map((item) => ({
                             product: item.product_name,
                             quantity: item.units_sold,
                             value: item.total_revenue,
@@ -567,15 +606,19 @@ const ReportDetail = ({ navigation, route }) => {
 
                     const data = {
                         cards: [
-                            { label: 'Purchases (MTD)', value: formatCurrency(res.totalPurchases), icon: 'truck', color: '#f59e0b' },
+                            {
+                                label: 'Purchases',
+                                value: formatCurrency(res.totalPurchases),
+                                icon: 'truck',
+                                color: '#f59e0b',
+                            },
                             { label: 'Invoices', value: res.purchaseCount, icon: 'package', color: config.THEME_COLOR },
-                            { label: 'Suppliers', value: res.supplierCount, icon: 'users', color: '#10b981' }
+                            { label: 'Suppliers', value: res.supplierCount, icon: 'users', color: '#10b981' },
                         ],
                         rows: res.suppliers?.map((item) => ({
                             supplier: item.supplier_name,
                             amount: item.totalPurchases,
                             count: item.purchaseCount,
-                            date: formatDateRange(res.startDate, res.endDate),
                         })),
                     };
                     console.log('purchase summary data', data);
@@ -616,14 +659,23 @@ const ReportDetail = ({ navigation, route }) => {
                             { label: 'Units adjusted', value: res.total_items_adjusted, icon: 'arrow-right-left', color: '#10b981' },
                         ],
                         // { date: '15 Feb', product: 'Tampico Medium', type: 'Count', before: 25, after: 21, reason: 'Stock take' },
-                        rows: res.items?.map((item) => ({
-                            date: formatDate(new Date(item.created_at)),
-                            product: item.product_name ?? 'Not Available',
-                            type: item.adjustment_type === 'subtraction' ? 'Minus' : 'Plus',
-                            before: item.system_quantity ?? 0,
-                            after: item.quantity_adjusted ?? 0,
-                            reason: item.reason ?? 'Not Available',
-                        })),
+                        rows: res.items?.map((item) => {
+                            const before =
+                                item.system_quantity == null ? null : Number(item.system_quantity);
+                            const qty = Number(item.quantity_adjusted ?? 0);
+                            const signed = item.adjustment_type === 'subtraction' ? -qty : qty;
+                            const after = before == null ? null : before + signed;
+                            return {
+                                date: item.created_at
+                                    ? formatDate(new Date(item.created_at))
+                                    : '—',
+                                product: item.product_name ?? 'Not Available',
+                                type: item.adjustment_type === 'subtraction' ? 'Minus' : 'Plus',
+                                before: before == null ? '—' : before,
+                                after: after == null ? '—' : after,
+                                reason: item.reason || item.notes || '—',
+                            };
+                        }),
                     };
                     
                     console.log('adjustments data', data);
@@ -666,7 +718,7 @@ const ReportDetail = ({ navigation, route }) => {
             }
         } catch (_) {}
         setLoading(false);
-    }, [reportId, getDateParams]);
+    }, [reportId, getDateParams, selectedDateRange, topSortBy]);
 
     useEffect(() => {
         loadData();
@@ -677,6 +729,42 @@ const ReportDetail = ({ navigation, route }) => {
         await loadData();
         setRefreshing(false);
     }, [loadData]);
+
+    const loadMoreCashbook = useCallback(async () => {
+        if (!isCashbook || !cashbookHasMore || cashbookLoadingMore || loading) return;
+        setCashbookLoadingMore(true);
+        try {
+            const params = selectedDateRange === 'all_time' ? {} : getDateParams();
+            const offset = Array.isArray(reportData.rows) ? reportData.rows.length : 0;
+            const res = await dashboardApi.cashFlow({
+                ...params,
+                limit: CASHBOOK_PAGE_SIZE,
+                offset,
+            });
+            if (res) {
+                setCashbookHasMore(!!res.has_more);
+                setCashbookTotal(Number(res.records_total) || cashbookTotal);
+                const nextRows = mapCashbookRows(res.records);
+                setReportData((prev) => ({
+                    ...prev,
+                    rows: [...(prev.rows || []), ...nextRows],
+                }));
+            }
+        } catch (_) {
+            /* keep current page */
+        } finally {
+            setCashbookLoadingMore(false);
+        }
+    }, [
+        isCashbook,
+        cashbookHasMore,
+        cashbookLoadingMore,
+        loading,
+        selectedDateRange,
+        getDateParams,
+        reportData.rows,
+        cashbookTotal,
+    ]);
 
     const handleDateRangeSelect = (value) => {
         if (value === 'custom') {
@@ -813,7 +901,7 @@ const ReportDetail = ({ navigation, route }) => {
     const handleExportFormatSelect = (format) => {
         setShowExportFormatModal(false);
 
-        if (rows.length === 0) {
+        if (rows.length === 0 && !isCashbook) {
             AppAlert.alert('No Data', 'There is no data to export.');
             return;
         }
@@ -822,7 +910,38 @@ const ReportDetail = ({ navigation, route }) => {
 
         setTimeout(async () => {
             try {
-                const payload = buildExportPayload();
+                let payload = buildExportPayload();
+                if (isCashbook) {
+                    const params = selectedDateRange === 'all_time' ? {} : getDateParams();
+                    const res = await dashboardApi.cashFlow({
+                        ...params,
+                        limit: 5000,
+                        offset: 0,
+                        export: 1,
+                    });
+                    const exportRows = mapCashbookRows(res?.records).map((row) => ({
+                        date: formatCashbookDate(row.date),
+                        type: row.type,
+                        method: cashbookMethodLabel(row.method),
+                        ref: row.ref || '',
+                        note: row.note || '',
+                        in: row.in,
+                        out: row.out,
+                    }));
+                    if (!exportRows.length) {
+                        AppAlert.alert('No Data', 'There is no data to export.');
+                        return;
+                    }
+                    payload = {
+                        ...payload,
+                        rows: exportRows,
+                        cards: [
+                            { label: 'Money in', value: formatCurrency(res?.totalInflow || 0) },
+                            { label: 'Money out', value: formatCurrency(res?.totalOutflow || 0) },
+                            { label: 'Net', value: formatCurrency(res?.netFlow || 0) },
+                        ],
+                    };
+                }
                 if (format === 'excel') {
                     await shareReportExcelFromServer(payload);
                 } else if (format === 'csv') {
@@ -876,7 +995,7 @@ const ReportDetail = ({ navigation, route }) => {
     };
 
     const handleExport = () => {
-        if (rows.length === 0) {
+        if (isCashbook ? cashbookTotal === 0 && rows.length === 0 : rows.length === 0) {
             AppAlert.alert('No Data', 'There is no data to export.');
             return;
         }
@@ -897,8 +1016,8 @@ const ReportDetail = ({ navigation, route }) => {
                         <TouchableOpacity
                             activeOpacity={0.6}
                             onPress={handleExport}
-                            disabled={exporting || rows.length === 0}
-                            style={[styles.actionButton, { backgroundColor: colors.surface }, (exporting || rows.length === 0) && { opacity: 0.5 }]}>
+                            disabled={exporting || (isCashbook ? cashbookTotal === 0 && rows.length === 0 : rows.length === 0)}
+                            style={[styles.actionButton, { backgroundColor: colors.surface }, (exporting || (isCashbook ? cashbookTotal === 0 && rows.length === 0 : rows.length === 0)) && { opacity: 0.5 }]}>
                             {exporting ? (
                                 <ActivityIndicator size="small" color={config.THEME_COLOR} />
                             ) : (
@@ -913,12 +1032,18 @@ const ReportDetail = ({ navigation, route }) => {
                     <ActivityIndicator size="large" color={config.THEME_COLOR} />
                     <AppText label="Loading report data..." color={colors.textSecondary} style={{ marginTop: 16 }} />
                 </View>
-            ) : (
-            <ScrollView
+            ) : isCashbook ? (
+            <FlashList
+                data={rows}
+                estimatedItemSize={92}
+                keyExtractor={(item, index) => String(item.id || `cb-${index}`)}
                 style={[styles.scroll, { backgroundColor: colors.background }]}
                 contentContainerStyle={styles.scrollContent}
-                showsVerticalScrollIndicator={false}
-                refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[config.THEME_COLOR]} />}>
+                refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[config.THEME_COLOR]} />}
+                onEndReached={loadMoreCashbook}
+                onEndReachedThreshold={0.35}
+                ListHeaderComponent={
+                    <>
                 <View style={[styles.dateRangeBanner, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                     <View style={styles.dateRangeLeft}>
                         <Lucide name="calendar" size={16} color={config.THEME_COLOR} />
@@ -974,6 +1099,39 @@ const ReportDetail = ({ navigation, route }) => {
                         <AppText label={`Valuation method: ${VALUATION_LABELS[appSettings.valuationMethod] || appSettings.valuationMethod}`} fontSize={14} color={colors.textSecondary} style={{ marginLeft: 10 }} />
                     </View>
                 )}
+
+                {/* Top products: rank by revenue or units */}
+                {reportId === 'top-products' ? (
+                    <View style={[styles.topSortTrack, { backgroundColor: colors.surfaceSecondary }]}>
+                        {[
+                            { key: 'revenue', label: 'By sales' },
+                            { key: 'units', label: 'By units' },
+                        ].map((opt) => {
+                            const active = topSortBy === opt.key;
+                            return (
+                                <TouchableOpacity
+                                    key={opt.key}
+                                    activeOpacity={0.8}
+                                    onPress={() => {
+                                        if (opt.key === topSortBy) return;
+                                        setTopSortBy(opt.key);
+                                    }}
+                                    style={[
+                                        styles.topSortBtn,
+                                        active && { backgroundColor: colors.surface },
+                                    ]}
+                                >
+                                    <AppText
+                                        label={opt.label}
+                                        fontSize={14}
+                                        variant={1}
+                                        color={active ? colors.text : colors.textTertiary}
+                                    />
+                                </TouchableOpacity>
+                            );
+                        })}
+                    </View>
+                ) : null}
 
                 {/* Sales by staff: staff filter pills */}
                 {reportId === 'sales-by-staff' && staffOptions.length > 0 && (
@@ -1076,54 +1234,166 @@ const ReportDetail = ({ navigation, route }) => {
                             </TouchableOpacity>
                         )}
 
-                        {rows.length > 0 && (
-                            <>
-                                <View style={styles.detailsSectionHeader}>
-                                    <Lucide name="list" size={18} color={config.THEME_COLOR} />
-                                    <AppText label="Movements" variant={1} fontSize={16} color={colors.text} style={{ marginLeft: 8 }} />
-                                    <View style={[styles.countBadge, { backgroundColor: config.THEME_COLOR }]}>
-                                        <AppText label={rows.length} fontSize={11} color={colors.textInverse} variant={1} />
-                                    </View>
-                                </View>
-                                <View style={[styles.detailsList, { backgroundColor: colors.surface }]}>
-                                    {rows.map((row, i) => {
-                                        const isIn = row.direction === 'in';
-                                        const tint = isIn ? '#10b981' : '#ef4444';
-                                        const subtitle = [cashbookMethodLabel(row.method), row.ref ? `#${row.ref}` : null]
-                                            .filter(Boolean)
-                                            .join(' · ');
-                                        return (
-                                            <View
-                                                key={row.id || i}
-                                                style={[styles.row, { borderBottomColor: colors.border }, i === rows.length - 1 && styles.rowLast]}>
-                                                <View style={[styles.cashRowIcon, { backgroundColor: tint + '20' }]}>
-                                                    <Lucide name={isIn ? 'arrow-down-left' : 'arrow-up-right'} size={16} color={tint} />
-                                                </View>
-                                                <View style={styles.rowContent}>
-                                                    <AppText label={row.type || (isIn ? 'Money in' : 'Money out')} variant={2} fontSize={14} numberOfLines={1} color={colors.text} />
-                                                    <AppText label={subtitle} fontSize={12} color={colors.textTertiary} numberOfLines={1} style={{ marginTop: 2 }} />
-                                                    {row.note ? (
-                                                        <AppText label={row.note} fontSize={12} color={colors.textSecondary} numberOfLines={2} style={{ marginTop: 2 }} />
-                                                    ) : null}
-                                                    <AppText label={formatCashbookDate(row.date)} fontSize={11} color={colors.textTertiary} style={{ marginTop: 2 }} />
-                                                </View>
-                                                <AppText
-                                                    label={`${isIn ? '+' : '-'}${formatCurrency(row.amount)}`}
-                                                    fontSize={14}
-                                                    variant={1}
-                                                    color={tint}
-                                                />
-                                            </View>
-                                        );
-                                    })}
-                                </View>
-                            </>
-                        )}
+                        <View style={styles.detailsSectionHeader}>
+                            <Lucide name="list" size={18} color={config.THEME_COLOR} />
+                            <AppText label="Movements" variant={1} fontSize={16} color={colors.text} style={{ marginLeft: 8 }} />
+                            <View style={[styles.countBadge, { backgroundColor: config.THEME_COLOR }]}>
+                                <AppText
+                                    label={String(cashbookTotal || rows.length)}
+                                    fontSize={11}
+                                    color={colors.textInverse}
+                                    variant={1}
+                                />
+                            </View>
+                        </View>
                     </>
+                )}
+                    </>
+                }
+                renderItem={({ item: row, index: i }) => {
+                    const isIn = row.direction === 'in';
+                    const tint = isIn ? '#10b981' : '#ef4444';
+                    const subtitle = [cashbookMethodLabel(row.method), row.ref ? `#${row.ref}` : null]
+                        .filter(Boolean)
+                        .join(' · ');
+                    return (
+                        <View
+                            style={[
+                                styles.detailsList,
+                                styles.row,
+                                {
+                                    backgroundColor: colors.surface,
+                                    borderBottomColor: colors.border,
+                                    borderRadius: 0,
+                                    marginHorizontal: 0,
+                                },
+                                i === 0 && { borderTopLeftRadius: 12, borderTopRightRadius: 12 },
+                            ]}
+                        >
+                            <View style={[styles.cashRowIcon, { backgroundColor: tint + '20' }]}>
+                                <Lucide name={isIn ? 'arrow-down-left' : 'arrow-up-right'} size={16} color={tint} />
+                            </View>
+                            <View style={styles.rowContent}>
+                                <AppText
+                                    label={row.type || (isIn ? 'Money in' : 'Money out')}
+                                    variant={2}
+                                    fontSize={14}
+                                    numberOfLines={1}
+                                    color={colors.text}
+                                />
+                                <AppText
+                                    label={subtitle}
+                                    fontSize={12}
+                                    color={colors.textTertiary}
+                                    numberOfLines={1}
+                                    style={{ marginTop: 2 }}
+                                />
+                                {row.note ? (
+                                    <AppText
+                                        label={row.note}
+                                        fontSize={12}
+                                        color={colors.textSecondary}
+                                        numberOfLines={2}
+                                        style={{ marginTop: 2 }}
+                                    />
+                                ) : null}
+                                <AppText
+                                    label={formatCashbookDate(row.date)}
+                                    fontSize={11}
+                                    color={colors.textTertiary}
+                                    style={{ marginTop: 2 }}
+                                />
+                            </View>
+                            <AppText
+                                label={`${isIn ? '+' : '-'}${formatCurrency(row.amount)}`}
+                                fontSize={14}
+                                variant={1}
+                                color={tint}
+                            />
+                        </View>
+                    );
+                }}
+                ListEmptyComponent={
+                    <View style={[styles.emptyState, { backgroundColor: colors.surface }]}>
+                        <Lucide name="file-text" size={48} color={colors.textTertiary} />
+                        <AppText
+                            label="No cash movements for this period"
+                            color={colors.textSecondary}
+                            style={{ marginTop: 12 }}
+                        />
+                    </View>
+                }
+                ListFooterComponent={
+                    <View style={{ paddingVertical: 16, alignItems: 'center' }}>
+                        {cashbookLoadingMore ? (
+                            <ActivityIndicator size="small" color={config.THEME_COLOR} />
+                        ) : cashbookHasMore ? (
+                            <AppText label="Scroll for more" fontSize={12} color={colors.textTertiary} />
+                        ) : rows.length > 0 ? (
+                            <AppText
+                                label={`Showing ${rows.length} of ${cashbookTotal || rows.length}`}
+                                fontSize={12}
+                                color={colors.textTertiary}
+                            />
+                        ) : (
+                            <View style={{ height: 8 }} />
+                        )}
+                    </View>
+                }
+            />
+            ) : (
+            <ScrollView
+                style={[styles.scroll, { backgroundColor: colors.background }]}
+                contentContainerStyle={styles.scrollContent}
+                showsVerticalScrollIndicator={false}
+                refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[config.THEME_COLOR]} />}>
+                <View style={[styles.dateRangeBanner, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                    <View style={styles.dateRangeLeft}>
+                        <Lucide name="calendar" size={16} color={config.THEME_COLOR} />
+                        <AppText
+                            label="Date range"
+                            fontSize={12}
+                            color={colors.textSecondary}
+                            style={{ marginLeft: 6 }}
+                        />
+                    </View>
+                    <AppText
+                        label={currentRangeLabel}
+                        fontSize={13}
+                        color={colors.text}
+                        numberOfLines={1}
+                    />
+                </View>
+
+                {cards.length > 0 && (
+                    <View style={[styles.heroCard, { backgroundColor: (cards[0].color || config.THEME_COLOR) + '18' }]}>
+                        <View style={[styles.heroIconWrap, { backgroundColor: (cards[0].color || config.THEME_COLOR) + '25' }]}>
+                            <Lucide name={cards[0].icon} size={32} color={cards[0].color || config.THEME_COLOR} />
+                        </View>
+                        <AppText label={String(cards[0].value)} variant={1} fontSize={28} color={cards[0].color || config.THEME_COLOR} style={{ marginTop: 12 }} />
+                        <AppText label={cards[0].label} fontSize={14} color={colors.textSecondary} style={{ marginTop: 4 }} />
+                    </View>
+                )}
+                {cards.length > 1 && (
+                    <ScrollView
+                        horizontal
+                        showsHorizontalScrollIndicator={false}
+                        contentContainerStyle={styles.metricPillsContent}
+                        style={styles.metricPillsScroll}>
+                        {cards.slice(1).map((card, i) => (
+                            <View key={i} style={[styles.metricPill, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                                <View style={[styles.metricPillIcon, { backgroundColor: card.color + '20' }]}>
+                                    <Lucide name={card.icon} size={18} color={card.color} />
+                                </View>
+                                <AppText label={String(card.value)} variant={1} fontSize={15} color={colors.text} numberOfLines={1} />
+                                <AppText label={card.label} fontSize={11} color={colors.textSecondary} numberOfLines={1} style={{ marginTop: 2 }} />
+                            </View>
+                        ))}
+                    </ScrollView>
                 )}
 
                 {/* Details Section */}
-                {reportId !== 'cash-flow' && rows.length > 0 && (
+                {rows.length > 0 && (
                     <>
                         <View style={styles.detailsSectionHeader}>
                             <Lucide name="list" size={18} color={config.THEME_COLOR} />
@@ -1372,7 +1642,11 @@ const ReportDetail = ({ navigation, route }) => {
                     <AppText label="Amount" fontSize={13} color={colors.textSecondary} style={{ marginBottom: 8 }} />
                     <TextInput
                         value={entryAmount}
-                        onChangeText={setEntryAmount}
+                        onChangeText={(text) => {
+                            const cleaned = String(text).replace(/[^0-9.]/g, '');
+                            const [whole, ...rest] = cleaned.split('.');
+                            setEntryAmount(rest.length ? `${whole}.${rest.join('').slice(0, 2)}` : whole);
+                        }}
                         keyboardType="decimal-pad"
                         placeholder="0.00"
                         placeholderTextColor={colors.placeholder}
@@ -1902,6 +2176,20 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         marginHorizontal: 16,
         marginBottom: 16,
+    },
+    topSortTrack: {
+        flexDirection: 'row',
+        borderRadius: 12,
+        padding: 3,
+        gap: 3,
+        marginBottom: 16,
+    },
+    topSortBtn: {
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingVertical: 11,
+        borderRadius: 10,
     },
     staffFilterContainer: {
         // marginHorizontal: 16,

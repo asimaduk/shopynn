@@ -91,6 +91,8 @@ export default function PosProductTile({
 						component="img"
 						src={`${URLS.serverUrl}/images?id=${thumbnail}`}
 						alt={name || 'product'}
+						loading="lazy"
+						decoding="async"
 						sx={{
 							width: '100%',
 							height: '100%',
@@ -152,6 +154,101 @@ export default function PosProductTile({
 					GHS {Number(price || 0).toFixed(2)}
 				</Typography>
 			</Box>
+		</Box>
+	);
+}
+
+export type PosProductListRowProps = {
+	name?: string;
+	quantity: number;
+	price: number;
+	minimumStockLevel?: number | null;
+	onClick?: () => void;
+};
+
+/** Dense catalog row — no images, for large catalogs. */
+export function PosProductListRow({
+	name,
+	quantity,
+	price,
+	minimumStockLevel,
+	onClick
+}: PosProductListRowProps) {
+	const qtyColor = stockColor(quantity, minimumStockLevel);
+	const qtyLabel = formatQty(quantity);
+
+	return (
+		<Box
+			onClick={onClick}
+			role={onClick ? 'button' : undefined}
+			tabIndex={onClick ? 0 : undefined}
+			onKeyDown={
+				onClick
+					? (e) => {
+							if (e.key === 'Enter' || e.key === ' ') {
+								e.preventDefault();
+								onClick();
+							}
+						}
+					: undefined
+			}
+			sx={(theme) => ({
+				display: 'flex',
+				alignItems: 'center',
+				gap: 1.25,
+				px: 1.25,
+				py: 0.85,
+				cursor: onClick ? 'pointer' : 'default',
+				borderBottom: `1px solid ${theme.palette.divider}`,
+				backgroundColor: theme.palette.background.paper,
+				'&:last-of-type': { borderBottom: 0 },
+				'&:hover': onClick
+					? {
+							bgcolor: theme.palette.action.hover
+						}
+					: undefined
+			})}
+		>
+			<Typography
+				variant="body2"
+				sx={{
+					flex: 1,
+					minWidth: 0,
+					fontWeight: 600,
+					lineHeight: 1.3,
+					overflow: 'hidden',
+					textOverflow: 'ellipsis',
+					whiteSpace: 'nowrap'
+				}}
+			>
+				{name || 'Untitled'}
+			</Typography>
+			<Typography
+				variant="caption"
+				sx={{
+					color: qtyColor,
+					fontWeight: 700,
+					fontSize: 12,
+					whiteSpace: 'nowrap',
+					flexShrink: 0,
+					minWidth: 36,
+					textAlign: 'right'
+				}}
+			>
+				{qtyLabel}
+			</Typography>
+			<Typography
+				variant="body2"
+				sx={{
+					fontWeight: 700,
+					whiteSpace: 'nowrap',
+					flexShrink: 0,
+					minWidth: 72,
+					textAlign: 'right'
+				}}
+			>
+				GHS {Number(price || 0).toFixed(2)}
+			</Typography>
 		</Box>
 	);
 }

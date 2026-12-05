@@ -99,7 +99,8 @@ export function createUpload(options = {}) {
 		storage: multerS3({
 			contentType: safeImageContentType,
 			s3,
-			acl: "public-read",
+			// Modern buckets often have ACLs disabled (Bucket owner enforced).
+			// Public access should come from the bucket policy, not object ACLs.
 			bucket: process.env.S3_BUCKET_NAME,
 			...(metadata ? { metadata } : {}),
 			key,

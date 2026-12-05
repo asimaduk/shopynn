@@ -1,7 +1,7 @@
 <!--
   Shopynn one-page product summary (source for docs/Shopynn-summary.pdf).
 
-  Version: 2.0
+  Version: 2.1
   Updated: 5 December 2026
 
   Bump VERSION in docs/generate_summary_pdf.py when you change this file,

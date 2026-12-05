@@ -52,8 +52,48 @@ const buildPurchaseDetailsWhere = (tenant_id, productSlug, startDate, endDate, p
     return { where: conditions.join(" AND "), params };
 };
 
-const saleDetailsSelect = "SELECT saledetails.id, saledetails.sale_id, saledetails.product_id, saledetails.quantity, saledetails.created_at, saledetails.unit_price, sales.invoice_number, products.name, products.thumbnail, warehouses.name as warehouse, users.first_name, users.last_name FROM saledetails LEFT JOIN sales ON saledetails.sale_id = sales.id LEFT JOIN products ON saledetails.product_id = products.id LEFT JOIN warehouses ON saledetails.warehouse_id = warehouses.id LEFT JOIN users ON saledetails.creator_id = users.id";
-const purchaseDetailsSelect = "SELECT purchasedetails.id, purchasedetails.purchase_id, purchasedetails.product_id, purchasedetails.quantity, purchasedetails.created_at, purchasedetails.unit_price, purchases.invoice_number, products.name, products.thumbnail, warehouses.name as warehouse, users.first_name, users.last_name FROM purchasedetails LEFT JOIN purchases ON purchasedetails.purchase_id = purchases.id LEFT JOIN products ON purchasedetails.product_id = products.id LEFT JOIN warehouses ON purchasedetails.warehouse_id = warehouses.id LEFT JOIN users ON purchasedetails.creator_id = users.id";
+const saleDetailsSelect = `SELECT
+    saledetails.id,
+    saledetails.sale_id,
+    saledetails.product_id,
+    saledetails.quantity,
+    saledetails.created_at,
+    saledetails.unit_price,
+    sales.invoice_number,
+    sales.customer_id,
+    customers.name AS customer,
+    products.name,
+    products.thumbnail,
+    warehouses.name AS warehouse,
+    users.first_name,
+    users.last_name
+ FROM saledetails
+ LEFT JOIN sales ON saledetails.sale_id = sales.id
+ LEFT JOIN customers ON sales.customer_id = customers.id
+ LEFT JOIN products ON saledetails.product_id = products.id
+ LEFT JOIN warehouses ON saledetails.warehouse_id = warehouses.id
+ LEFT JOIN users ON saledetails.creator_id = users.id`;
+const purchaseDetailsSelect = `SELECT
+    purchasedetails.id,
+    purchasedetails.purchase_id,
+    purchasedetails.product_id,
+    purchasedetails.quantity,
+    purchasedetails.created_at,
+    purchasedetails.unit_price,
+    purchases.invoice_number,
+    purchases.supplier_id,
+    suppliers.name AS supplier,
+    products.name,
+    products.thumbnail,
+    warehouses.name AS warehouse,
+    users.first_name,
+    users.last_name
+ FROM purchasedetails
+ LEFT JOIN purchases ON purchasedetails.purchase_id = purchases.id
+ LEFT JOIN suppliers ON purchases.supplier_id = suppliers.id
+ LEFT JOIN products ON purchasedetails.product_id = products.id
+ LEFT JOIN warehouses ON purchasedetails.warehouse_id = warehouses.id
+ LEFT JOIN users ON purchasedetails.creator_id = users.id`;
 
 const buildOpeningStockWhere = (tenant_id, productSlug, startDate, endDate, productNameSearch, productId) => {
     const conditions = [

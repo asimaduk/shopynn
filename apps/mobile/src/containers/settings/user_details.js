@@ -25,7 +25,14 @@ const UserDetails = ({ navigation, route }) => {
     const [deleting, setDeleting] = useState(false);
     const [loading, setLoading] = useState(!initialUser && !!userId);
     const formatDateAndTime = (date) => {
-        return new Date(date).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) + ' ' + new Date(date).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+        if (!date) return '';
+        const d = new Date(date);
+        if (Number.isNaN(d.getTime())) return String(date);
+        return (
+            d.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) +
+            ', ' +
+            d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
+        );
     };
 
     useFocusEffect(
@@ -52,10 +59,15 @@ const UserDetails = ({ navigation, route }) => {
                             apiUser.is_active ??
                             initialUser?.isActive ??
                             true,
-                        lastLoginAt: apiUser.last_login || initialUser?.lastLoginAt,
+                        lastLoginAt: apiUser.last_login
+                            ? formatDateAndTime(apiUser.last_login)
+                            : initialUser?.lastLoginAt
+                              ? formatDateAndTime(initialUser.lastLoginAt) || initialUser.lastLoginAt
+                              : 'Never',
                         createdAt:
                             formatDateAndTime(apiUser.created_at || apiUser.createdAt) ||
-                            initialUser?.createdAt,
+                            initialUser?.createdAt ||
+                            '—',
                         role: apiUser.role || initialUser?.role,
                         permissions:
                             apiUser.user_permissions ||
@@ -105,7 +117,20 @@ const UserDetails = ({ navigation, route }) => {
         }
     };
 
+    const isOwnerRoleName = (name) => String(name || '').trim().toLowerCase() === 'super admin';
+    const targetIsSuperAdmin = (u) =>
+        (Array.isArray(u?.roles) && u.roles.some((r) => isOwnerRoleName(r?.name || r?.code))) ||
+        isOwnerRoleName(u?.role);
+
     const handleToggleActive = (value) => {
+        if (String(user?.id) === String(currentUser?.id)) {
+            AppAlert.alert('Not allowed', 'You can’t disable your own account.');
+            return;
+        }
+        if (targetIsSuperAdmin(user)) {
+            AppAlert.alert('Not allowed', 'Super Admin accounts can’t be disabled from here.');
+            return;
+        }
         if (!hasPermission(currentUser, 'users.toggle_active')) {
             AppAlert.alert('Not allowed', 'You do not have permission to change user status.');
             return;
@@ -133,6 +158,14 @@ const UserDetails = ({ navigation, route }) => {
 
     const handleDelete = () => {
         if (!user?.id) {
+            return;
+        }
+        if (String(user.id) === String(currentUser?.id)) {
+            AppAlert.alert('Not allowed', 'You can’t delete your own account here.');
+            return;
+        }
+        if (targetIsSuperAdmin(user)) {
+            AppAlert.alert('Not allowed', 'Super Admin accounts can’t be deleted from here.');
             return;
         }
         if (!hasPermission(currentUser, 'users.delete')) {
@@ -191,45 +224,44 @@ const UserDetails = ({ navigation, route }) => {
         </View>
     );
 
+    const isSelf = Boolean(user?.id) && String(user.id) === String(currentUser?.id);
+    const isSuperAdminTarget = targetIsSuperAdmin(user);
+    // Own profile: allow edit. Other Super Admins: view only. Everyone else: normal perms.
+    const canShowEdit =
+        (isSelf || !isSuperAdminTarget) &&
+        (isSelf || hasPermission(currentUser, ['users.update', 'users.view']));
+    const canShowDelete =
+        !isSelf && !isSuperAdminTarget && hasPermission(currentUser, 'users.delete');
+    const canShowActiveToggle =
+        !isSelf && !isSuperAdminTarget && hasPermission(currentUser, 'users.toggle_active');
+
     return (
         <SafeAreaView edges={['bottom', 'left', 'right']} style={[styles.container, { backgroundColor: colors.background }]}>
             <ScreenHeader onPress={backPress} label="User details">
-                {!user.deleted && (
+                {!user.deleted && (canShowEdit || canShowDelete) ? (
                     <View style={localStyles.headerActions}>
-                        <TouchableOpacity
-                            activeOpacity={0.7}
-                            disabled={!hasPermission(currentUser, ['users.update', 'users.view'])}
-                            onPress={() => {
-                                if (!hasPermission(currentUser, ['users.update', 'users.view'])) {
-                                    AppAlert.alert('Not allowed', 'You do not have permission to edit users.');
-                                    return;
-                                }
-                                navigation.navigate('UserForm', { user });
-                            }}
-                            style={[
-                                localStyles.headerBtn,
-                                { backgroundColor: `${config.THEME_COLOR}14` },
-                                !hasPermission(currentUser, ['users.update', 'users.view']) && { opacity: 0.45 },
-                            ]}
-                            accessibilityLabel="Edit user"
-                        >
-                            <Lucide name="pencil" color={config.THEME_COLOR} size={17} />
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                            activeOpacity={0.7}
-                            disabled={!hasPermission(currentUser, 'users.delete')}
-                            onPress={handleDelete}
-                            style={[
-                                localStyles.headerBtn,
-                                { backgroundColor: colors.errorLight || '#fee2e2' },
-                                !hasPermission(currentUser, 'users.delete') && { opacity: 0.45 },
-                            ]}
-                            accessibilityLabel="Delete user"
-                        >
-                            <Lucide name="trash-2" color={colors.error || '#ef4444'} size={17} />
-                        </TouchableOpacity>
+                        {canShowEdit ? (
+                            <TouchableOpacity
+                                activeOpacity={0.7}
+                                onPress={() => navigation.navigate('UserForm', { user })}
+                                style={[localStyles.headerBtn, { backgroundColor: `${config.THEME_COLOR}14` }]}
+                                accessibilityLabel="Edit user"
+                            >
+                                <Lucide name="pencil" color={config.THEME_COLOR} size={17} />
+                            </TouchableOpacity>
+                        ) : null}
+                        {canShowDelete ? (
+                            <TouchableOpacity
+                                activeOpacity={0.7}
+                                onPress={handleDelete}
+                                style={[localStyles.headerBtn, { backgroundColor: colors.errorLight || '#fee2e2' }]}
+                                accessibilityLabel="Delete user"
+                            >
+                                <Lucide name="trash-2" color={colors.error || '#ef4444'} size={17} />
+                            </TouchableOpacity>
+                        ) : null}
                     </View>
-                )}
+                ) : null}
             </ScreenHeader>
             <ScrollView contentContainerStyle={{ padding: 20 }}>
                 <View style={{ alignItems: 'center', marginBottom: 24 }}>
@@ -244,11 +276,40 @@ const UserDetails = ({ navigation, route }) => {
                 </View>
 
                 <View style={{ backgroundColor: colors.surface, borderRadius: 12, padding: 20, marginBottom: 20, elevation: 2, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.1, shadowRadius: 2 }}>
-                    <DetailRow label="Email" value={user.email} icon="mail" />
-                    <DetailRow label="Phone" value={user.phone ? formatPhone(user.phone) : user.phone} icon="phone" />
-                    <DetailRow label="Roles" value={user.roles?.map(role => role.name || role.code || role.id).join(',')} icon="shield" />
-                    <DetailRow label="Last login" value={user.lastLoginAt} icon="clock" />
-                    <DetailRow label="Created" value={user.createdAt} icon="calendar" />
+                    <DetailRow label="Email" value={user.email || '—'} icon="mail" />
+                    {user.phone ? (
+                        <DetailRow label="Phone" value={formatPhone(user.phone)} icon="phone" />
+                    ) : null}
+                    <DetailRow
+                        label="Roles"
+                        value={
+                            user.roles?.map((role) => role.name || role.code || role.id).filter(Boolean).join(', ') ||
+                            '—'
+                        }
+                        icon="shield"
+                    />
+                    <DetailRow
+                        label="Last login"
+                        value={
+                            !user.lastLoginAt
+                                ? 'Never'
+                                : /^\d{4}-\d{2}-\d{2}T/.test(String(user.lastLoginAt))
+                                  ? formatDateAndTime(user.lastLoginAt)
+                                  : user.lastLoginAt
+                        }
+                        icon="clock"
+                    />
+                    <DetailRow
+                        label="Created"
+                        value={
+                            !user.createdAt
+                                ? '—'
+                                : /^\d{4}-\d{2}-\d{2}/.test(String(user.createdAt))
+                                  ? formatDateAndTime(user.createdAt)
+                                  : user.createdAt
+                        }
+                        icon="calendar"
+                    />
                     {user.phone ? (
                         <TouchableOpacity
                             activeOpacity={0.7}
@@ -270,7 +331,7 @@ const UserDetails = ({ navigation, route }) => {
                     ) : null}
                 </View>
 
-                {!user.deleted && 
+                {!user.deleted && canShowActiveToggle ? (
                     <View style={{ backgroundColor: colors.surface, borderRadius: 12, padding: 20, marginBottom: 20, elevation: 2, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.1, shadowRadius: 2 }}>
                         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
                             <AppText label="Account status" fontSize={14} variant={1} color={colors.text} />
@@ -283,7 +344,29 @@ const UserDetails = ({ navigation, route }) => {
                         </View>
                         <AppText label={user.isActive ? 'User can sign in.' : 'User is disabled and cannot sign in.'} fontSize={12} color={colors.textSecondary} />
                     </View>
-                }
+                ) : null}
+                {!user.deleted && isSuperAdminTarget && !isSelf ? (
+                    <View style={{ backgroundColor: colors.surface, borderRadius: 12, padding: 20, marginBottom: 20, elevation: 2, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.1, shadowRadius: 2 }}>
+                        <AppText label="Shop owner" fontSize={14} variant={1} color={colors.text} />
+                        <AppText
+                            label="Other Super Admin accounts can’t be edited, disabled, or deleted from here."
+                            fontSize={12}
+                            color={colors.textSecondary}
+                            style={{ marginTop: 6, lineHeight: 18 }}
+                        />
+                    </View>
+                ) : null}
+                {!user.deleted && isSelf ? (
+                    <View style={{ backgroundColor: colors.surface, borderRadius: 12, padding: 20, marginBottom: 20, elevation: 2, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.1, shadowRadius: 2 }}>
+                        <AppText label="Your account" fontSize={14} variant={1} color={colors.text} />
+                        <AppText
+                            label="You can update your details. You can’t disable or delete your own account from here."
+                            fontSize={12}
+                            color={colors.textSecondary}
+                            style={{ marginTop: 6, lineHeight: 18 }}
+                        />
+                    </View>
+                ) : null}
                 {/* <View style={{ backgroundColor: colors.surface, borderRadius: 12, padding: 20, marginBottom: 20, elevation: 2, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.1, shadowRadius: 2 }}>
                     <TouchableOpacity activeOpacity={0.7} onPress={() => setShowRolePicker(true)} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                         <View style={{ flexDirection: 'row', alignItems: 'center' }}>

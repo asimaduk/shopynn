@@ -3,6 +3,10 @@ import { apiService as api } from 'src/store/apiService';
 export type ReportDateRangeParams = {
 	startDate?: string;
 	endDate?: string;
+	sort_by?: 'revenue' | 'units';
+	limit?: number;
+	offset?: number;
+	export?: number | string;
 };
 
 const ReportsApi = api
@@ -16,10 +20,18 @@ const ReportsApi = api
 			})
 		}),
 		getCashbook: build.query<any, ReportDateRangeParams | undefined>({
-			query: (arg) => ({
-				url: '/api/dashboard/cashbook',
-				params: arg?.startDate && arg?.endDate ? { startDate: arg.startDate, endDate: arg.endDate } : undefined
-			}),
+			query: (arg) => {
+				const params: ReportDateRangeParams = {
+					limit: arg?.limit ?? 100,
+					offset: arg?.offset ?? 0
+				};
+				if (arg?.startDate && arg?.endDate) {
+					params.startDate = arg.startDate;
+					params.endDate = arg.endDate;
+				}
+				if (arg?.export) params.export = arg.export;
+				return { url: '/api/dashboard/cashbook', params };
+			},
 			providesTags: ['Cashbook']
 		}),
 		createCashbookEntry: build.mutation<
@@ -43,13 +55,17 @@ const ReportsApi = api
 			})
 		}),
 		getTopProducts: build.query<any, ReportDateRangeParams | undefined>({
-			query: (arg) => ({
-				url: '/api/sales/top-selling',
-				params:
-					arg && arg.startDate && arg.endDate
-						? { startDate: arg.startDate, endDate: arg.endDate }
-						: undefined
-			})
+			query: (arg) => {
+				const params: ReportDateRangeParams = {
+					sort_by: arg?.sort_by === 'units' ? 'units' : 'revenue',
+					limit: arg?.limit ?? 20
+				};
+				if (arg?.startDate && arg?.endDate) {
+					params.startDate = arg.startDate;
+					params.endDate = arg.endDate;
+				}
+				return { url: '/api/sales/top-selling', params };
+			}
 		}),
 		getCustomersReport: build.query<any, ReportDateRangeParams | undefined>({
 			query: (arg) => ({
@@ -111,6 +127,7 @@ const ReportsApi = api
 export const {
 	useGetProfitAndLossQuery,
 	useGetCashbookQuery,
+	useLazyGetCashbookQuery,
 	useCreateCashbookEntryMutation,
 	useGetStockSummaryQuery,
 	useGetSalesSummaryQuery,

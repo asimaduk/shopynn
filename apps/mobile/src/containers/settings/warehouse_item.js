@@ -18,7 +18,7 @@ const WarehouseItem = ({ item, navigation }) => {
     return (
         <TouchableOpacity
             activeOpacity={0.75}
-            onPress={() => navigation?.navigate('EditWarehouse', { warehouse: item })}
+            onPress={() => navigation?.navigate('WarehouseDetails', { warehouse: item })}
             style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
         >
             <View style={styles.topRow}>

@@ -90,8 +90,8 @@ export const getAllAdjustmentsService = async (user, requestQuery = {}) => {
  *  - totalItemsAdjusted: total quantity across all adjustment lines
  *  - items: list of adjusted inventories with product & adjustment info
  * Date range:
- *  - default: current month (MTD) based on adjustments.created_at
- *  - override via startDate/endDate or from/to in query
+ *  - default: all time when start/end omitted (mobile/web "All time")
+ *  - override via startDate/endDate or from/to (endDate treated as exclusive day bound)
  * Filters:
  *  - tenant_id: from authenticated user
  *  - optional warehouse_id
@@ -101,35 +101,33 @@ export const getAllAdjustmentsService = async (user, requestQuery = {}) => {
 export const getAdjustmentsSummaryService = async (user, requestQuery = {}) => {
     const { tenant_id } = user;
 
-    const today = new Date();
-    const defaultStart = new Date(today.getFullYear(), today.getMonth(), 1);
+    const hasRange = Boolean(
+        requestQuery.startDate || requestQuery.from || requestQuery.endDate || requestQuery.to
+    );
+    const startDate = hasRange
+        ? requestQuery.startDate || requestQuery.from || "1970-01-01"
+        : null;
+    const endDate = hasRange
+        ? requestQuery.endDate ||
+          requestQuery.to ||
+          new Date().toISOString().slice(0, 10)
+        : null;
 
-    const startDate =
-        requestQuery.startDate 
-        // ||
-        // requestQuery.from ||
-        // defaultStart.toISOString().slice(0, 10);
-    const endDate =
-        requestQuery.endDate 
-        // ||
-        // requestQuery.to ||
-        // today.toISOString().slice(0, 10);
-
-    // const conditions = ["a.tenant_id = $1", "a.created_at BETWEEN $2 AND $3"];
     const conditions = ["a.tenant_id = $1"];
     const params = [tenant_id];
     let paramIndex = 2;
 
     if (startDate && endDate) {
-        conditions.push(`a.created_at BETWEEN $${paramIndex} AND $${paramIndex + 1}`);
+        conditions.push(`a.created_at >= $${paramIndex}::date`);
+        conditions.push(`a.created_at < $${paramIndex + 1}::date`);
         params.push(startDate, endDate);
         paramIndex += 2;
     } else if (startDate) {
-        conditions.push(`a.created_at >= $${paramIndex}`);
+        conditions.push(`a.created_at >= $${paramIndex}::date`);
         params.push(startDate);
         paramIndex++;
     } else if (endDate) {
-        conditions.push(`a.created_at <= $${paramIndex}`);
+        conditions.push(`a.created_at < $${paramIndex}::date`);
         params.push(endDate);
         paramIndex++;
     }

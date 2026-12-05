@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Image, Modal, RefreshControl, ScrollView, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { Lucide } from '@react-native-vector-icons/lucide';
 import ScreenHeader from '../../components/screen_header';
@@ -115,7 +115,7 @@ const OrderSettlements = ({ navigation }) => {
         }
         setPayoutMethod(String(data.payout_method || 'momo').toLowerCase());
         setMomoNetwork(String(data.momo_network || 'mtn').toLowerCase());
-        setMomoNumber(String(data.momo_number || ''));
+        setMomoNumber(String(data.momo_number || '').replace(/\D/g, '').slice(0, 10));
         setPaystackBankCode(String(data.paystack_bank_code || ''));
         setBankName(String(data.bank_name || ''));
         setBankAccountNumber(String(data.bank_account_number || ''));
@@ -217,13 +217,14 @@ const OrderSettlements = ({ navigation }) => {
     const onSaveProfile = async () => {
         setBusy(true);
         try {
+            const momoDigits = String(momoNumber || '').replace(/\D/g, '').slice(0, 10);
             const saved = await tenants.updateMyPayoutProfile({
                 payout_method: payoutMethod,
                 momo_network: payoutMethod === 'momo' ? momoNetwork : undefined,
-                momo_number: payoutMethod === 'momo' ? momoNumber : undefined,
+                momo_number: payoutMethod === 'momo' ? momoDigits : undefined,
                 bank_name: payoutMethod === 'bank' ? bankName : undefined,
                 paystack_bank_code: payoutMethod === 'bank' ? paystackBankCode : undefined,
-                bank_account_number: payoutMethod === 'bank' ? bankAccountNumber : undefined,
+                bank_account_number: payoutMethod === 'bank' ? String(bankAccountNumber || '').replace(/\D/g, '') : undefined,
                 bank_account_name: payoutMethod === 'bank' ? bankAccountName : undefined,
                 account_holder_name: accountHolderName,
             });
@@ -599,9 +600,18 @@ const OrderSettlements = ({ navigation }) => {
                                 <MethodChip label="Mobile money" active={payoutMethod === 'momo'} onPress={() => setPayoutMethod('momo')} colors={colors} />
                                 <MethodChip label="Bank transfer" active={payoutMethod === 'bank'} onPress={() => setPayoutMethod('bank')} colors={colors} />
                             </View>
-                            <TextInput value={accountHolderName} onChangeText={setAccountHolderName} placeholder="Account holder name" placeholderTextColor={colors.textTertiary} style={inputStyle} />
+                            <AppText label="Account holder" fontSize={12} color={colors.textTertiary} style={{ marginBottom: 6 }} />
+                            <TextInput
+                                value={accountHolderName}
+                                onChangeText={setAccountHolderName}
+                                placeholder="Full name on the account"
+                                placeholderTextColor={colors.textTertiary}
+                                autoCapitalize="words"
+                                style={inputStyle}
+                            />
                             {payoutMethod === 'momo' ? (
                                 <>
+                                    <AppText label="Network" fontSize={12} color={colors.textTertiary} style={{ marginBottom: 6 }} />
                                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
                                         {['mtn', 'vodafone', 'airteltigo'].map((net) => (
                                             <MethodChip
@@ -614,7 +624,16 @@ const OrderSettlements = ({ navigation }) => {
                                             />
                                         ))}
                                     </View>
-                                    <TextInput value={momoNumber} onChangeText={setMomoNumber} placeholder="MoMo number" keyboardType="phone-pad" placeholderTextColor={colors.textTertiary} style={inputStyle} />
+                                    <AppText label="MoMo number" fontSize={12} color={colors.textTertiary} style={{ marginBottom: 6 }} />
+                                    <TextInput
+                                        value={momoNumber}
+                                        onChangeText={(val) => setMomoNumber(String(val || '').replace(/\D/g, '').slice(0, 10))}
+                                        placeholder="e.g. 0241234567"
+                                        keyboardType="number-pad"
+                                        placeholderTextColor={colors.textTertiary}
+                                        style={inputStyle}
+                                        maxLength={10}
+                                    />
                                 </>
                             ) : (
                                 <>
@@ -735,7 +754,22 @@ const OrderSettlements = ({ navigation }) => {
                         color={colors.textSecondary}
                         style={{ marginTop: 4, marginBottom: 12 }}
                     />
-                    <TextInput value={withdrawAmount} onChangeText={setWithdrawAmount} placeholder="Amount (GH₵)" keyboardType="decimal-pad" placeholderTextColor={colors.textTertiary} style={inputStyle} />
+                    <TextInput
+                        value={withdrawAmount}
+                        onChangeText={(val) => {
+                            const cleaned = String(val || '').replace(/[^0-9.]/g, '');
+                            const parts = cleaned.split('.');
+                            const next =
+                                parts.length <= 1
+                                    ? cleaned
+                                    : `${parts[0]}.${parts.slice(1).join('').slice(0, 2)}`;
+                            setWithdrawAmount(next);
+                        }}
+                        placeholder="Amount (GH₵)"
+                        keyboardType="decimal-pad"
+                        placeholderTextColor={colors.textTertiary}
+                        style={inputStyle}
+                    />
                     <TextInput value={withdrawNote} onChangeText={setWithdrawNote} placeholder="Note (optional)" placeholderTextColor={colors.textTertiary} style={inputStyle} />
                     <TouchableOpacity
                         activeOpacity={0.7}
@@ -830,53 +864,64 @@ const OrderSettlements = ({ navigation }) => {
             </ScrollView>
 
             <Modal visible={showBankPicker} animationType="slide" onRequestClose={() => setShowBankPicker(false)}>
-                <SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={{ flex: 1, backgroundColor: colors.background }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', padding: 16, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }}>
-                        <AppText label="Select bank" variant={1} fontSize={17} color={colors.text} style={{ flex: 1 }} />
-                        <TouchableOpacity onPress={() => setShowBankPicker(false)}>
-                            <Lucide name="x" size={22} color={colors.text} />
-                        </TouchableOpacity>
-                    </View>
-                    <View style={{ padding: 16 }}>
-                        <TextInput
-                            value={bankSearch}
-                            onChangeText={setBankSearch}
-                            placeholder="Search banks..."
-                            placeholderTextColor={colors.textTertiary}
-                            style={inputStyle}
-                        />
-                    </View>
-                    <FlatList
-                        data={filteredBanks}
-                        keyExtractor={(item) => String(item.code)}
-                        keyboardShouldPersistTaps="handled"
-                        renderItem={({ item }) => (
+                {/* Modal hosts its own window — needs a SafeAreaProvider or top inset is 0 on notch devices */}
+                <SafeAreaProvider>
+                    <SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={{ flex: 1, backgroundColor: colors.background }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }}>
+                            <AppText label="Select bank" variant={1} fontSize={17} color={colors.text} style={{ flex: 1 }} />
                             <TouchableOpacity
-                                activeOpacity={0.7}
-                                onPress={() => {
-                                    setPaystackBankCode(item.code);
-                                    setBankName(item.name);
-                                    setBankAccountName('');
-                                    setResolveHint('');
-                                    setShowBankPicker(false);
-                                }}
-                                style={{
-                                    paddingHorizontal: 16,
-                                    paddingVertical: 14,
-                                    borderBottomWidth: StyleSheet.hairlineWidth,
-                                    borderBottomColor: colors.border,
-                                    backgroundColor: paystackBankCode === item.code ? colors.primaryShade : colors.background,
-                                }}>
-                                <AppText label={item.name} fontSize={15} color={colors.text} />
+                                onPress={() => setShowBankPicker(false)}
+                                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                accessibilityRole="button"
+                                accessibilityLabel="Close"
+                            >
+                                <Lucide name="x" size={22} color={colors.text} />
                             </TouchableOpacity>
-                        )}
-                        ListEmptyComponent={
-                            <View style={{ padding: 24, alignItems: 'center' }}>
-                                <AppText label="No banks found" color={colors.textTertiary} />
-                            </View>
-                        }
-                    />
-                </SafeAreaView>
+                        </View>
+                        <View style={{ padding: 16 }}>
+                            <TextInput
+                                value={bankSearch}
+                                onChangeText={setBankSearch}
+                                placeholder="Search banks..."
+                                placeholderTextColor={colors.textTertiary}
+                                style={inputStyle}
+                                autoCorrect={false}
+                                autoCapitalize="none"
+                                clearButtonMode="while-editing"
+                            />
+                        </View>
+                        <FlatList
+                            data={filteredBanks}
+                            keyExtractor={(item) => String(item.code)}
+                            keyboardShouldPersistTaps="handled"
+                            renderItem={({ item }) => (
+                                <TouchableOpacity
+                                    activeOpacity={0.7}
+                                    onPress={() => {
+                                        setPaystackBankCode(item.code);
+                                        setBankName(item.name);
+                                        setBankAccountName('');
+                                        setResolveHint('');
+                                        setShowBankPicker(false);
+                                    }}
+                                    style={{
+                                        paddingHorizontal: 16,
+                                        paddingVertical: 14,
+                                        borderBottomWidth: StyleSheet.hairlineWidth,
+                                        borderBottomColor: colors.border,
+                                        backgroundColor: paystackBankCode === item.code ? colors.primaryShade : colors.background,
+                                    }}>
+                                    <AppText label={item.name} fontSize={15} color={colors.text} />
+                                </TouchableOpacity>
+                            )}
+                            ListEmptyComponent={
+                                <View style={{ padding: 24, alignItems: 'center' }}>
+                                    <AppText label="No banks found" color={colors.textTertiary} />
+                                </View>
+                            }
+                        />
+                    </SafeAreaView>
+                </SafeAreaProvider>
                 <AppAlertHost />
             </Modal>
         </SafeAreaView>

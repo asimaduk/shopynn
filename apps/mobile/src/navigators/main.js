@@ -62,6 +62,7 @@ import CategoryForm from '../containers/settings/category_form';
 import ProductsByCategory from '../containers/home/products_by_category';
 import CreateWarehouse from '../containers/settings/create_warehouse';
 import EditWarehouse from '../containers/settings/edit_warehouse';
+import WarehouseDetails from '../containers/settings/warehouse_details';
 import CreateLocation from '../containers/settings/create_location';
 import AdjustmentDetails from '../containers/home/adjustment_details';
 import TransferDetails from '../containers/home/transfer_details';
@@ -519,6 +520,7 @@ function MainNavigator({ user, onNavigationStateChange }) {
                 <Stack.Screen name="CategoryForm" component={CategoryForm} options={{ headerShown: false }} />
                 <Stack.Screen name="ProductsByCategory" component={ProductsByCategory} options={{ headerShown: false }} />
                 <Stack.Screen name="CreateWarehouse" component={CreateWarehouse} options={{ headerShown: false }} />
+                <Stack.Screen name="WarehouseDetails" component={WarehouseDetails} options={{ headerShown: false }} />
                 <Stack.Screen name="EditWarehouse" component={EditWarehouse} options={{ headerShown: false }} />
                 <Stack.Screen name="CreateLocation" component={CreateLocation} options={{ headerShown: false }} />
                 <Stack.Screen name="AdjustmentDetails" component={AdjustmentDetails} options={{ headerShown: false }} />

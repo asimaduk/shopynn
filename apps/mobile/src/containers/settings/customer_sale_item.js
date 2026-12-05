@@ -5,17 +5,7 @@ import styles from './styles';
 import AppText from '../../components/text';
 import config from '../../config';
 import useTheme from '../../hooks/useTheme';
-
-const formatter = new Intl.NumberFormat('en-GH', {
-    style: 'currency',
-    currency: 'GHS',
-});
-
-const formatCurrency = (value) => formatter.format(Number(value)).replace('GH₵', '').trim();
-
-const formatDateAndTime = (date) => {
-    return new Date(date).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-};
+import { formatCurrency, formatDateAndTime, formatQuantity } from '../../utils/format';
 
 // Map API sale to display shape and group by date (Today / Yesterday / "Mon DD, YYYY")
 const STATUS_MAP = { 0: 'Pending', 1: 'Delivered', 2: 'Cancelled' };
@@ -60,7 +50,11 @@ const CustomerSaleItem = ({ item, index, navigation }) => {
 
             <View style={{ alignItems: 'flex-end' }}>
                 <AppText label={formatCurrency(item.total_amount)} fontSize={15} fontFamily="FiraSans-Bold" color={config.THEME_COLOR} />
-                <AppText label={`${item.number_of_items} units`} fontSize={12} color={colors.textTertiary} />
+                <AppText
+                    label={`${formatQuantity(item.number_of_items)} ${Number(item.number_of_items) === 1 ? 'unit' : 'units'}`}
+                    fontSize={12}
+                    color={colors.textTertiary}
+                />
             </View>
         </TouchableOpacity>
     );

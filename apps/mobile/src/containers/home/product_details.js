@@ -473,12 +473,21 @@ const ProductDetails = ({ navigation, route }) => {
                         <View style={[styles.badge, { backgroundColor: colors.surfaceSecondary }]}>
                             <AppText label={sku ? `SKU: ${sku}` : 'No SKU'} fontSize={12} color={colors.textSecondary} />
                         </View>
-                        <View style={[styles.badge, { backgroundColor: isActive ? (config.GREEN_COLOR || colors.success) + '22' : (colors.textTertiary || '#94a3b8') + '22' }]}>
-                            <Lucide name={isActive ? 'circle-check-big' : 'circle-x'} size={12} color={isActive ? '#fff' : colors.textSecondary} />
+                        <View
+                            style={[
+                                styles.badge,
+                                {
+                                    backgroundColor: isActive
+                                        ? config.GREEN_COLOR || colors.success || '#16a34a'
+                                        : colors.textTertiary || '#94a3b8',
+                                },
+                            ]}
+                        >
+                            <Lucide name={isActive ? 'circle-check-big' : 'circle-x'} size={12} color="#fff" />
                             <AppText
                                 label={isActive ? 'Active' : 'Inactive'}
                                 fontSize={12}
-                                color={isActive ? '#fff' : colors.textSecondary}
+                                color="#fff"
                                 style={{ marginLeft: 4 }}
                             />
                         </View>
@@ -490,17 +499,44 @@ const ProductDetails = ({ navigation, route }) => {
                 <View style={styles.statsRow}>
                     <View style={[styles.statBox, { backgroundColor: colors.surface }]}>
                         <Lucide name="boxes" size={20} color={config.THEME_COLOR} />
-                        <AppText label={String(totalQty)} fontSize={20} fontFamily="FiraSans-Bold" color={colors.text} />
+                        <AppText
+                            label={String(totalQty)}
+                            fontSize={16}
+                            variant={1}
+                            color={colors.text}
+                            numberOfLines={1}
+                            adjustsFontSizeToFit
+                            minimumFontScale={0.7}
+                            style={styles.statValue}
+                        />
                         <AppText label="In stock" fontSize={11} color={colors.textTertiary} />
                     </View>
                     <View style={[styles.statBox, { backgroundColor: colors.surface }]}>
                         <Lucide name="triangle-alert" size={20} color={colors.textSecondary} />
-                        <AppText label={String(reorderLevel || 0)} fontSize={20} fontFamily="FiraSans-Bold" color={colors.text} />
+                        <AppText
+                            label={String(reorderLevel || 0)}
+                            fontSize={16}
+                            variant={1}
+                            color={colors.text}
+                            numberOfLines={1}
+                            adjustsFontSizeToFit
+                            minimumFontScale={0.7}
+                            style={styles.statValue}
+                        />
                         <AppText label="Reorder at" fontSize={11} color={colors.textTertiary} />
                     </View>
                     <View style={[styles.statBox, { backgroundColor: colors.surface }]}>
                         <Lucide name="coins" size={20} color={config.THEME_COLOR} />
-                        <AppText label={costStr} fontSize={20} fontFamily="FiraSans-SemiBold" color={colors.text} numberOfLines={1} />
+                        <AppText
+                            label={costStr}
+                            fontSize={16}
+                            variant={1}
+                            color={colors.text}
+                            numberOfLines={1}
+                            adjustsFontSizeToFit
+                            minimumFontScale={0.7}
+                            style={styles.statValue}
+                        />
                         <AppText label="Cost" fontSize={11} color={colors.textTertiary} />
                     </View>
                 </View>
@@ -713,13 +749,19 @@ const styles = {
     statBox: {
         flex: 1,
         borderRadius: 12,
-        padding: 14,
+        paddingVertical: 14,
+        paddingHorizontal: 8,
         alignItems: 'center',
+        minWidth: 0,
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 1 },
         shadowOpacity: 0.05,
         shadowRadius: 2,
         elevation: 1,
+    },
+    statValue: {
+        width: '100%',
+        textAlign: 'center',
     },
     alertBanner: {
         flexDirection: 'row',

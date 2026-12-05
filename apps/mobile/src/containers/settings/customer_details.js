@@ -21,8 +21,16 @@ const customerInitials = (name) => {
     return `${parts[0][0] || ''}${parts[parts.length - 1][0] || ''}`.toUpperCase();
 };
 
-const sourceMeta = (source, colors) => {
-    if (source === 'account') {
+const sourceMeta = (item, colors) => {
+    if (item?.is_walk_in) {
+        return {
+            short: 'Walk-in',
+            detail: 'Built-in counter customer for anonymous sales',
+            color: colors.textSecondary,
+            bg: colors.surfaceSecondary || colors.background,
+        };
+    }
+    if (item?.source === 'account') {
         return {
             short: 'App account',
             detail: 'Registered through the app',
@@ -30,7 +38,7 @@ const sourceMeta = (source, colors) => {
             bg: `${config.THEME_COLOR}18`,
         };
     }
-    if (source === 'pos') {
+    if (item?.source === 'pos') {
         return {
             short: 'In-store',
             detail: 'Added by staff in-store',
@@ -111,11 +119,11 @@ const CustomerDetails = ({ navigation, route }) => {
         );
     }
 
-    const source = sourceMeta(item.source, colors);
+    const source = sourceMeta(item, colors);
     const isActive = item.is_active !== false && !item.deleted;
     const statusColor = isActive ? config.GREEN_COLOR || '#16a34a' : colors.error;
     const statusLabel = item.deleted ? 'Deleted' : isActive ? 'Active' : 'Inactive';
-    const canEdit = item.source !== 'account';
+    const canEdit = item.source !== 'account' && !item.is_walk_in;
     const details = [
         { label: 'Record type', value: source.detail, icon: 'tag' },
         { label: 'Loyalty points', value: String(Number(item.loyalty_points) || 0), icon: 'star' },

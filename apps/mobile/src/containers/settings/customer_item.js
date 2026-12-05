@@ -6,14 +6,23 @@ import config from '../../config';
 import useTheme from '../../hooks/useTheme';
 import { formatPhone } from '../../utils/format';
 
-const sourceMeta = (source, colors) => {
-    if (source === 'account') {
+const sourceMeta = (item, colors) => {
+    if (item?.is_walk_in) {
+        return { label: 'Walk-in', color: colors.textSecondary, bg: colors.surfaceSecondary || colors.background };
+    }
+    if (item?.source === 'account') {
         return { label: 'App account', color: config.THEME_COLOR, bg: `${config.THEME_COLOR}18` };
     }
-    if (source === 'pos') {
+    if (item?.source === 'pos') {
         return { label: 'In-store', color: colors.textSecondary, bg: colors.surfaceSecondary || colors.background };
     }
     return null;
+};
+
+const formatJoined = (value) => {
+    const d = value ? new Date(value) : null;
+    if (!d || Number.isNaN(d.getTime())) return '';
+    return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 };
 
 const CustomerItem = ({ item, onPress, onEdit }) => {
@@ -26,9 +35,11 @@ const CustomerItem = ({ item, onPress, onEdit }) => {
         parts.length >= 2
             ? `${parts[0][0] || ''}${parts[parts.length - 1][0] || ''}`.toUpperCase()
             : (parts[0] || 'C').slice(0, 2).toUpperCase();
-    const source = sourceMeta(item.source, colors);
-    const phone = item.phone || item.contact || '';
-    const location = item.address || item.location || '';
+    const source = sourceMeta(item, colors);
+    const phone = String(item.phone || item.contact || '').trim();
+    const location = String(item.address || item.location || '').trim();
+    const joined = formatJoined(item.created_at);
+    const hasMeta = Boolean(phone || location || joined);
 
     return (
         <TouchableOpacity
@@ -36,7 +47,7 @@ const CustomerItem = ({ item, onPress, onEdit }) => {
             onPress={onPress}
             style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
         >
-            <View style={styles.topRow}>
+            <View style={[styles.topRow, !hasMeta && { alignItems: 'center' }]}>
                 <View style={[styles.avatar, { backgroundColor: `${config.THEME_COLOR}18` }]}>
                     {item.image ? (
                         <Image source={{ uri: item.image }} style={styles.avatarImage} />
@@ -79,6 +90,19 @@ const CustomerItem = ({ item, onPress, onEdit }) => {
                             />
                         </View>
                     ) : null}
+
+                    {joined ? (
+                        <View style={styles.metaRow}>
+                            <Lucide name="calendar" size={12} color={colors.textTertiary} />
+                            <AppText
+                                label={`Joined ${joined}`}
+                                fontSize={12}
+                                color={colors.textSecondary}
+                                numberOfLines={1}
+                                style={styles.metaText}
+                            />
+                        </View>
+                    ) : null}
                 </View>
 
                 <View style={styles.trailing}>
@@ -97,7 +121,7 @@ const CustomerItem = ({ item, onPress, onEdit }) => {
             </View>
 
             {source ? (
-                <View style={styles.badgeRow}>
+                <View style={[styles.badgeRow, !hasMeta && { marginTop: 8 }]}>
                     <View style={[styles.sourceBadge, { backgroundColor: source.bg }]}>
                         <AppText label={source.label} fontSize={11} color={source.color} variant={1} />
                     </View>
@@ -158,7 +182,7 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         flexWrap: 'wrap',
         gap: 6,
-        marginTop: 12,
+        marginTop: 10,
         marginLeft: 54,
     },
     sourceBadge: {

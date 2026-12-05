@@ -270,7 +270,7 @@ const Dashboard = ({ navigation, route }) => {
     }
 
     return (
-        <SafeAreaView style={{flex:1,backgroundColor:colors.background,paddingBottom:insets.bottom+48}} edges={['left', 'right']}>
+        <SafeAreaView style={{flex:1,backgroundColor:colors.background}} edges={['left', 'right']}>
             <Header navigation={navigation} screen="dashboard" />
             {isLoading && !refreshing ? (
                 <View style={styles.loadingContainer}>
@@ -281,7 +281,8 @@ const Dashboard = ({ navigation, route }) => {
                 <ScrollView
                     showsVerticalScrollIndicator={false}
                     style={{ flex: 1 }}
-                    contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
+                    // Tab bar is absolute (56 + home-indicator). Pad content only enough to clear it.
+                    contentContainerStyle={{ paddingBottom: 56 + Math.max(insets.bottom, 8) + 8 }}
                     refreshControl={
                         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={config.THEME_COLOR} />
                     }>
@@ -592,7 +593,7 @@ const Dashboard = ({ navigation, route }) => {
                             <LineChart
                                 data={data}
                                 width={width - 56}
-                                height={260}
+                                height={200}
                                 spacing={(width - 56) / 7}
                                 initialSpacing={12}
                                 endSpacing={12}
@@ -632,7 +633,7 @@ const Dashboard = ({ navigation, route }) => {
                                 pointerConfig={{
                                     activatePointersOnPress: true,
                                     activatePointersOnLongPress: true,
-                                    pointerStripHeight: 200,
+                                    pointerStripHeight: 160,
                                     pointerStripColor: 'rgba(59, 134, 209, 0.15)',
                                     pointerStripWidth: 2,
                                     pointerColor: config.THEME_COLOR,
@@ -831,8 +832,9 @@ const styles = StyleSheet.create({
     chartContainer: {
         marginHorizontal:10,
         borderRadius:5,
-        padding:16,
-        marginBottom:10,
+        padding:14,
+        paddingBottom:10,
+        marginBottom:4,
         shadowColor:'#000',
         shadowOffset:{width:0,height:2},
         shadowOpacity:0.08,
@@ -843,12 +845,12 @@ const styles = StyleSheet.create({
         flexDirection:'row',
         justifyContent:'space-between',
         alignItems:'center',
-        marginBottom:8
+        marginBottom:6
     },
     chartSummary: {
         flexDirection:'row',
         alignItems:'center',
-        marginBottom:12,
+        marginBottom:8,
         paddingVertical:6,
         paddingHorizontal:10,
         borderRadius:8,
