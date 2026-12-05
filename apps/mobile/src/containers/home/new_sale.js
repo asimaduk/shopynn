@@ -42,8 +42,12 @@ import {
     resolveSaleUnitPrice,
     lineDiscountAmount,
     lineTotal as calcLineTotal,
+    isNonRetryableSaleError,
     isPriceMismatchError,
+    isInsufficientStockError,
     getSaleApiErrorMessage,
+    getInsufficientStockItems,
+    formatInsufficientStockMessage,
 } from '../../utils/bulkDiscount';
 import AppAlert from '../../utils/appAlert';
 import { collectionCharge, normalizeFeePayer } from '../../utils/momoFeePayer';
@@ -1589,7 +1593,7 @@ const NewSale = ({ navigation, route }) => {
                     await writeSecureList(PENDING_SALES_KEY, remaining);
                     DeviceEventEmitter.emit(SALES_LIST_REFRESH_EVENT);
                 } catch (uploadErr) {
-                    if (isPriceMismatchError(uploadErr)) {
+                    if (isNonRetryableSaleError(uploadErr)) {
                         const remaining = (await readSecureList(PENDING_SALES_KEY)).filter(
                             (i) => i?.id !== pendingId,
                         );
@@ -1769,6 +1773,14 @@ const NewSale = ({ navigation, route }) => {
             setCompletedSaleForInvoice(saleForInvoice);
             setShowInvoiceShare(true);
         } catch (e) {
+            if (isInsufficientStockError(e)) {
+                const items = getInsufficientStockItems(e);
+                AppAlert.alert(
+                    items.length > 1 ? 'Not enough stock for several items' : 'Not enough stock',
+                    formatInsufficientStockMessage(items, getSaleApiErrorMessage(e)),
+                );
+                return;
+            }
             if (isPriceMismatchError(e)) {
                 AppAlert.alert('Price mismatch', getSaleApiErrorMessage(e));
                 return;
@@ -2065,6 +2077,30 @@ const NewSale = ({ navigation, route }) => {
                         }
                         if (!selectedCustomer?.id) {
                             AppAlert.alert('Select customer', 'Please select a customer before proceeding.');
+                            return;
+                        }
+                        const warehouseId = resolvedWarehouseId;
+                        const shortItems = orders
+                            .map((prod) => {
+                                const available = getAvailableQtyForStore(prod, warehouseId);
+                                const needed = Number(prod.order_quantity) || 0;
+                                if (available === null || !Number.isFinite(available) || needed <= available) {
+                                    return null;
+                                }
+                                return {
+                                    name: prod.name,
+                                    available,
+                                    needed,
+                                };
+                            })
+                            .filter(Boolean);
+                        if (shortItems.length) {
+                            AppAlert.alert(
+                                shortItems.length > 1
+                                    ? 'Not enough stock for several items'
+                                    : 'Not enough stock',
+                                formatInsufficientStockMessage(shortItems),
+                            );
                             return;
                         }
                         setShowPaymentOptions(true);

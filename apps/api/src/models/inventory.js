@@ -12,6 +12,7 @@ export const getAllInventoriesService = async (warehouse_id, tenant_id = null, q
     const stockStatus = (queryParams.stockStatus || "").toLowerCase();
     const isLow = stockStatus === "low";
     const isNearLow = stockStatus === "nearlow" || stockStatus === "near_low";
+    const isNegative = stockStatus === "negative" || stockStatus === "below_zero";
 
     const conditions = [];
     const params = [];
@@ -24,7 +25,9 @@ export const getAllInventoriesService = async (warehouse_id, tenant_id = null, q
         conditions.push(`inv.tenant_id=$${params.length}`);
     }
     let where = conditions.join(" AND ");
-    if (isLow) {
+    if (isNegative) {
+        where += " AND inv.quantity_available < 0";
+    } else if (isLow) {
         where += " AND inv.quantity_available <= COALESCE(inv.minimum_stock_level, 0)";
     } else if (isNearLow) {
         where += " AND inv.quantity_available > COALESCE(inv.minimum_stock_level, 0) AND inv.quantity_available <= 2 * COALESCE(inv.minimum_stock_level, 0)";

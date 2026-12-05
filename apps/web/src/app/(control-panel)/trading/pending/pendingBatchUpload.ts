@@ -1,6 +1,7 @@
 import type { AppDispatch } from '@/store/store';
 import { setPendingSales } from './pendingSalesSlice';
 import { showMessage } from '@fuse/core/FuseMessage/fuseMessageSlice';
+import { getSaleApiErrorMessage, isInsufficientStockError } from '@/utils/bulkDiscount';
 
 function safeString(v: any): string {
 	if (typeof v === 'string') return v;
@@ -9,11 +10,19 @@ function safeString(v: any): string {
 }
 
 function getErrorCode(err: any): string {
-	return safeString(err?.response?.data?.code || err?.response?.data?.error?.code || err?.response?.data?.data?.code).toUpperCase();
+	return safeString(
+		err?.data?.data?.code ||
+			err?.data?.code ||
+			err?.error?.data?.data?.code ||
+			err?.error?.data?.code ||
+			err?.response?.data?.code ||
+			err?.response?.data?.error?.code ||
+			err?.response?.data?.data?.code
+	).toUpperCase();
 }
 
 function getErrorMessage(err: any): string {
-	return safeString(err?.response?.data?.message || err?.response?.data?.error || err?.message || 'Upload failed.');
+	return safeString(getSaleApiErrorMessage(err, 'Upload failed.'));
 }
 
 type CreateSale = (payload: any) => PromiseLike<any>;
@@ -38,15 +47,16 @@ export async function uploadAllPendingSales(
 
 			try {
 				const res: any = await createSale(record.payload);
-				if (!res?.data) {
-					stillPending.push({
-						...record,
-						attempts: Number(record?.attempts ?? 0) + 1,
-						last_attempt_at: nowIso,
-						last_error_code: record?.last_error_code ?? 'UNKNOWN',
-						last_error_message: record?.last_error_message ?? 'Upload failed.'
-					});
-				}
+				if (res?.data) continue;
+				const err = res?.error || res;
+				const code = getErrorCode(err) || (isInsufficientStockError(err) ? 'INSUFFICIENT_STOCK' : 'UNKNOWN');
+				stillPending.push({
+					...record,
+					attempts: Number(record?.attempts ?? 0) + 1,
+					last_attempt_at: nowIso,
+					last_error_code: code,
+					last_error_message: getErrorMessage(err) || record?.last_error_message || 'Upload failed.'
+				});
 			} catch (err) {
 				stillPending.push({
 					...record,

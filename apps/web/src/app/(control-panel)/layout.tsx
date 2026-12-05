@@ -1,6 +1,6 @@
-import MainLayout from 'src/components/MainLayout';
 import PermissionGate from '@auth/PermissionGate';
 import { TourProvider } from 'src/features/tour';
+import SubscriptionAwareShell from './SubscriptionAwareShell';
 
 function Layout({ children }) {
 	return (
@@ -43,7 +43,7 @@ function Layout({ children }) {
 			fallback={<></>}
 		>
 			<TourProvider>
-				<MainLayout>{children}</MainLayout>
+				<SubscriptionAwareShell>{children}</SubscriptionAwareShell>
 			</TourProvider>
 		</PermissionGate>
 	);

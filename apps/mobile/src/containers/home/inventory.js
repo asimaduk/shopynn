@@ -51,6 +51,15 @@ const isProductLowStock = (item) => {
 
 const stockStatusForItem = (item) => {
     const stock = productListedQuantity(item);
+    if (stock < 0) {
+        return {
+            label: 'Below zero',
+            tone: 'negative',
+            color: '#dc2626',
+            bg: 'rgba(220,38,38,0.18)',
+            icon: 'trending-down',
+        };
+    }
     if (stock === 0) {
         return {
             label: 'Out of Stock',
@@ -114,7 +123,7 @@ const Inventory = ({ navigation, route }) => {
     const [isLoading, setIsLoading] = useState(false);
     const [refreshing, setRefreshing] = useState(false);
     const [selectedCategory, setSelectedCategory] = useState('all');
-    const [stockFilter, setStockFilter] = useState('all'); // all, low, inStock
+    const [stockFilter, setStockFilter] = useState('all'); // all, low, inStock, outStock, negative
 
     const hasLoadedRef = useRef(false);
 
@@ -170,10 +179,11 @@ const Inventory = ({ navigation, route }) => {
         if (stockFilter === 'low') {
             filtered = filtered.filter((product) => isProductLowStock(product));
         } else if (stockFilter === 'inStock') {
-            filtered = filtered.filter(product => product.inventory > 0);
-        }
-        else if (stockFilter === 'outStock') {
-            filtered = filtered.filter(product => product.inventory === 0);
+            filtered = filtered.filter(product => productListedQuantity(product) > 0);
+        } else if (stockFilter === 'outStock') {
+            filtered = filtered.filter(product => productListedQuantity(product) === 0);
+        } else if (stockFilter === 'negative') {
+            filtered = filtered.filter(product => productListedQuantity(product) < 0);
         }
 
         setFilteredProducts(filtered);
@@ -181,7 +191,8 @@ const Inventory = ({ navigation, route }) => {
 
     const totalProducts = products.length;
     const lowStockCount = products.filter((p) => isProductLowStock(p)).length;
-    const outStockCount = products.filter(p => p.inventory === 0).length;
+    const outStockCount = products.filter(p => productListedQuantity(p) === 0).length;
+    const negativeStockCount = products.filter((p) => productListedQuantity(p) < 0).length;
 
     const closeMenuThen = (action) => {
         setShowMenu(false);
@@ -225,10 +236,19 @@ const Inventory = ({ navigation, route }) => {
                     </View>
                 </View>
                 <View style={[styles.statCard, { backgroundColor: colors.surface }]}>
-                    <Lucide name="package-x" color="#f00" size={18} />
+                    <Lucide name={negativeStockCount > 0 ? 'trending-down' : 'package-x'} color="#dc2626" size={18} />
                     <View style={{marginLeft:8}}>
-                        <AppText label={outStockCount.toString()} variant={1} fontSize={18} color={colors.text} />
-                        <AppText label={'Out of Stock'} fontSize={11} color={colors.textTertiary} />
+                        <AppText
+                            label={(negativeStockCount > 0 ? negativeStockCount : outStockCount).toString()}
+                            variant={1}
+                            fontSize={18}
+                            color={colors.text}
+                        />
+                        <AppText
+                            label={negativeStockCount > 0 ? 'Below zero' : 'Out of Stock'}
+                            fontSize={11}
+                            color={colors.textTertiary}
+                        />
                     </View>
                 </View>
             </View>
@@ -282,6 +302,13 @@ const Inventory = ({ navigation, route }) => {
                         style={[styles.filterChip, { backgroundColor: colors.surface, borderColor: colors.border }, stockFilter === 'outStock' && { backgroundColor: config.THEME_COLOR, borderColor: config.THEME_COLOR }]}>
                         <Lucide name="package-x" color={stockFilter === 'outStock' ? colors.textInverse : '#f00'} size={14} style={{marginRight:4}} />
                         <AppText label={'Out of Stock'} fontSize={12} variant={stockFilter === 'outStock' ? 1 : 2} color={stockFilter === 'outStock' ? colors.textInverse : colors.textSecondary} />
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                        activeOpacity={.6}
+                        onPress={() => setStockFilter('negative')}
+                        style={[styles.filterChip, { backgroundColor: colors.surface, borderColor: colors.border }, stockFilter === 'negative' && { backgroundColor: config.THEME_COLOR, borderColor: config.THEME_COLOR }]}>
+                        <Lucide name="trending-down" color={stockFilter === 'negative' ? colors.textInverse : '#dc2626'} size={14} style={{marginRight:4}} />
+                        <AppText label={'Below zero'} fontSize={12} variant={stockFilter === 'negative' ? 1 : 2} color={stockFilter === 'negative' ? colors.textInverse : colors.textSecondary} />
                     </TouchableOpacity>
                 </ScrollView>
             </View>

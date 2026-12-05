@@ -43,8 +43,8 @@ function imageSrc(key?: string | null) {
  * One-time post-login modal for the latest undismissed critical announcement.
  */
 export default function PlatformAnnouncementModal() {
-	const { data: user, isGuest } = useUser();
-	const skip = Boolean(isGuest || !user);
+	const { data: user, isGuest, subscriptionExpired } = useUser();
+	const skip = Boolean(isGuest || !user || subscriptionExpired);
 	const { data } = useGetActivePlatformAnnouncementsQuery(undefined, { skip });
 	const [open, setOpen] = useState(false);
 	const [active, setActive] = useState<PlatformAnnouncement | null>(null);

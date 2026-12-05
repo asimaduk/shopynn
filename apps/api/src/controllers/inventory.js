@@ -33,6 +33,18 @@ export const getLowStockInventories = async (req, res, next) => {
     }
 };
 
+export const getNegativeStockInventories = async (req, res, next) => {
+    try {
+        const query = { ...req.query, stockStatus: "negative" };
+        const inventories = await getAllInventoriesService(req.user.warehouse_id, req.user.tenant_id, query, {
+            allStores: hasMultiStoreAccess(req),
+        });
+        handleResponse(res, 200, "Negative stock inventories.", inventories);
+    } catch (error) {
+        next(error);
+    }
+};
+
 export const getSlowMovingInventories = async (req, res, next) => {
     try {
         const inventories = await getSlowMovingInventoriesService(req.user.tenant_id, req.query);

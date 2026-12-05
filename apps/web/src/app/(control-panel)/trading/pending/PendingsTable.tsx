@@ -10,6 +10,7 @@ import { useAppDispatch, useAppSelector } from 'src/store/hooks';
 import { removeItem, selectPendingSales, setPendingSales } from './pendingSalesSlice';
 import toast from 'react-hot-toast';
 import { URLS } from '@/configs/settingsConfig';
+import { getSaleApiErrorMessage } from '@/utils/bulkDiscount';
 
 function safeString(v: any): string {
 	if (typeof v === 'string') return v;
@@ -18,11 +19,19 @@ function safeString(v: any): string {
 }
 
 function getErrorCode(err: any): string {
-	return safeString(err?.response?.data?.code || err?.response?.data?.error?.code || err?.response?.data?.data?.code).toUpperCase();
+	return safeString(
+		err?.data?.data?.code ||
+			err?.data?.code ||
+			err?.error?.data?.data?.code ||
+			err?.error?.data?.code ||
+			err?.response?.data?.code ||
+			err?.response?.data?.error?.code ||
+			err?.response?.data?.data?.code
+	).toUpperCase();
 }
 
 function getErrorMessage(err: any): string {
-	return safeString(err?.response?.data?.message || err?.response?.data?.error || err?.message || 'Upload failed.');
+	return safeString(getSaleApiErrorMessage(err, 'Upload failed.'));
 }
 
 function formatDateAndTime(date: string): string {
@@ -67,6 +76,8 @@ function ProductsTable() {
 					dispatch(removeItem({id}));
 				}
 				else {
+					const err = (res as any)?.error || res;
+					const message = getErrorMessage(err);
 					dispatch(setPendingSales(pendingSales.map((p) => {
 						if ((p?.payload ? p.id : p?.id) !== id) return p;
 						const r = p?.payload ? p : { id, payload: record.payload };
@@ -74,15 +85,15 @@ function ProductsTable() {
 							...r,
 							attempts: Number(r?.attempts ?? 0) + 1,
 							last_attempt_at: nowIso,
-							last_error_code: r?.last_error_code ?? 'UNKNOWN',
-							last_error_message: r?.last_error_message ?? 'Upload failed.'
+							last_error_code: getErrorCode(err) || r?.last_error_code || 'UNKNOWN',
+							last_error_message: message || r?.last_error_message || 'Upload failed.'
 						};
 					})));
-					toast.error('An error occurred. Please re-upload.')
+					toast.error(message || 'An error occurred. Please re-upload.')
 				}
 			})
 			.catch(err=> {
-				// dispatch(showMessage({ message: `Error uploading sale item: ${err.message}. Please try again.`, variant: 'error' }))
+				const message = getErrorMessage(err);
 				dispatch(setPendingSales(pendingSales.map((p) => {
 					if ((p?.payload ? p.id : p?.id) !== id) return p;
 					const r = p?.payload ? p : { id, payload: record.payload };
@@ -91,10 +102,10 @@ function ProductsTable() {
 						attempts: Number(r?.attempts ?? 0) + 1,
 						last_attempt_at: nowIso,
 						last_error_code: getErrorCode(err) || r?.last_error_code || null,
-						last_error_message: getErrorMessage(err) || r?.last_error_message || null
+						last_error_message: message || r?.last_error_message || null
 					};
 				})));
-				toast.error(`Error uploading sale item: ${err.message}. Please try again.`);
+				toast.error(message || `Error uploading sale item. Please try again.`);
 			})
 			.finally(()=> setProcessing(false))
 	}

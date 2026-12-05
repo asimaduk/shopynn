@@ -1,6 +1,6 @@
 import express from "express";
 import auth from "../middleware/auth.js";
-import { createBulkUpdates, getAllInventories, getExpiringInventories, getInventoryCount, getLowStockInventories, getSlowMovingInventories, getStockSummary, getTopSellingInventories, setInventoryReorderLevel } from "../controllers/inventory.js";
+import { createBulkUpdates, getAllInventories, getExpiringInventories, getInventoryCount, getLowStockInventories, getNegativeStockInventories, getSlowMovingInventories, getStockSummary, getTopSellingInventories, setInventoryReorderLevel } from "../controllers/inventory.js";
 import { requireAnyPermission, requirePermission } from "../middleware/requirePermission.js";
 
 const router = express.Router();
@@ -8,6 +8,7 @@ const router = express.Router();
 router.get("/", auth, requirePermission("inventory.view"), getAllInventories);
 router.get("/count", auth, requirePermission("inventory.view"), getInventoryCount);
 router.get("/low-stock", auth, requireAnyPermission("inventory.low_stock.view", "inventory.view"), getLowStockInventories);
+router.get("/negative-stock", auth, requirePermission("inventory.view"), getNegativeStockInventories);
 router.get("/slow-moving", auth, requirePermission("inventory.view"), getSlowMovingInventories);
 router.get("/expiring", auth, requireAnyPermission("inventory.expiring.view", "inventory.view"), getExpiringInventories);
 router.get("/top-selling", auth, requirePermission("inventory.view"), getTopSellingInventories);

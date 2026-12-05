@@ -78,9 +78,11 @@ function AuthGuardRedirect({ auth, children, loginRedirectUrl = '/' }: AuthGuard
 
 		if (subscriptionExpired) {
 			const onRenewalPath =
-				pathname.startsWith('/apps/profile') || pathname.startsWith('/subscription');
+				pathname.startsWith('/subscription') ||
+				pathname.startsWith('/apps/profile/billing') ||
+				pathname.startsWith('/apps/profile/payments');
 			if (!onRenewalPath) {
-				navigate('/apps/profile');
+				navigate('/subscription');
 			}
 			setAccessGranted(onRenewalPath);
 			return;

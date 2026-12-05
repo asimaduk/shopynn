@@ -29,6 +29,14 @@ function mobileStoreUrlForDevice(): string | null {
   return null;
 }
 
+function WindowsIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
+      <path d="M3 5.5 10.5 4.4v7.1H3V5.5Zm0 13 7.5 1.1v-7.2H3v6.1Zm8.3 1.2L21 21V12.9h-9.7v6.8ZM11.3 11.5H21V3l-9.7 1.4v7.1Z" />
+    </svg>
+  );
+}
+
 function DownloadRoute() {
   useEffect(() => {
     const target = mobileStoreUrlForDevice();
@@ -62,23 +70,23 @@ function DownloadRoute() {
                 href={DESKTOP_WINDOWS_URL}
                 className="rounded-xl border border-border p-4 transition hover:bg-muted/40"
               >
-                <div className="font-medium">Windows</div>
-                <div className="mt-1 text-sm text-muted-foreground">Download the Shopynn installer (.exe).</div>
+                <div className="flex items-center gap-2 font-medium">
+                  <WindowsIcon className="h-4 w-4" />
+                  Windows
+                </div>
+                <div className="mt-1 text-sm text-muted-foreground">Download for Windows</div>
               </a>
               <a
                 href={DESKTOP_MAC_URL}
                 className="rounded-xl border border-border p-4 transition hover:bg-muted/40"
               >
-                <div className="font-medium">Mac</div>
-                <div className="mt-1 text-sm text-muted-foreground">Download the Mac app (.zip).</div>
+                <div className="flex items-center gap-2 font-medium">
+                  <Apple className="h-4 w-4" />
+                  Mac
+                </div>
+                <div className="mt-1 text-sm text-muted-foreground">Download for Mac</div>
               </a>
             </div>
-
-            <ul className="mt-6 space-y-2 text-sm text-muted-foreground">
-              <li>Windows installs from `Shopynn-Setup.exe` and adds a Desktop shortcut.</li>
-              <li>Mac customers should receive a zipped `Shopynn.app`.</li>
-              <li>The desktop app uses the live Shopynn server, so internet is still required.</li>
-            </ul>
           </section>
 
           <section className="rounded-2xl border border-border bg-card p-6 shadow-card">
@@ -88,7 +96,7 @@ function DownloadRoute() {
               </div>
               <div>
                 <h2 className="font-display text-xl font-semibold">Mobile app</h2>
-                <p className="text-sm text-muted-foreground">For customers and staff using Android or iPhone.</p>
+                <p className="text-sm text-muted-foreground">For staff and customers on Android or iPhone.</p>
               </div>
             </div>
 
@@ -124,11 +132,6 @@ function DownloadRoute() {
               <ExternalLink className="h-4 w-4" />
             </a>
           </section>
-        </div>
-
-        <div className="mt-8 rounded-2xl border border-border bg-muted/40 p-5 text-sm text-muted-foreground">
-          First release note: unsigned desktop installers may trigger a Windows SmartScreen or macOS first-open warning.
-          Users can still open the app after confirming the prompt.
         </div>
       </div>
     </LegalPageShell>

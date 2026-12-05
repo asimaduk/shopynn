@@ -245,6 +245,15 @@ const navigationConfig: FuseNavItemType[] = [
 				requiredFeatures: ['inventory.reorder.view']
 			},
 			{
+				id: 'inventory.negative-stock',
+				title: 'Negative stock',
+				type: 'item',
+				icon: 'heroicons-outline:arrow-trending-down',
+				url: '/inventory/negative-stock',
+				requiredPermissions: ['inventory.view'],
+				requiredFeatures: ['inventory.view']
+			},
+			{
 				id: 'inventory.expiring',
 				title: 'Expiring',
 				type: 'item',

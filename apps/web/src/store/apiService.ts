@@ -18,6 +18,13 @@ const SUBSCRIPTION_GATE_CODES = new Set([
 
 const rawBaseQuery = fetchBaseQuery({
 	baseUrl: API_BASE_URL,
+	// Bypass browser HTTP/disk cache. RTK forceRefetch only skips the Redux cache;
+	// Chrome will still serve stale GETs without this (Firefox often does not).
+	fetchFn: (input, init) =>
+		fetch(input, {
+			...init,
+			cache: init?.cache ?? 'no-store'
+		}),
 	prepareHeaders: async (headers) => {
 		const session = await getSession();
 		globalHeaders.Authorization = `Bearer ${session.accessToken}`;
@@ -88,8 +95,8 @@ const baseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError, o
 						variant: 'warning',
 						autoHideDuration: 5000,
 						message: code === 'FEATURE_NOT_AVAILABLE'
-							? 'This feature is not included in your current plan. Review plans in your profile.'
-							: 'Subscription access is required to continue. Review billing in your profile.'
+							? 'This feature is not included in your current plan. Review plans to upgrade.'
+							: 'Subscription access is required to continue. Activate your plan to unlock Shopynn.'
 					}
 				}
 			);
@@ -103,7 +110,7 @@ const baseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError, o
 						!window.location.pathname.startsWith('/apps/profile') &&
 						!window.location.pathname.startsWith('/subscription')
 					) {
-						window.location.assign('/apps/profile');
+						window.location.assign('/subscription');
 					}
 				}, 400);
 			}

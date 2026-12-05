@@ -2,9 +2,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   Animated,
   BackHandler,
+  Dimensions,
   Easing,
   Keyboard,
   Pressable,
+  ScrollView,
   StyleSheet,
   TouchableOpacity,
   View,
@@ -203,12 +205,28 @@ const AppAlertHost = () => {
           />
         ) : null}
         {alert.message ? (
-          <AppText
-            label={alert.message}
-            fontSize={14}
-            color={colors.textSecondary}
-            style={styles.message}
-          />
+          <ScrollView
+            style={[
+              styles.messageScroll,
+              {
+                maxHeight: Math.min(
+                  Dimensions.get('window').height * 0.4,
+                  280,
+                ),
+              },
+            ]}
+            contentContainerStyle={styles.messageScrollContent}
+            bounces={false}
+            showsVerticalScrollIndicator
+            keyboardShouldPersistTaps="handled"
+          >
+            <AppText
+              label={alert.message}
+              fontSize={14}
+              color={colors.textSecondary}
+              style={styles.message}
+            />
+          </ScrollView>
         ) : null}
         <View style={stacked ? styles.actionsStacked : styles.actionsRow}>
           {ordered.map(renderButton)}
@@ -255,11 +273,17 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   title: { textAlign: 'center', marginBottom: 6 },
+  messageScroll: {
+    width: '100%',
+    marginBottom: 6,
+  },
+  messageScrollContent: {
+    flexGrow: 0,
+    paddingHorizontal: 4,
+  },
   message: {
     textAlign: 'center',
     lineHeight: 20,
-    marginBottom: 6,
-    paddingHorizontal: 4,
   },
   actionsRow: { flexDirection: 'row', width: '100%', gap: 10, marginTop: 16 },
   actionsStacked: { width: '100%', gap: 10, marginTop: 16 },

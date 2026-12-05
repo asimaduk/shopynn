@@ -1,5 +1,5 @@
-import { redirect } from 'next/navigation';
+import ActivateSubscriptionPage from './ActivateSubscriptionPage';
 
-export default function LegacySubscriptionPage() {
-	redirect('/apps/profile');
+export default function SubscriptionPage() {
+	return <ActivateSubscriptionPage />;
 }

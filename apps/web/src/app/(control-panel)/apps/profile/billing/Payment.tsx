@@ -67,9 +67,9 @@ export default function Payment() {
 
 	useEffect(() => {
 		if (user != null && !canCheckout) {
-			router.replace('/apps/profile');
+			router.replace(subscriptionExpired ? '/subscription' : '/apps/profile');
 		}
-	}, [user, canCheckout, router]);
+	}, [user, canCheckout, subscriptionExpired, router]);
 
 	if (user == null) return <FuseLoading />;
 	if (!canCheckout) return <FuseLoading />;

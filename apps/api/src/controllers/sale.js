@@ -21,9 +21,9 @@ export const createSale = async (req, res, next) => {
         const newSale = await createSaleService(req.body);
         handleResponse(res, 201, "Sale creation success.", newSale);
     } catch (error) {
-        if (error?.code === "PRICE_MISMATCH" || error?.status === 400) {
+        if (error?.code === "PRICE_MISMATCH" || error?.code === "INSUFFICIENT_STOCK" || error?.status === 400) {
             return handleResponse(res, 400, error.message, {
-                code: error.code || "PRICE_MISMATCH",
+                code: error.code || "BAD_REQUEST",
                 ...(error.details || {}),
             });
         }

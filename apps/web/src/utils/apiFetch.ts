@@ -44,12 +44,14 @@ const apiFetch = async (endpoint: string, options: FetchOptions = {}) => {
 	const method = restOptions.method || 'GET';
 
 	const config: FetchOptions = {
+		...restOptions,
 		headers: {
 			...(method !== 'GET' && { 'Content-Type': 'application/json' }),
 			...globalHeaders,
 			...headers
 		},
-		...restOptions
+		// Default: do not let Chrome serve stale GETs from HTTP/disk cache.
+		cache: restOptions.cache ?? 'no-store'
 	};
 
 	try {

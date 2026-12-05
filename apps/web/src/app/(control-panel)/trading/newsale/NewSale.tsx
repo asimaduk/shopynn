@@ -23,6 +23,8 @@ import FuseSvgIcon from '@fuse/core/FuseSvgIcon';
 import { useThemeMediaQuery } from '@fuse/hooks';
 import SelectHeldSale from './SelectHeldSale';
 import ConfirmDialog from './ConfirmDialog';
+import StockNoticeDialog from './StockNoticeDialog';
+import PosProductTile from '../PosProductTile';
 import PaymentDialog, { type PosCartSnapshot } from './PaymentDialog';
 import A4ReceiptPreviewDialog, { type A4SaleReceiptPayload } from './A4ReceiptPreviewDialog';
 import SaleInvoiceDialog from '../sales/SaleInvoiceDialog';
@@ -40,7 +42,7 @@ import { useAppDispatch, useAppSelector } from 'src/store/hooks';
 import { addItem, removeItem } from '../pending/pendingSalesSlice';
 import useUser from '@auth/useUser';
 
-import { addHeldItem, setProducts, setCategories, setCustomers, selectProducts, selectCategories, selectCustomers } from './newSaleSlice';
+import { addHeldItem, setProducts, setCategories, setCustomers, selectProducts, selectCategories, selectCustomers, selectHeldSales } from './newSaleSlice';
 import FuseLoading from '@fuse/core/FuseLoading';
 import { useCreateSaleMutation } from '../TradingApi';
 import { URLS } from '@/configs/settingsConfig';
@@ -52,8 +54,11 @@ import {
 	resolveSaleUnitPrice,
 	lineDiscountAmount,
 	lineTotal as calcLineTotal,
-	isPriceMismatchError,
+	isNonRetryableSaleError,
+	isInsufficientStockError,
 	getSaleApiErrorMessage,
+	getInsufficientStockItems,
+	formatInsufficientStockMessage,
 } from '@/utils/bulkDiscount';
 import { useGetCompanyProfileQuery } from '../../company-profile/CompanyProfileApi';
 import { formatQty } from '@/utils/formatQty';
@@ -95,6 +100,21 @@ function getPosProductDisplayQty(prod: EcommerceProduct, warehouseId: string | n
 	return Number((prod as any)?.inventory ?? 0) || 0;
 }
 
+function getPosProductMinStock(prod: EcommerceProduct, warehouseId: string | number | null): number | null {
+	const storesQuantities: unknown[] = Array.isArray((prod as any)?.stores_quantities)
+		? (prod as any).stores_quantities
+		: [];
+	if (storesQuantities.length > 0 && warehouseId != null) {
+		const storeQtyMatch = storesQuantities.find(
+			(item: any) => String(item?.warehouse_id) === String(warehouseId)
+		) as { minimum_stock_level?: unknown } | undefined;
+		const m = Number(storeQtyMatch?.minimum_stock_level);
+		return Number.isFinite(m) && m > 0 ? m : null;
+	}
+	const m = Number((prod as any)?.minimum_stock_level);
+	return Number.isFinite(m) && m > 0 ? m : null;
+}
+
 /**
  * The new sale page.
  */
@@ -106,6 +126,15 @@ function NewSale() {
     const { data: user } = useUser();
 	const { data: companyProfile } = useGetCompanyProfileQuery(undefined, { refetchOnMountOrArgChange: true });
 	const [processing, setProcessing] = useState(false);
+	const [stockNotice, setStockNotice] = useState<{ open: boolean; title: string; message: string }>({
+		open: false,
+		title: 'Not enough stock',
+		message: ''
+	});
+
+	const showStockNotice = useCallback((message: string, title = 'Not enough stock') => {
+		setStockNotice({ open: true, title, message });
+	}, []);
 	const bulkDiscount = useMemo(() => {
 		if (companyProfile?.bulkDiscount) {
 			return normalizeBulkDiscount(companyProfile.bulkDiscount);
@@ -123,6 +152,8 @@ function NewSale() {
 
     const categories = useAppSelector(selectCategories);
     const customers_data = useAppSelector(selectCustomers);
+    const heldSales = useAppSelector(selectHeldSales);
+    const heldCount = Array.isArray(heldSales) ? heldSales.length : 0;
 
     const isMobile = useThemeMediaQuery((theme) => theme.breakpoints.down('lg'));
     const isNarrow = useThemeMediaQuery((theme) => theme.breakpoints.down('md'));
@@ -390,13 +421,15 @@ function NewSale() {
         // If store-level quantities exist, enforce them. Otherwise, fall back to general inventory.
         if (storesQuantities.length > 0) {
             if (!storeQtyMatch || !Number.isFinite(availableQty) || availableQty < 1) {
-                toast.error(`${warehouse?.name || 'Selected store'} is out of stock`)
+                showStockNotice(
+                    `${warehouse?.name || 'Selected store'} is out of stock for ${prod.name || 'this item'}.`
+                );
                 return;
             }
         } else {
             const inv = Number((prod as any)?.inventory ?? 0);
             if (!Number.isFinite(inv) || inv < 1) {
-                toast.error('Totally out of stock')
+                showStockNotice(`${prod.name || 'This item'} is totally out of stock.`);
                 return;
             }
         }
@@ -418,7 +451,9 @@ function NewSale() {
 
         const nextQty = (Number(y.order_quantity) || 0) + 1;
         if (nextQty > Number(y.quantity_available)) {
-            toast.error(`You cannot sell more than available quantity: ${formatQty(y.quantity_available)}`)
+            showStockNotice(
+                `Not enough stock for ${y.name || 'this item'}. Available: ${formatQty(y.quantity_available)}.`
+            );
             return;
         }
         setCurrentOrder(currentOrder.map((c) => (c.id == prod.id ? { ...c, order_quantity: nextQty } : c)));
@@ -581,6 +616,26 @@ function NewSale() {
             return;
         }
 
+        const clearCartAfterSale = () => {
+            updateLocalProductsQuantity(currentOrder);
+            setCustomer(null);
+            setCurrentOrder([]);
+            setCartFilterText('');
+        };
+
+        const showSaleHardFailure = (err: any) => {
+            dispatch(removeItem({ id }));
+            if (isInsufficientStockError(err)) {
+                const items = getInsufficientStockItems(err);
+                showStockNotice(
+                    formatInsufficientStockMessage(items, getSaleApiErrorMessage(err)),
+                    items.length > 1 ? 'Not enough stock for several items' : 'Not enough stock'
+                );
+                return;
+            }
+            showStockNotice(getSaleApiErrorMessage(err), 'Could not complete sale');
+        };
+
         // Pending-first: queue locally, then upload when online.
         dispatch(addItem(pendingRecord));
 
@@ -591,12 +646,12 @@ function NewSale() {
                     if ('error' in res && res.error) {
                         const err = res.error as any;
                         const message = getSaleApiErrorMessage(err);
-                        if (isPriceMismatchError(err) || String(message).toLowerCase().includes('mismatch')) {
-                            dispatch(removeItem({ id }));
-                            toast.error(message);
+                        if (isNonRetryableSaleError(err) || String(message).toLowerCase().includes('mismatch')) {
+                            showSaleHardFailure(err);
                             return;
                         }
                         toast.error(message || 'Sale could not be uploaded. Saved to pending sales.');
+                        clearCartAfterSale();
                         afterSaleSaved();
                         return;
                     }
@@ -604,9 +659,11 @@ function NewSale() {
                         dispatch(removeItem({ id }));
                         toast.success('Sale uploaded successfully.');
                         const saleId = (res.data as { id?: string })?.id;
+                        clearCartAfterSale();
                         afterSaleSaved(saleId);
                     } else {
                         toast.success('Record saved in pending sales.');
+                        clearCartAfterSale();
                         afterSaleSaved();
                     }
 
@@ -614,40 +671,50 @@ function NewSale() {
                 })
                 .catch((err) => {
                     const message = getSaleApiErrorMessage(err);
-                    if (isPriceMismatchError(err) || String(message).toLowerCase().includes('mismatch')) {
-                        dispatch(removeItem({ id }));
-                        toast.error(message);
+                    if (isNonRetryableSaleError(err) || String(message).toLowerCase().includes('mismatch')) {
+                        showSaleHardFailure(err);
                         return;
                     }
                     toast.error(message || 'Sale could not be uploaded. Saved to pending sales.');
+                    clearCartAfterSale();
                     afterSaleSaved();
                 })
                 .finally(() => setProcessing(false));
-        } else {
-            toast.success('Offline — sale queued. It will sync when you reconnect.');
-            afterSaleSaved();
+            return;
         }
 
-        updateLocalProductsQuantity(currentOrder)
-        
-        setCustomer(null);
-        setCurrentOrder([]);
-        setCartFilterText('');
+        toast.success('Offline — sale queued. It will sync when you reconnect.');
+        clearCartAfterSale();
+        afterSaleSaved();
     }
 
     const handleRefreshProducts = async () => {
-        setProcessing(true); 
-        const promise = store.store.dispatch(ECommerceApi.endpoints.getECommerceProductsWithPagination.initiate({pageType:'pos'},{forceRefetch:true}));
-        const { data } = await promise;    
-            
-        if (Array.isArray(data)) {
+        setProcessing(true);
+        try {
+            const promise = store.store.dispatch(
+                ECommerceApi.endpoints.getECommerceProductsWithPagination.initiate(
+                    { pageType: 'pos' },
+                    { forceRefetch: true }
+                )
+            );
+            const { data, error, isError, isSuccess } = await promise;
+            promise.unsubscribe();
+
+            if (isError || error || !isSuccess || !Array.isArray(data)) {
+                toast.error('Could not refresh products. Check your connection and try again.');
+                return;
+            }
+
             __setProducts(data);
             localStorage.setItem(_PRODUCTS_, JSON.stringify(data));
             toast.success(
                 data.length ? 'Products data refreshed.' : 'Product list is empty.'
             );
+        } catch {
+            toast.error('Could not refresh products. Check your connection and try again.');
+        } finally {
+            setProcessing(false);
         }
-        setProcessing(false);
     }
 
     const handleRefreshCategories = () => void refreshCategories({ notify: true, blocking: true });
@@ -705,7 +772,7 @@ function NewSale() {
 					className={`w-full md:w-5/7 min-h-0 flex-col flex-1 p-3 md:p-4 overflow-hidden ${
 						isNarrow && mobilePane !== 'products' ? 'hidden' : 'flex'
 					}`}
-					style={{ backgroundColor: '#fefefe' }}
+					sx={{ bgcolor: 'background.paper' }}
 					data-tour="sales-product-search"
 				>
                     <div className='flex w-full pb-2 flex-col sm:flex-row items-stretch sm:items-center gap-3 justify-between'>
@@ -997,101 +1064,33 @@ function NewSale() {
                                         key={`pos-skel-${i}`}
                                         sx={(theme) => ({
                                             p: 1,
-                                            borderRadius: 1.5,
+                                            borderRadius: 2,
                                             border: `1px solid ${theme.palette.divider}`,
-                                            backgroundColor: theme.palette.background.default
+                                            backgroundColor: theme.palette.background.paper
                                         })}
                                     >
                                         <Skeleton
                                             variant="rounded"
-                                            sx={{ width: '100%', height: { xs: 72, sm: 82, md: 90 } }}
+                                            sx={{ width: '100%', height: { xs: 88, sm: 96, md: 104 } }}
                                         />
-                                        <Skeleton variant="text" sx={{ mt: 0.8, width: '90%' }} />
-                                        <Skeleton variant="text" sx={{ width: '55%' }} />
-                                        <Box sx={{ display: 'flex', justifyContent: 'space-between', mt: 0.5 }}>
-                                            <Skeleton variant="text" width={48} />
+                                        <Skeleton variant="text" sx={{ mt: 1, width: '90%' }} />
+                                        <Box sx={{ display: 'flex', justifyContent: 'space-between', mt: 1 }}>
+                                            <Skeleton variant="text" width={32} />
                                             <Skeleton variant="text" width={64} />
                                         </Box>
                                     </Box>
                                 ))
                             : null}
                         {filteredProducts.map((product, i) => (
-                            <Box
-                                key={product.id ?? i}
-                                onClick={() => handleAddOrder(product)}
-                                sx={(theme) => ({
-                                    p: 1,
-                                    cursor: 'pointer',
-                                    borderRadius: 1.5,
-                                    border: `1px solid ${theme.palette.divider}`,
-                                    backgroundColor: theme.palette.background.default,
-                                    transition: 'all .16s ease',
-                                    '&:hover': {
-                                        borderColor: theme.palette.primary.main,
-                                        boxShadow: `0 6px 18px ${theme.palette.mode === 'dark' ? 'rgba(0,0,0,.35)' : 'rgba(0,0,0,.08)'}`,
-                                        transform: 'translateY(-1px)',
-                                    },
-                                })}
-                            >
-                                <Box
-                                    component="img"
-                                    src={
-                                        product.thumbnail
-                                            ? `${URLS.serverUrl}/images?id=${product.thumbnail}`
-                                            : '/assets/images/apps/ecommerce/product-image-placeholder.png'
-                                    }
-                                    alt={product.name || 'product'}
-                                    sx={{
-                                        width: '100%',
-                                        height: { xs: 72, sm: 82, md: 90 },
-                                        objectFit: 'cover',
-                                        borderRadius: 1,
-                                    }}
+                                <PosProductTile
+                                    key={product.id ?? i}
+                                    name={product.name}
+                                    thumbnail={product.thumbnail}
+                                    quantity={getPosProductDisplayQty(product, resolvedWarehouseId)}
+                                    price={Number(product.unit_price) || 0}
+                                    minimumStockLevel={getPosProductMinStock(product, resolvedWarehouseId)}
+                                    onClick={() => handleAddOrder(product)}
                                 />
-
-                                <Typography
-                                    variant="body2"
-                                    sx={{
-                                        mt: 0.8,
-                                        lineHeight: 1.25,
-                                        minHeight: 34,
-                                        display: '-webkit-box',
-                                        WebkitLineClamp: 2,
-                                        WebkitBoxOrient: 'vertical',
-                                        overflow: 'hidden',
-                                    }}
-                                >
-                                    {product.name}
-                                </Typography>
-
-                                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                    <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
-                                        Qty: {getPosProductDisplayQty(product, resolvedWarehouseId)}
-                                    </Typography>
-                                    <Typography variant="body2" sx={{ fontWeight: 700 }}>
-                                        GHS {Number(product.unit_price).toFixed(2)}
-                                    </Typography>
-                                </Box>
-
-                                <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 0.75 }}>
-                                    <Box
-                                        sx={{
-                                            width: 20,
-                                            height: 20,
-                                            borderRadius: 999,
-                                            backgroundColor: 'primary.main',
-                                            color: 'primary.contrastText',
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            justifyContent: 'center',
-                                            fontWeight: 700,
-                                            fontSize: 12,
-                                        }}
-                                    >
-                                        +
-                                    </Box>
-                                </Box>
-                            </Box>
                         ))}
 
                         {!isLoading && filteredProducts.length === 0 && (
@@ -1138,29 +1137,41 @@ function NewSale() {
 					className={`w-full md:w-2/7 min-h-0 h-full overflow-hidden p-3 flex-col flex-1 md:flex-none ${
 						isNarrow && mobilePane !== 'cart' ? 'hidden' : 'flex'
 					}`}
-					style={{ backgroundColor: '#fff' }}
+					sx={{ bgcolor: 'background.paper' }}
 					data-tour="sales-cart"
 				>
                     <div className='flex justify-between items-center gap-2'>
-                        <h1 className='text-xl shrink-0'><b>Current Order</b></h1>
-                        <FuseSvgIcon
-                            className="cursor-pointer shrink-0"
-                            color="action"
-                            onClick={openHeldItems}
-                        >
-                            heroicons-outline:adjustments-horizontal
-                        </FuseSvgIcon>
+                        <Typography variant="h6" className="font-semibold shrink-0">
+                            Current Order
+                        </Typography>
+                        <Tooltip title={heldCount ? `Held sales (${heldCount})` : 'Held sales'}>
+                            <IconButton
+                                size="small"
+                                onClick={openHeldItems}
+                                aria-label="Open held sales"
+                                sx={{
+                                    border: 1,
+                                    borderColor: 'divider',
+                                    borderRadius: 1,
+                                    width: 36,
+                                    height: 36
+                                }}
+                            >
+                                <Badge
+                                    color="primary"
+                                    badgeContent={heldCount}
+                                    invisible={heldCount === 0}
+                                    overlap="circular"
+                                >
+                                    <FuseSvgIcon size={18} color="action">
+                                        heroicons-outline:pause
+                                    </FuseSvgIcon>
+                                </Badge>
+                            </IconButton>
+                        </Tooltip>
                     </div>
 
-                    <div className='flex items-center py-2'>
-                        <img 
-                            src='https://img.favpng.com/17/24/10/computer-icons-user-profile-male-avatar-png-favpng-jhVtWQQbMdbcNCahLZztCF5wk.jpg'
-                            style={{width:40,height:40,borderRadius:40}}
-                        />
-                        <span className="ml-2">{customer || 'Walk In'}</span>
-                    </div>
-
-                    <Paper className="flex h-9 w-full items-center rounded-md shadow-none border border-solid mb-1 px-1.5" sx={{ borderColor: 'divider' }}>
+                    <Paper className="flex h-9 w-full items-center rounded-md shadow-none border border-solid mb-1 mt-2 px-1.5" sx={{ borderColor: 'divider' }}>
                         <FuseSvgIcon size={16} color="action" className="mx-1 shrink-0">
                             heroicons-outline:magnifying-glass
                         </FuseSvgIcon>
@@ -1208,49 +1219,69 @@ function NewSale() {
                                             style={{width:40,height:40,borderRadius:3}}
                                         />
                                     )}
-                                    <div className='ml-2 flex-1'>
-                                        <p className='mb-1'>{product.name}</p>
-                                        <span className='text-sm' >x{product.order_quantity} (GHS {resolveSaleUnitPrice(product.order_quantity, product.unit_price, product.alt_price, bulkDiscount)}</span>)
-                                        <div className='flex flex-1 justify-between items-center'>
-                                            <span><b>GHS {Number(calcLineTotal(product.order_quantity, product.unit_price, product.alt_price, bulkDiscount)).toFixed(2)}</b></span>
-                                            <div className='flex justify-between items-center'>
-                                                <input 
-                                                    value={product.order_quantity}
-                                                    type='number' 
-                                                    style={{width:60,height:25,borderWidth:1,paddingLeft:5,borderColor:'#ccc',borderRadius:3}}
-                                                    onChange={(e)=> {
-                                                        const val = e.target.value;                                                                                                        
-                                                        if(val.length < 9) {
-                                                            if(/^\d+$/.test(val)) {
-                                                                const co = currentOrder.map(p=> {
-                                                                    if(p.id == product.id) {
-                                                                        if(Number(val) > product.quantity_available) {
-                                                                            product.order_quantity = '';
-                                                                            toast.error(`You cannot sell more than available quantity: ${formatQty(product.quantity_available)}`)
-                                                                        }                                                               
-                                                                        else {
-                                                                            product.order_quantity = Number(val);
-                                                                        }
-                                                                    }
-                                                                    return p;
-                                                                })
-                                                                    
-                                                                setCurrentOrder(co);
-                                                            }
-                                                            else {
-                                                                const co = currentOrder.map(p=> {
-                                                                    if(p.id == product.id) {
-                                                                        product.order_quantity = '';
-                                                                    }
-                                                                    return p;
-                                                                })
-                                                                    
-                                                                setCurrentOrder(co);
-                                                            }
-                                                        }
-                                                    }}
-                                                />
-                                            </div>
+                                    <div className='ml-2 flex-1 min-w-0'>
+                                        <Typography variant="body2" className="mb-1 line-clamp-2">
+                                            {product.name}
+                                        </Typography>
+                                        <Typography variant="caption" color="text.secondary">
+                                            x{product.order_quantity} (GHS{' '}
+                                            {resolveSaleUnitPrice(
+                                                product.order_quantity,
+                                                product.unit_price,
+                                                product.alt_price,
+                                                bulkDiscount
+                                            )}
+                                            )
+                                        </Typography>
+                                        <div className='flex flex-1 justify-between items-center gap-2 mt-1'>
+                                            <Typography variant="body2" className="font-semibold">
+                                                GHS{' '}
+                                                {Number(
+                                                    calcLineTotal(
+                                                        product.order_quantity,
+                                                        product.unit_price,
+                                                        product.alt_price,
+                                                        bulkDiscount
+                                                    )
+                                                ).toFixed(2)}
+                                            </Typography>
+                                            <TextField
+                                                size="small"
+                                                type="number"
+                                                value={product.order_quantity}
+                                                inputProps={{
+                                                    min: 0,
+                                                    'aria-label': `Quantity for ${product.name}`
+                                                }}
+                                                onChange={(e) => {
+                                                    const val = e.target.value;
+                                                    if (val.length >= 9) return;
+                                                    if (val === '' || !/^\d+$/.test(val)) {
+                                                        setCurrentOrder(
+                                                            currentOrder.map((p) =>
+                                                                p.id == product.id
+                                                                    ? { ...p, order_quantity: '' }
+                                                                    : p
+                                                            )
+                                                        );
+                                                        return;
+                                                    }
+                                                    if (Number(val) > Number(product.quantity_available)) {
+                                                        showStockNotice(
+                                                            `Not enough stock for ${product.name || 'this item'}. Available: ${formatQty(product.quantity_available)}.`
+                                                        );
+                                                        return;
+                                                    }
+                                                    setCurrentOrder(
+                                                        currentOrder.map((p) =>
+                                                            p.id == product.id
+                                                                ? { ...p, order_quantity: Number(val) }
+                                                                : p
+                                                        )
+                                                    );
+                                                }}
+                                                sx={{ width: 72 }}
+                                            />
                                         </div>
                                     </div>
                                 </div>
@@ -1261,53 +1292,127 @@ function NewSale() {
                                 </Typography>
                             )}
                         </div>
-                        <div className='p-4 my-2' style={{backgroundColor:'#eee',borderRadius:4}}>
-                            <div className='flex justify-between mb-2'>
-                                <p>Subtotal</p>
-                                {/* <p>GHS {Number(currentOrder?.reduce((pr,c)=> pr + (c.order_quantity < 10 ? (c.order_quantity*c.unit_price) : (c.order_quantity*c.alt_price)), 0)).toFixed(2)}</p> */}
-                                <p>GHS {Number(currentOrder?.reduce((pr,c)=> pr + (c.order_quantity*c.unit_price), 0)).toFixed(2)}</p>
+                        <Box
+                            className="p-3 my-2 space-y-2"
+                            sx={{ bgcolor: 'action.hover', borderRadius: 1 }}
+                        >
+                            <div className="flex justify-between">
+                                <Typography variant="body2">Subtotal</Typography>
+                                <Typography variant="body2">
+                                    GHS{' '}
+                                    {Number(
+                                        currentOrder?.reduce(
+                                            (pr, c) => pr + c.order_quantity * c.unit_price,
+                                            0
+                                        )
+                                    ).toFixed(2)}
+                                </Typography>
                             </div>
-                            <div className='flex justify-between mb-2'>
-                                <p>Discount</p>
-                                <p>GHS {Number(currentOrder?.reduce((pr,c)=> pr + lineDiscountAmount(c.order_quantity, c.unit_price, c.alt_price, bulkDiscount), 0)).toFixed(2)}</p>
+                            <div className="flex justify-between">
+                                <Typography variant="body2">Discount</Typography>
+                                <Typography variant="body2">
+                                    GHS{' '}
+                                    {Number(
+                                        currentOrder?.reduce(
+                                            (pr, c) =>
+                                                pr +
+                                                lineDiscountAmount(
+                                                    c.order_quantity,
+                                                    c.unit_price,
+                                                    c.alt_price,
+                                                    bulkDiscount
+                                                ),
+                                            0
+                                        )
+                                    ).toFixed(2)}
+                                </Typography>
                             </div>
-                            <div className='flex justify-between mb-2'>
-                                <p>Items</p>
-                                <p>{currentOrder.length}</p>
+                            <div className="flex justify-between">
+                                <Typography variant="body2">Items</Typography>
+                                <Typography variant="body2">{currentOrder.length}</Typography>
                             </div>
-                            <hr className='mb-2'/>
-                            <div className='flex justify-between'>
-                                <p>Total</p>
-                                <p>GHS {Number(currentOrder?.reduce((pr,c)=> pr + calcLineTotal(c.order_quantity, c.unit_price, c.alt_price, bulkDiscount), 0)).toFixed(2)}</p>
+                            <div className="flex justify-between pt-1 border-t border-divider">
+                                <Typography variant="subtitle2" className="font-semibold">
+                                    Total
+                                </Typography>
+                                <Typography variant="subtitle2" className="font-semibold">
+                                    GHS{' '}
+                                    {Number(
+                                        currentOrder?.reduce(
+                                            (pr, c) =>
+                                                pr +
+                                                calcLineTotal(
+                                                    c.order_quantity,
+                                                    c.unit_price,
+                                                    c.alt_price,
+                                                    bulkDiscount
+                                                ),
+                                            0
+                                        )
+                                    ).toFixed(2)}
+                                </Typography>
                             </div>
-                        </div>
+                        </Box>
                         <Button
                             className="my-2"
                             variant="contained"
                             color="secondary"
                             disabled={currentOrder.length == 0}
-                            // component={NavLinkAdapter}
-                            // to="/setups/locations/new"
                             onClick={()=> {
-                                for (const prod of currentOrder) {                                    
-                                    if (!prod.order_quantity) { 
-                                        toast.error(`No quantity set for: ${prod.name}`)
-                                        break;
-                                    }
-
-                                    setOpenPayment(true);
+                                const missingQty = currentOrder.filter((prod) => !prod.order_quantity);
+                                if (missingQty.length) {
+                                    showStockNotice(
+                                        missingQty.length === 1
+                                            ? `No quantity set for: ${missingQty[0].name}`
+                                            : `No quantity set for ${missingQty.length} items:\n${missingQty
+                                                    .map((p) => `• ${p.name}`)
+                                                    .join('\n')}`,
+                                        'Check quantities'
+                                    );
+                                    return;
                                 }
+                                const shortItems = currentOrder
+                                    .filter((prod) => {
+                                        const available = Number(prod.quantity_available);
+                                        const needed = Number(prod.order_quantity) || 0;
+                                        return Number.isFinite(available) && needed > available;
+                                    })
+                                    .map((prod) => ({
+                                        name: prod.name,
+                                        available: Number(prod.quantity_available),
+                                        needed: Number(prod.order_quantity) || 0
+                                    }));
+                                if (shortItems.length) {
+                                    showStockNotice(
+                                        formatInsufficientStockMessage(shortItems),
+                                        shortItems.length > 1
+                                            ? 'Not enough stock for several items'
+                                            : 'Not enough stock'
+                                    );
+                                    return;
+                                }
+                                setOpenPayment(true);
                             }}
                             size={isMobile ? 'small' : 'medium'}
                         >
-                            {/* <FuseSvgIcon size={20}>heroicons-outline:plus</FuseSvgIcon> */}
                             <span className="mx-1 sm:mx-2">Proceed</span>
                         </Button>
-                        <div className='flex justify-between mx-1'>
-                            <button disabled={currentOrder.length == 0} onClick={()=> setOpenConfirm(true)} className='text-sm cursor-pointer'>Hold</button>
-                            {/* <button disabled={currentOrder.length == 0} onClick={cancelTransaction} className='text-sm flex flex-1 justify-center cursor-pointer'><span>Cancel</span></button>
-                            <button disabled={currentOrder.length == 0} className='text-sm flex flex-1 justify-end cursor-pointer'><span>Pro-Invoice</span></button> */}
-                            <button disabled={currentOrder.length == 0} onClick={cancelTransaction} className='text-sm cursor-pointer'><span>Cancel</span></button>
+                        <div className="flex justify-between gap-2">
+                            <Button
+                                size="small"
+                                disabled={currentOrder.length === 0}
+                                onClick={() => setOpenConfirm(true)}
+                            >
+                                Hold
+                            </Button>
+                            <Button
+                                size="small"
+                                color="inherit"
+                                disabled={currentOrder.length === 0}
+                                onClick={cancelTransaction}
+                            >
+                                Cancel
+                            </Button>
                         </div>
                     </div>
                 </Paper>
@@ -1331,6 +1436,13 @@ function NewSale() {
                     message='Do you want to hold this sale for later use?'
                     rightText='Yes'
                     title='Confirm Hold'
+                />
+
+                <StockNoticeDialog
+                    open={stockNotice.open}
+                    title={stockNotice.title}
+                    message={stockNotice.message}
+                    onClose={() => setStockNotice((prev) => ({ ...prev, open: false }))}
                 />
 
                 <PaymentDialog

@@ -1859,31 +1859,107 @@ export const createSaleService = async (payload) => {
         }
 
         const lowStockAlerts = [];
+        const lockedLines = [];
+        const shortages = [];
+
+        // Lock + validate every line first so cashiers see all short items in one response.
         for (const prod of pricedProducts) {
+            const qty = Number(prod.quantity) || 0;
+            const productLabel = prod.name || prod.id || 'product';
             const r1 = await client.query(
-                `SELECT inventories.id, inventories.minimum_stock_level, products.name, w.name AS warehouse_name
+                `SELECT inventories.id, inventories.quantity_available, inventories.minimum_stock_level,
+                        products.name, w.name AS warehouse_name
                  FROM inventories
                  LEFT JOIN products ON inventories.product_id = products.id
                  LEFT JOIN warehouses w ON w.id = inventories.warehouse_id
-                 WHERE inventories.product_id = $1 AND inventories.warehouse_id=$2
-                 ORDER BY inventories.created_at DESC`,
+                 WHERE inventories.product_id = $1 AND inventories.warehouse_id = $2
+                 ORDER BY inventories.created_at DESC
+                 LIMIT 1
+                 FOR UPDATE OF inventories`,
                 [prod.id, warehouse_id]
             );
-            if(r1.rowCount) {
-                const updated = await client.query(
-                    "UPDATE inventories SET quantity_available = quantity_available - $1, updated_at=$2 WHERE id=$3 RETURNING quantity_available",
-                    [prod.quantity, new Date(), r1.rows[0].id]
-                );
-                const newQuantity = Number(updated.rows[0].quantity_available);
-                const previousQuantity = newQuantity + Number(prod.quantity);
-                const threshold = Number(r1.rows[0].minimum_stock_level) || 0;
-                // Alert once, on the sale that takes stock from above the minimum to at/below it.
-                if (previousQuantity > threshold && newQuantity <= threshold) {
-                    lowStockAlerts.push({ ...r1.rows[0], newQuantity });
-                }
+            if (!r1.rowCount) {
+                shortages.push({
+                    product_id: prod.id,
+                    name: productLabel,
+                    available: 0,
+                    needed: qty,
+                });
+                continue;
+            }
+            const available = Number(r1.rows[0].quantity_available || 0);
+            const label = r1.rows[0].name || productLabel;
+            if (available + 1e-9 < qty) {
+                shortages.push({
+                    product_id: prod.id,
+                    name: label,
+                    available,
+                    needed: qty,
+                });
+                continue;
+            }
+            lockedLines.push({
+                prod,
+                qty,
+                inventory: r1.rows[0],
+                available,
+                label,
+            });
+        }
+
+        if (shortages.length) {
+            const lines = shortages.map(
+                (s) => `${s.name} — need ${s.needed}, available ${s.available}`
+            );
+            const err = new Error(
+                shortages.length === 1
+                    ? `Insufficient stock for ${shortages[0].name}. Available: ${shortages[0].available}.`
+                    : `Insufficient stock for ${shortages.length} items:\n${lines.map((l) => `• ${l}`).join('\n')}`
+            );
+            err.code = 'INSUFFICIENT_STOCK';
+            err.status = 400;
+            err.details = {
+                items: shortages,
+                product_id: shortages[0].product_id,
+                available: shortages[0].available,
+                needed: shortages[0].needed,
+            };
+            throw err;
+        }
+
+        for (const line of lockedLines) {
+            const { prod, qty, inventory } = line;
+            const updated = await client.query(
+                `UPDATE inventories
+                 SET quantity_available = quantity_available - $1, updated_at = $2
+                 WHERE id = $3 AND quantity_available >= $1
+                 RETURNING quantity_available`,
+                [qty, new Date(), inventory.id]
+            );
+            if (!updated.rowCount) {
+                const err = new Error(`Insufficient stock for ${line.label}. Please refresh and try again.`);
+                err.code = 'INSUFFICIENT_STOCK';
+                err.status = 400;
+                err.details = {
+                    items: [{ product_id: prod.id, name: line.label, available: line.available, needed: qty }],
+                    product_id: prod.id,
+                    available: line.available,
+                    needed: qty,
+                };
+                throw err;
+            }
+            const newQuantity = Number(updated.rows[0].quantity_available);
+            const previousQuantity = newQuantity + qty;
+            const threshold = Number(inventory.minimum_stock_level) || 0;
+            // Alert once, on the sale that takes stock from above the minimum to at/below it.
+            if (previousQuantity > threshold && newQuantity <= threshold) {
+                lowStockAlerts.push({ ...inventory, newQuantity });
             }
 
-            await client.query("UPDATE products SET inventory = inventory - $1, updated_at=$2 WHERE id=$3 RETURNING id",[prod.quantity, new Date(), prod.id]);
+            await client.query(
+                'UPDATE products SET inventory = inventory - $1, updated_at = $2 WHERE id = $3 RETURNING id',
+                [qty, new Date(), prod.id]
+            );
 
             const unitCost = await resolveProductUnitCost(client, {
                 productId: prod.id,

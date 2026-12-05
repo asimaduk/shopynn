@@ -52,18 +52,72 @@ export function lineTotal(quantity, unitPrice, altPrice, bulkDiscount) {
     return qty * resolveSaleUnitPrice(qty, unitPrice, altPrice, bulkDiscount);
 }
 
-export function isPriceMismatchError(err) {
-    const code =
+function saleErrorCode(err) {
+    return String(
         err?.response?.data?.data?.code ||
-        err?.response?.data?.code ||
-        err?.data?.data?.code ||
-        err?.data?.code ||
-        err?.code;
-    if (String(code || '').toUpperCase() === 'PRICE_MISMATCH') return true;
+            err?.response?.data?.code ||
+            err?.data?.data?.code ||
+            err?.data?.code ||
+            err?.code ||
+            '',
+    ).toUpperCase();
+}
+
+export function isPriceMismatchError(err) {
+    if (saleErrorCode(err) === 'PRICE_MISMATCH') return true;
     const msg = String(err?.response?.data?.message || err?.data?.message || err?.message || '').toLowerCase();
     return msg.includes('price mismatch') || msg.includes('discount mismatch');
 }
 
+export function isInsufficientStockError(err) {
+    if (saleErrorCode(err) === 'INSUFFICIENT_STOCK') return true;
+    const msg = String(err?.response?.data?.message || err?.data?.message || err?.message || '').toLowerCase();
+    return msg.includes('insufficient stock');
+}
+
+/** Hard POS failures that should not stay queued for blind retry. */
+export function isNonRetryableSaleError(err) {
+    return isPriceMismatchError(err) || isInsufficientStockError(err);
+}
+
 export function getSaleApiErrorMessage(err, fallback = 'Could not complete sale.') {
     return err?.response?.data?.message || err?.message || fallback;
+}
+
+/** Prefer structured `items` from INSUFFICIENT_STOCK so multi-line sales list every short product. */
+export function getInsufficientStockItems(err) {
+    const raw =
+        err?.response?.data?.data?.items ||
+        err?.response?.data?.items ||
+        err?.data?.data?.items ||
+        err?.data?.items ||
+        err?.details?.items ||
+        null;
+    if (Array.isArray(raw) && raw.length) {
+        return raw.map((row) => ({
+            product_id: row?.product_id != null ? String(row.product_id) : undefined,
+            name: row?.name != null ? String(row.name) : 'Product',
+            available: Number(row?.available),
+            needed: Number(row?.needed),
+        }));
+    }
+    return [];
+}
+
+export function formatInsufficientStockMessage(
+    items,
+    fallbackMessage = 'Not enough stock for one or more items.',
+) {
+    if (!items.length) return fallbackMessage;
+    if (items.length === 1) {
+        const row = items[0];
+        const avail = Number.isFinite(row.available) ? row.available : '?';
+        return `Not enough stock for ${row.name || 'this item'}. Available: ${avail}.`;
+    }
+    const lines = items.map((row) => {
+        const avail = Number.isFinite(row.available) ? row.available : '?';
+        const need = Number.isFinite(row.needed) ? row.needed : '?';
+        return `• ${row.name || 'Item'} — need ${need}, available ${avail}`;
+    });
+    return `Not enough stock for ${items.length} items:\n${lines.join('\n')}`;
 }

@@ -184,7 +184,7 @@ function MainPage() {
 	}
 
 	if (subscriptionExpired) {
-		redirect('/apps/profile');
+		redirect('/subscription');
 	}
 
 	// Wait for profile check when authenticated

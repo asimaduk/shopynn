@@ -54,7 +54,7 @@ type Props = { children: ReactNode };
 
 export default function TourProvider({ children }: Props) {
 	const router = useRouter();
-	const { data: user, isGuest } = useUser();
+	const { data: user, isGuest, subscriptionExpired } = useUser();
 	// Session `db` omits `id` (stored as session.user_id). Auth is via bearer token, so skip on user presence only.
 	const {
 		data: preferences,
@@ -150,6 +150,7 @@ export default function TourProvider({ children }: Props) {
 
 	useEffect(() => {
 		if (!prefsReady || welcomeOfferedRef.current || isGuest || !user) return;
+		if (subscriptionExpired) return;
 		if (!hasShopTours) return;
 		if (hasTakenAnyTour(tourPrefs)) return;
 
@@ -159,7 +160,7 @@ export default function TourProvider({ children }: Props) {
 			setWelcomeOpen(true);
 		}, 700);
 		return () => window.clearTimeout(timer);
-	}, [prefsReady, isGuest, user, tourPrefs, hasShopTours]);
+	}, [prefsReady, isGuest, user, subscriptionExpired, tourPrefs, hasShopTours]);
 
 	useEffect(() => () => stopTour(), []);
 

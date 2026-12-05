@@ -394,6 +394,10 @@ export const inventories = {
     summary: (params) => axios.get('/inventories/summary', { params }).then((res) => getData(res)),
     lowStock: (params, options) =>
         axios.get('/inventories/low-stock', { params, ...options }).then((res) => normalizeLowStockList(normalizeList(getData(res)))),
+    negativeStock: (params, options) =>
+        axios
+            .get('/inventories/negative-stock', { params, ...options })
+            .then((res) => normalizeLowStockList(normalizeList(getData(res)))),
     expiring: (params, options) => axios.get('/inventories/expiring', { params, ...options }).then((res) => getData(res)),
     topSelling: (params) => axios.get('/inventories/top-selling', { params }).then((res) => getData(res)),
     bulkUpdates: (body) => axios.post('/inventories/updates', body).then((res) => res.data),

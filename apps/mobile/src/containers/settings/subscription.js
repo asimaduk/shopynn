@@ -280,7 +280,11 @@ const Subscription = ({ navigation, route }) => {
                     <View style={[styles.inactiveBanner, { backgroundColor: '#fef3c7', borderColor: '#fcd34d' }]}>
                         <Lucide name="triangle-alert" size={20} color="#b45309" />
                         <AppText
-                            label={SUBSCRIPTION_INACTIVE_MESSAGE}
+                            label={
+                                requiredPayment
+                                    ? 'Your shop is ready. Complete payment below to unlock sales, stock, and the rest of Shopynn.'
+                                    : SUBSCRIPTION_INACTIVE_MESSAGE
+                            }
                             fontSize={14}
                             color="#92400e"
                             variant={1}

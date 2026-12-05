@@ -114,6 +114,11 @@ function AuthJsCredentialsSignInForm() {
 				navigate('/reset-password');
 				return true;
 			}
+			if (session?.subscriptionExpired) {
+				updateAuthTransition('Opening activation…');
+				navigate('/subscription');
+				return true;
+			}
 
 			const callbackParam =
 				typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('callbackUrl') : null;

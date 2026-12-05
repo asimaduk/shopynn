@@ -1,12 +1,13 @@
 'use client';
 
-import { Badge, Box, Button, Chip, IconButton, Input, MenuItem, Paper, Tab, Tabs, TextField, Tooltip } from '@mui/material';
+import { Avatar, Badge, Box, Button, Chip, IconButton, Input, Paper, Tab, Tabs, TextField, Tooltip } from '@mui/material';
 import GlobalStyles from '@mui/material/GlobalStyles';
 import Autocomplete from '@mui/material/Autocomplete';
 import { useMemo, useState } from 'react';
 import FuseSvgIcon from '@fuse/core/FuseSvgIcon';
 import { useThemeMediaQuery } from '@fuse/hooks';
-import ConfirmDialog from './ConfirmDialog';
+import ConfirmDialog, { PAYMENT_STATUS, PAYMENT_TYPE } from './ConfirmDialog';
+import PosProductTile from '../PosProductTile';
 import Typography from '@mui/material/Typography';
 
 import { useGetProductCategoriesQuery, useGetECommerceProductsWithPaginationQuery } from '../../inventory/ECommerceApi';
@@ -18,42 +19,35 @@ import { useGetSuppliersQuery } from '../../setups/suppliers/SupplierApi';
 import { URLS } from '@/configs/settingsConfig';
 import { useVoiceSearch } from '@/hooks/useVoiceSearch';
 
-const PAYMENT_STATUS = {
-	UNPAID: 0,
-	PAID: 1,
-	PARTIAL: 2
-} as const;
-
-const PAYMENT_TYPE = {
-	CASH: 1,
-	MOMO: 2,
-	BANK: 3,
-	OTHER: 4
-} as const;
-
-function paymentStatusLabel(status: number) {
-	if (status === PAYMENT_STATUS.PAID) return 'Paid';
-	if (status === PAYMENT_STATUS.PARTIAL) return 'Partial';
-	return 'Unpaid';
-}
-
 function todayYmd(): string {
 	const now = new Date();
 	return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 
-function paymentTypeLabel(type: number | null | undefined) {
-	if (type === PAYMENT_TYPE.MOMO) return 'MoMo';
-	if (type === PAYMENT_TYPE.BANK) return 'Bank';
-	if (type === PAYMENT_TYPE.OTHER) return 'Other';
-	if (type === PAYMENT_TYPE.CASH) return 'Cash';
-	return '—';
+function initialsFromName(name: string): string {
+	const parts = String(name || '')
+		.trim()
+		.split(/\s+/)
+		.filter(Boolean);
+	if (parts.length >= 2) {
+		return `${parts[0].charAt(0)}${parts[parts.length - 1].charAt(0)}`.toUpperCase();
+	}
+	if (parts.length === 1 && parts[0].length >= 2) return parts[0].slice(0, 2).toUpperCase();
+	if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
+	return '?';
+}
+
+function productLastCost(prod: any): number {
+	const lastCost = Number(prod?.actual_cost);
+	if (Number.isFinite(lastCost) && lastCost > 0) return lastCost;
+	const unit = Number(prod?.unit_price);
+	return Number.isFinite(unit) ? unit : 0;
 }
 
 /**
  * The new purchase page.
  */
-function NewSale() {
+function NewPurchase() {
     const [createPurchase] = useCreatePurchaseMutation();
     const isMobile = useThemeMediaQuery((theme) => theme.breakpoints.down('lg'));
     const isNarrow = useThemeMediaQuery((theme) => theme.breakpoints.down('md'));
@@ -72,8 +66,8 @@ function NewSale() {
     });
     const [category, setCategory] = useState({id:0,name:''});
     const [currentOrder, setCurrentOrder] = useState([]);
-    const [supplier, setSupplier] = useState(null);
-    const [warehouse, setWarehouse] = useState(null);
+    const [supplier, setSupplier] = useState<{ id?: string; name?: string } | null>(null);
+    const [warehouse, setWarehouse] = useState<{ id?: string; name?: string } | null>(null);
     const [discount, setDiscount] = useState('');
     const [invoice, setInvoice] = useState('');
     const [totalQuantity, setTotalQuantity] = useState(0);
@@ -130,9 +124,7 @@ function NewSale() {
 
         if(!y) {
             const x = currentOrder?.map(o=> o);
-            const lastCost = Number(prod.actual_cost);
-            x.unshift({...prod, order_quantity: 1, unit_price: lastCost > 0 ? lastCost : Number(prod.unit_price) || 0})
-            // console.log('x',x);
+            x.unshift({...prod, order_quantity: 1, unit_price: productLastCost(prod)})
             setCurrentOrder(x);
             setTotalQuantity((prev)=> prev + 1);
         }
@@ -156,8 +148,8 @@ function NewSale() {
             invoice_number: invoice,
             current_status: 1,
             notes: note,
-            warehouse_id: warehouses?.find(wh=> wh.name == warehouse)?.id,
-            supplier_id: suppliers?.find(sup=> sup.name == supplier)?.id,
+            warehouse_id: warehouse?.id || null,
+            supplier_id: supplier?.id || null,
             products: currentOrder.map(o=> ({id: o.id, quantity: Number(o.order_quantity), unit_price: Number(o.unit_price) || 0})),
             payment_status: paymentStatus,
             payment_type: paymentStatus === PAYMENT_STATUS.UNPAID ? null : paymentType,
@@ -166,19 +158,15 @@ function NewSale() {
             due_date: dueDate || null
         }
 
-        // console.log('pl',payload);
-
-        // return;
         setProcessing(true);
         createPurchase(payload)
             .then(res=> {
-                // console.log('np then res',res);
                 if(res.data?.status === 409 || (res.error as { status?: number } | undefined)?.status === 409) {
                     toast.error(`Error: Invoice number #${invoice} already exists. Please check and try again.`)
                 }
                 else if(res.data?.status === 201) {
-                    setSupplier('');
-                    setWarehouse('');
+                    setSupplier(null);
+                    setWarehouse(null);
                     setInvoice('')
                     setCurrentOrder([]);
                     setOrderFilterText('');
@@ -199,8 +187,7 @@ function NewSale() {
                     toast.error('Something went wrong. Please try again or contact admin.')
                 }
             })
-            .catch(err=> {
-                // console.log('err',err);
+            .catch(()=> {
                 toast.error('An error occurred. Please try again or report to admin.')
             })
             .finally(()=> {                
@@ -259,16 +246,17 @@ function NewSale() {
 					className={`w-full md:w-5/7 min-h-0 flex-col flex-1 p-3 md:p-4 overflow-hidden ${
 						isNarrow && mobilePane !== 'products' ? 'hidden' : 'flex'
 					}`}
-					style={{ backgroundColor: '#fefefe' }}
+					sx={{ bgcolor: 'background.paper' }}
 				>
                     <div className='flex w-full pb-2 flex-col sm:flex-row items-stretch sm:items-center gap-3'>
                         <Autocomplete
                             className="min-w-0 flex-1"
                             fullWidth
-                            freeSolo
-                            options={suppliers?.map(s=> s.name) || []}
-                            value={supplier as string}
-                            onChange={(event, newValue) => {
+                            options={suppliers || []}
+                            value={supplier}
+                            getOptionLabel={(option: any) => option?.name || ''}
+                            isOptionEqualToValue={(a, b) => String(a?.id) === String(b?.id)}
+                            onChange={(_event, newValue) => {
                                 setSupplier(newValue)
                             }}
                             renderInput={(params) => (
@@ -292,17 +280,18 @@ function NewSale() {
                         <Autocomplete
                             className="min-w-0 flex-1"
                             fullWidth
-                            freeSolo
-                            options={warehouses?.map(w=> w.name) || []}
-                            value={warehouse as string}
-                            onChange={(event, newValue) => {
+                            options={warehouses || []}
+                            value={warehouse}
+                            getOptionLabel={(option: any) => option?.name || ''}
+                            isOptionEqualToValue={(a, b) => String(a?.id) === String(b?.id)}
+                            onChange={(_event, newValue) => {
                                 setWarehouse(newValue)
                             }}
                             renderInput={(params) => (
                                 <TextField
                                     {...params}
-                                    placeholder="Select warehouse"
-                                    label="Warehouse"
+                                    placeholder="Select store"
+                                    label="Store"
                                     variant="outlined"
                                     InputLabelProps={{
                                         shrink: true
@@ -514,84 +503,22 @@ function NewSale() {
                             bgcolor: 'background.paper',
                         }}
                     >
-                        {filteredProducts.map((product, i) => (
-                            <Box
-                                key={product.id ?? i}
-                                onClick={() => handleAddOrder(product)}
-                                sx={(theme) => ({
-                                    p: 1,
-                                    cursor: 'pointer',
-                                    borderRadius: 1.5,
-                                    border: `1px solid ${theme.palette.divider}`,
-                                    backgroundColor: theme.palette.background.default,
-                                    transition: 'all .16s ease',
-                                    '&:hover': {
-                                        borderColor: theme.palette.primary.main,
-                                        boxShadow: `0 6px 18px ${theme.palette.mode === 'dark' ? 'rgba(0,0,0,.35)' : 'rgba(0,0,0,.08)'}`,
-                                        transform: 'translateY(-1px)',
-                                    },
-                                })}
-                            >
-                                <Box
-                                    component="img"
-                                    src={
-                                        product.thumbnail
-                                            ? `${URLS.serverUrl}/images?id=${product.thumbnail}`
-                                            : '/assets/images/apps/ecommerce/product-image-placeholder.png'
+                        {filteredProducts.map((product, i) => {
+                            const minStock = Number((product as any)?.minimum_stock_level);
+                            return (
+                                <PosProductTile
+                                    key={product.id ?? i}
+                                    name={product.name}
+                                    thumbnail={product.thumbnail}
+                                    quantity={Number(product.inventory ?? 0) || 0}
+                                    price={productLastCost(product)}
+                                    minimumStockLevel={
+                                        Number.isFinite(minStock) && minStock > 0 ? minStock : null
                                     }
-                                    alt={product.name || 'product'}
-                                    sx={{
-                                        width: '100%',
-                                        height: { xs: 72, sm: 82, md: 90 },
-                                        objectFit: 'cover',
-                                        borderRadius: 1,
-                                    }}
+                                    onClick={() => handleAddOrder(product)}
                                 />
-
-                                <Typography
-                                    variant="body2"
-                                    sx={{
-                                        mt: 0.8,
-                                        lineHeight: 1.25,
-                                        minHeight: 34,
-                                        display: '-webkit-box',
-                                        WebkitLineClamp: 2,
-                                        WebkitBoxOrient: 'vertical',
-                                        overflow: 'hidden',
-                                    }}
-                                >
-                                    {product.name}
-                                </Typography>
-
-                                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 0.5 }}>
-                                    <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
-                                        Stock: {Number(product.inventory ?? 0)}
-                                    </Typography>
-                                    <Typography variant="body2" sx={{ fontWeight: 700 }}>
-                                        GHS {Number(product.unit_price).toFixed(2)}
-                                    </Typography>
-                                </Box>
-
-                                <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 0.75 }}>
-                                    <Box
-                                        sx={{
-                                            width: 20,
-                                            height: 20,
-                                            borderRadius: 999,
-                                            backgroundColor: 'primary.main',
-                                            color: 'primary.contrastText',
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            justifyContent: 'center',
-                                            fontWeight: 700,
-                                            fontSize: 12,
-                                        }}
-                                    >
-                                        +
-                                    </Box>
-                                </Box>
-                            </Box>
-                        ))}
+                            );
+                        })}
 
                         {!isLoading && filteredProducts.length === 0 && (
                             <Box
@@ -637,28 +564,37 @@ function NewSale() {
 					className={`w-full md:w-2/7 min-h-0 h-full overflow-hidden p-3 flex-col flex-1 md:flex-none ${
 						isNarrow && mobilePane !== 'cart' ? 'hidden' : 'flex'
 					}`}
-					style={{ backgroundColor: '#fff' }}
+					sx={{ bgcolor: 'background.paper' }}
 					data-tour="purchases-cart"
 				>
-                    <div className='flex justify-between shrink-0'>
-                        <h1 className='text-xl'><b>Receive Order</b></h1>
-                        {/* <FuseSvgIcon
-                            className="mx-3 cursor-pointer"
-                            color="action"
-                            onClick={openHeldItems}
-                        >
-                            heroicons-outline:adjustments-horizontal
-                        </FuseSvgIcon> */}
+                    <div className='flex justify-between shrink-0 items-center gap-2'>
+                        <Typography variant="h6" className="font-semibold">
+                            Receive Order
+                        </Typography>
                     </div>
                     
-                    <div className='flex items-center py-2 shrink-0'>
-                        <img 
-                            src='https://img.favpng.com/17/24/10/computer-icons-user-profile-male-avatar-png-favpng-jhVtWQQbMdbcNCahLZztCF5wk.jpg'
-                            style={{width:40,height:40,borderRadius:40}}
-                        />
-                        <div className="ml-2">
-                            <p className='line-clamp-1'>{supplier || 'No supplier set'}</p>
-                            {/* <span className='text-sm' ><b>(R094-869)</b></span> */}
+                    <div className='flex items-center py-2 shrink-0 gap-2'>
+                        <Avatar
+                            sx={(theme) => ({
+                                width: 36,
+                                height: 36,
+                                bgcolor: theme.palette.action.selected,
+                                color: theme.palette.text.secondary,
+                                fontSize: 13,
+                                fontWeight: 700
+                            })}
+                        >
+                            {initialsFromName(supplier?.name || '')}
+                        </Avatar>
+                        <div className="min-w-0">
+                            <Typography variant="body2" className="line-clamp-1 font-medium">
+                                {supplier?.name || 'No supplier set'}
+                            </Typography>
+                            {warehouse?.name ? (
+                                <Typography variant="caption" color="text.secondary" className="line-clamp-1">
+                                    {warehouse.name}
+                                </Typography>
+                            ) : null}
                         </div>
                     </div>
 
@@ -716,83 +652,66 @@ function NewSale() {
                                         src='https://bestpricegh.com/cdn/shop/files/Frame1_fc88204b-97f1-4cfa-8370-c50e9ebedc78.png?v=1709821754'
                                         style={{width:40,height:40,borderRadius:3}}
                                     /> */}
-                                    <div className='ml-2 flex flex-1 justify-between items-center'>
-                                        <div>
-                                            <p className='mb-0'>{product.name}</p>
-                                            <label className='text-sm flex items-center gap-1'>
-                                                Cost (GHS)
-                                                <input
-                                                    aria-label={`Unit cost for ${product.name}`}
-                                                    value={product.unit_price}
-                                                    type='number'
-                                                    min={0}
-                                                    step='0.01'
-                                                    style={{width:70,height:22,borderWidth:1,paddingLeft:4,borderColor:'#ccc',borderRadius:3}}
-                                                    onChange={(e)=> {
-                                                        const val = e.target.value;
-                                                        if (val !== '' && !(Number(val) >= 0)) return;
-                                                        setCurrentOrder(currentOrder.map(p=> p.id == product.id ? {...p, unit_price: val} : p));
-                                                    }}
-                                                />
-                                            </label>
+                                    <div className='ml-2 flex flex-1 justify-between items-start gap-2'>
+                                        <div className="min-w-0 flex-1">
+                                            <Typography variant="body2" className="mb-1 line-clamp-2">
+                                                {product.name}
+                                            </Typography>
+                                            <TextField
+                                                size="small"
+                                                label="Cost"
+                                                type="number"
+                                                value={product.unit_price}
+                                                inputProps={{
+                                                    min: 0,
+                                                    step: '0.01',
+                                                    'aria-label': `Unit cost for ${product.name}`
+                                                }}
+                                                onChange={(e) => {
+                                                    const val = e.target.value;
+                                                    if (val !== '' && !(Number(val) >= 0)) return;
+                                                    setCurrentOrder(
+                                                        currentOrder.map((p) =>
+                                                            p.id == product.id ? { ...p, unit_price: val } : p
+                                                        )
+                                                    );
+                                                }}
+                                                sx={{ width: 96 }}
+                                            />
                                         </div>
-                                        <input 
+                                        <TextField
+                                            size="small"
+                                            label="Qty"
+                                            type="number"
                                             value={product.order_quantity}
-                                            type='number' 
-                                            style={{width:60,height:25,borderWidth:1,paddingLeft:5,borderColor:'#ccc',borderRadius:3}}
-                                            onChange={(e)=> {
-                                                const val = e.target.value;                                                
-                                                // if(val.length < 9) {
-                                                //     if(/^\d+$/.test(val)) {
-                                                //         const co = currentOrder.map(p=> {
-                                                //             if(p.id == product.id) {
-                                                //                 const x = totalQuantity - p.order_quantity;
-                                                //                 const y = x + Number(val);                                                                
-                                                //                 product.order_quantity = val;
-                                                //                 setTotalQuantity(y);
-                                                //             }
-                                                //             return p;
-                                                //         })
-                                                        
-                                                //         setCurrentOrder(co);
-                                                //     }
-                                                // }
-
-                                                if(val.length < 9) {
-                                                    if(/^\d+$/.test(val)) {
-                                                        const co = currentOrder.map(p=> {
-                                                            // if(p.id == product.id) {
-                                                            //     if(Number(val) > product.quantity_available) {
-                                                            //         product.order_quantity = '';
-                                                            //         toast.error(`You cannot sell more than available quantity: ${product.quantity_available}`)
-                                                            //     }                                                               
-                                                            //     else {
-                                                            //         product.order_quantity = Number(val);
-                                                            //     }
-                                                            // }
-                                                            if(p.id == product.id) {
-                                                                const x = totalQuantity - p.order_quantity;
-                                                                const y = x + Number(val);                                                                
-                                                                product.order_quantity = val;
-                                                                setTotalQuantity(y);
-                                                            }
-                                                            return p;
-                                                        })
-                                                            
-                                                        setCurrentOrder(co);
-                                                    }
-                                                    else {
-                                                        const co = currentOrder.map(p=> {
-                                                            if(p.id == product.id) {
-                                                                product.order_quantity = '';
-                                                            }
-                                                            return p;
-                                                        })
-                                                            
-                                                        setCurrentOrder(co);
-                                                    }
-                                                }
+                                            inputProps={{
+                                                min: 0,
+                                                'aria-label': `Quantity for ${product.name}`
                                             }}
+                                            onChange={(e) => {
+                                                const val = e.target.value;
+                                                if (val.length >= 9) return;
+                                                if (val === '') {
+                                                    const prevQty = Number(product.order_quantity) || 0;
+                                                    setTotalQuantity((tq) => Math.max(0, tq - prevQty));
+                                                    setCurrentOrder(
+                                                        currentOrder.map((p) =>
+                                                            p.id == product.id ? { ...p, order_quantity: '' } : p
+                                                        )
+                                                    );
+                                                    return;
+                                                }
+                                                if (!/^\d+$/.test(val)) return;
+                                                const nextQty = Number(val);
+                                                const prevQty = Number(product.order_quantity) || 0;
+                                                setTotalQuantity((tq) => tq - prevQty + nextQty);
+                                                setCurrentOrder(
+                                                    currentOrder.map((p) =>
+                                                        p.id == product.id ? { ...p, order_quantity: nextQty } : p
+                                                    )
+                                                );
+                                            }}
+                                            sx={{ width: 72 }}
                                         />
                                     </div>
                                 </div>
@@ -803,177 +722,60 @@ function NewSale() {
                                 </Typography>
                             )}
                         </div>
-                        <div className='p-4 my-2 shrink-0 overflow-y-auto max-h-[45%]' style={{backgroundColor:'#eee',borderRadius:4}}>
-                            <div className='flex justify-between mb-2'>
-                                <p>Subtotal</p>
-                                <p>GHS {Number(currentOrder.reduce((pr,c)=> pr + (c.order_quantity*c.unit_price), 0)).toFixed(2).replace(/\d(?=(\d{3})+\.)/g, '$&,')}</p>
+                        <Box
+                            className="p-3 my-2 shrink-0 space-y-2"
+                            sx={{ bgcolor: 'action.hover', borderRadius: 1 }}
+                        >
+                            <div className="flex justify-between">
+                                <Typography variant="body2">Subtotal</Typography>
+                                <Typography variant="body2">
+                                    GHS {orderSubtotal.toFixed(2).replace(/\d(?=(\d{3})+\.)/g, '$&,')}
+                                </Typography>
                             </div>
-                            <div className='flex justify-between mb-2'>
-                                <p>Discount</p>
-                                <span>GHS
-                                    <input 
-                                        value={discount}
-                                        type='number' 
-                                        style={{width:60,height:25,borderWidth:1,paddingLeft:5,marginLeft:8,borderColor:'#ccc',borderRadius:3}}
-                                        onChange={(e)=> {
-                                            const val = e.target.value;                                            
-                                            if(val.length < 9) {
-                                                if(/^\d+$/.test(val)) {
-                                                    if(val < currentOrder.reduce((pr,c)=> pr + (c.order_quantity*c.unit_price), 0)) {
-                                                        setDiscount(val);
-                                                    }
-                                                }
-                                            }
-                                        }}
-                                    />
-                                </span>
-                            </div>
-                            <div className='flex justify-between mb-2'>
-                                <p>Items</p>
-                                <p>{totalQuantity}</p>
-                            </div>
-                            <div className='flex justify-between'>
+                            <div className="flex justify-between items-center gap-2">
+                                <Typography variant="body2">Discount</Typography>
                                 <TextField
-                                    className='h-full w-full my-2 p-0'
-                                    placeholder="Note"
-                                    label="Note"
-                                    variant="outlined"
-                                    value={note}
-                                    InputLabelProps={{
-                                        shrink: true
-                                    }}
-                                    InputProps={{
-                                        style: {padding:0,paddingTop:5,paddingBottom:5}
-                                    }}
-                                    multiline
-                                    onChange={(ev)=> {
-                                        if(ev.target.value.length < 201) {
-                                            setNote(ev.target.value);
+                                    size="small"
+                                    type="number"
+                                    value={discount}
+                                    onChange={(e) => {
+                                        const val = e.target.value;
+                                        if (val === '') {
+                                            setDiscount('');
+                                            return;
                                         }
+                                        if (!/^\d*\.?\d{0,2}$/.test(val)) return;
+                                        if (Number(val) < orderSubtotal) setDiscount(val);
                                     }}
+                                    inputProps={{ min: 0, step: '0.01', 'aria-label': 'Discount amount' }}
+                                    sx={{ width: 96 }}
                                 />
                             </div>
-                            <div className='mt-2 mb-1 space-y-2'>
-                                <p className='text-sm font-medium'>Payment (optional)</p>
-                                <Box
-                                    sx={{
-                                        display: 'grid',
-                                        gap: 1,
-                                        gridTemplateColumns: {
-                                            xs: '1fr',
-                                            md:
-                                                paymentStatus === PAYMENT_STATUS.UNPAID ||
-                                                paymentStatus === PAYMENT_STATUS.PARTIAL
-                                                    ? '1fr 1fr'
-                                                    : '1fr'
-                                        }
-                                    }}
-                                >
-                                    <TextField
-                                        select
-                                        fullWidth
-                                        size="small"
-                                        label="Payment status"
-                                        value={paymentStatus}
-                                        onChange={(e) => {
-                                            const next = Number(e.target.value);
-                                            setPaymentStatus(next);
-                                            if (next === PAYMENT_STATUS.PAID && !amountPaid) {
-                                                setAmountPaid(String(orderTotal.toFixed(2)));
-                                            }
-                                            if (next === PAYMENT_STATUS.UNPAID) {
-                                                setAmountPaid('');
-                                                setPaymentReference('');
-                                            }
-                                        }}
-                                    >
-                                        <MenuItem value={PAYMENT_STATUS.UNPAID}>Unpaid</MenuItem>
-                                        <MenuItem value={PAYMENT_STATUS.PAID}>Paid</MenuItem>
-                                        <MenuItem value={PAYMENT_STATUS.PARTIAL}>Partial</MenuItem>
-                                    </TextField>
-                                    {(paymentStatus === PAYMENT_STATUS.UNPAID || paymentStatus === PAYMENT_STATUS.PARTIAL) && (
-                                        <TextField
-                                            fullWidth
-                                            size="small"
-                                            label="Due date"
-                                            type="date"
-                                            value={dueDate}
-                                            onChange={(e) => {
-                                                const next = e.target.value;
-                                                if (next && next < todayYmd()) {
-                                                    toast.error('Due date cannot be before today');
-                                                    return;
-                                                }
-                                                setDueDate(next);
-                                            }}
-                                            InputLabelProps={{ shrink: true }}
-                                            inputProps={{ min: todayYmd() }}
-                                        />
-                                    )}
-                                </Box>
-                                {paymentStatus !== PAYMENT_STATUS.UNPAID && (
-                                    <>
-                                        <TextField
-                                            select
-                                            fullWidth
-                                            size="small"
-                                            label="Method"
-                                            value={paymentType}
-                                            onChange={(e) => setPaymentType(Number(e.target.value))}
-                                        >
-                                            <MenuItem value={PAYMENT_TYPE.CASH}>Cash</MenuItem>
-                                            <MenuItem value={PAYMENT_TYPE.MOMO}>MoMo</MenuItem>
-                                            <MenuItem value={PAYMENT_TYPE.BANK}>Bank</MenuItem>
-                                            <MenuItem value={PAYMENT_TYPE.OTHER}>Other</MenuItem>
-                                        </TextField>
-                                        <TextField
-                                            fullWidth
-                                            size="small"
-                                            label="Amount paid"
-                                            type="number"
-                                            value={amountPaid}
-                                            placeholder={String(orderTotal.toFixed(2))}
-                                            onChange={(e) => {
-                                                const val = e.target.value;
-                                                if (val === '' || /^\d*\.?\d{0,2}$/.test(val)) {
-                                                    setAmountPaid(val);
-                                                }
-                                            }}
-                                            InputLabelProps={{ shrink: true }}
-                                        />
-                                        <TextField
-                                            fullWidth
-                                            size="small"
-                                            label="Payment reference"
-                                            value={paymentReference}
-                                            placeholder="MoMo / transfer ref"
-                                            onChange={(e) => {
-                                                if (e.target.value.length <= 50) setPaymentReference(e.target.value);
-                                            }}
-                                            InputLabelProps={{ shrink: true }}
-                                        />
-                                    </>
-                                )}
+                            <div className="flex justify-between">
+                                <Typography variant="body2">Items</Typography>
+                                <Typography variant="body2">{totalQuantity}</Typography>
                             </div>
-                            <hr className='mb-2'/>
-                            <div className='flex justify-between'>
-                                <p>Total</p>
-                                <p>GHS {Number((currentOrder.reduce((pr,c)=> pr + (c.order_quantity*c.unit_price), 0)) - Number(discount)).toFixed(2).replace(/\d(?=(\d{3})+\.)/g, '$&,')}</p>
+                            <div className="flex justify-between pt-1 border-t border-divider">
+                                <Typography variant="subtitle2" className="font-semibold">
+                                    Total
+                                </Typography>
+                                <Typography variant="subtitle2" className="font-semibold">
+                                    GHS {orderTotal.toFixed(2).replace(/\d(?=(\d{3})+\.)/g, '$&,')}
+                                </Typography>
                             </div>
-                        </div>
+                        </Box>
                         <Button
                             className="my-2 shrink-0"
                             variant="contained"
                             color="secondary"
-                            // component={NavLinkAdapter}
-                            // to="/setups/locations/new"
+                            disabled={currentOrder.length === 0}
                             onClick={()=> {
-                                if(!supplier) {
+                                if(!supplier?.id) {
                                     toast.error('Select supplier')
                                     return;
                                 }
-                                if(!warehouse) {
-                                    toast.error('Select warehouse')
+                                if(!warehouse?.id) {
+                                    toast.error('Select store')
                                     return;
                                 }
                                 if(!invoice) {
@@ -984,79 +786,75 @@ function NewSale() {
                                     toast.error('Select at least 1 product');
                                     return;
                                 }
-                                if (
-                                    (paymentStatus === PAYMENT_STATUS.UNPAID || paymentStatus === PAYMENT_STATUS.PARTIAL) &&
-                                    dueDate &&
-                                    dueDate < todayYmd()
-                                ) {
-                                    toast.error('Due date cannot be before today');
-                                    return;
-                                }
-                                if (paymentStatus === PAYMENT_STATUS.PARTIAL) {
-                                    const paid = Number(String(amountPaid).replace(/,/g, ''));
-                                    if (!Number.isFinite(paid) || paid <= 0) {
-                                        toast.error('Enter amount paid for partial payment');
-                                        return;
-                                    }
-                                    if (paid >= orderTotal) {
-                                        toast.error('Partial amount must be less than total — use Paid instead');
-                                        return;
-                                    }
-                                }
-
                                 setOpenConfirm(true);
                             }}
                             size={isMobile ? 'small' : 'medium'}
                         >
-                            {/* <FuseSvgIcon size={20}>heroicons-outline:plus</FuseSvgIcon> */}
                             <span className="mx-1 sm:mx-2">Proceed</span>
                         </Button>
-                        {/* <div className='flex justify-between mx-2'>
-                            <span onClick={()=> setOpenConfirm(true)} className='text-sm cursor-pointer'>Hold</span>
-                            <span className='text-sm cursor-pointer'>Pro-Invoice</span>
-                        </div> */}
                     </div>
                 </Paper>
 
                 <ConfirmDialog
                     open={openConfirm}
                     handleClose={(r)=> {
-                        if(r) {
-                            handleSavePurchase()
+                        if (!r) {
+                            setOpenConfirm(false);
+                            return;
                         }
-
+                        if (
+                            (paymentStatus === PAYMENT_STATUS.UNPAID || paymentStatus === PAYMENT_STATUS.PARTIAL) &&
+                            dueDate &&
+                            dueDate < todayYmd()
+                        ) {
+                            toast.error('Due date cannot be before today');
+                            return;
+                        }
+                        if (paymentStatus === PAYMENT_STATUS.PARTIAL) {
+                            const paid = Number(String(amountPaid).replace(/,/g, ''));
+                            if (!Number.isFinite(paid) || paid <= 0) {
+                                toast.error('Enter amount paid for partial payment');
+                                return;
+                            }
+                            if (paid >= orderTotal) {
+                                toast.error('Partial amount must be less than total — use Paid instead');
+                                return;
+                            }
+                        }
                         setOpenConfirm(false);
+                        handleSavePurchase();
                     }}
-                    leftText='Cancel'
-                    message='Review this purchase before receiving stock and saving the invoice.'
+                    leftText='Back'
+                    message='Add optional payment details, then confirm to receive stock.'
                     rightText='Confirm & save'
                     title='Confirm Purchase'
                     summary={{
-                        supplier,
-                        warehouse,
+                        supplier: supplier?.name,
+                        warehouse: warehouse?.name,
                         invoice,
                         items: currentOrder,
                         subtotal: orderSubtotal,
                         discount: Number(discount) || 0,
                         totalItems: totalQuantity,
-                        note,
-                        total: orderTotal,
-                        paymentStatus: paymentStatusLabel(paymentStatus),
-                        paymentMethod: paymentStatus === PAYMENT_STATUS.UNPAID
-                            ? null
-                            : paymentTypeLabel(paymentType),
-                        amountPaid: paymentStatus === PAYMENT_STATUS.UNPAID
-                            ? 0
-                            : (amountPaid.trim() === ''
-                                ? (paymentStatus === PAYMENT_STATUS.PAID ? orderTotal : 0)
-                                : Number(String(amountPaid).replace(/,/g, '')) || 0),
-                        paymentReference: paymentReference.trim() || null,
-                        dueDate: dueDate || null
+                        total: orderTotal
                     }}
+                    note={note}
+                    onNoteChange={setNote}
+                    paymentStatus={paymentStatus}
+                    onPaymentStatusChange={setPaymentStatus}
+                    paymentType={paymentType}
+                    onPaymentTypeChange={setPaymentType}
+                    amountPaid={amountPaid}
+                    onAmountPaidChange={setAmountPaid}
+                    paymentReference={paymentReference}
+                    onPaymentReferenceChange={setPaymentReference}
+                    dueDate={dueDate}
+                    onDueDateChange={setDueDate}
+                    onDueDateInvalid={(msg) => toast.error(msg)}
                 />
 			</div>
 		</>
 	);
 }
 
-export default NewSale;
+export default NewPurchase;
