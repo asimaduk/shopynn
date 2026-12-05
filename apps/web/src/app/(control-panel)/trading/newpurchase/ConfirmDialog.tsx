@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import Box from '@mui/material/Box';
 import Dialog from '@mui/material/Dialog';
@@ -18,11 +19,23 @@ function formatGhs(n: number) {
 		.replace(/\d(?=(\d{3})+\.)/g, '$&,')}`;
 }
 
+function costLooksLikeQuantityMistake(cost: number, baseline: number): boolean {
+	if (!Number.isFinite(cost) || cost <= 0) return false;
+	if (!Number.isFinite(baseline) || baseline <= 0) return false;
+	return Number.isInteger(cost) && (cost >= baseline * 3 || cost >= baseline + 20);
+}
+
+function costChangedFromBaseline(cost: number, baseline: number): boolean {
+	if (!Number.isFinite(cost) || !Number.isFinite(baseline) || baseline <= 0) return false;
+	return Math.abs(cost - baseline) >= 0.005;
+}
+
 export type PurchaseSummaryItem = {
 	id?: string | number;
 	name?: string;
 	order_quantity?: number;
 	unit_price?: number;
+	baseline_cost?: number;
 };
 
 export type PurchaseSummary = {
@@ -101,6 +114,9 @@ export default function ConfirmDialog({
 }: ConfirmDialogProps) {
 	const items = Array.isArray(summary?.items) ? summary.items : [];
 	const orderTotal = Number(summary?.total) || 0;
+	const suspiciousCostItems = items.filter((item) =>
+		costLooksLikeQuantityMistake(Number(item.unit_price), Number(item.baseline_cost))
+	);
 
 	return (
 		<Dialog
@@ -114,8 +130,12 @@ export default function ConfirmDialog({
 			<DialogTitle id="confirm-purchase-title">{title}</DialogTitle>
 			<DialogContent
 				dividers
-				className="flex flex-col gap-3"
-				sx={{ maxHeight: 'min(70vh, calc(100dvh - 160px))' }}
+				sx={{
+					// Prefer dialog scroll over flex-shrinking children (that was clipping item rows).
+					maxHeight: 'min(78vh, calc(100dvh - 140px))',
+					display: 'block',
+					'& > * + *': { mt: 1.5 }
+				}}
 			>
 				{message ? (
 					<Typography
@@ -124,6 +144,19 @@ export default function ConfirmDialog({
 					>
 						{message}
 					</Typography>
+				) : null}
+
+				{suspiciousCostItems.length > 0 ? (
+					<Alert severity="warning">
+						Check unit cost
+						{suspiciousCostItems.length === 1 ? '' : 's'} — may be quantity by mistake.{' '}
+						{suspiciousCostItems
+							.map((item) => {
+								const baseline = Number(item.baseline_cost);
+								return `${item.name || 'Product'}: ${formatGhs(Number(item.unit_price))} (last ${formatGhs(baseline)})`;
+							})
+							.join(' · ')}
+					</Alert>
 				) : null}
 
 				{summary ? (
@@ -155,13 +188,13 @@ export default function ConfirmDialog({
 							</div>
 						</div>
 
-						<div className="rounded-md border border-divider overflow-hidden">
+						<div className="rounded-md border border-divider">
 							<div className="px-3 py-2 border-b border-divider">
 								<Typography variant="subtitle2" className="font-semibold">
 									Items ({items.length})
 								</Typography>
 							</div>
-							<div className="max-h-40 overflow-y-auto divide-y divide-divider">
+							<div className="max-h-48 overflow-y-auto divide-y divide-divider">
 								{items.length === 0 ? (
 									<div className="px-3 py-4">
 										<Typography variant="body2" color="text.secondary">
@@ -172,17 +205,34 @@ export default function ConfirmDialog({
 									items.map((item, index) => {
 										const qty = Number(item.order_quantity) || 0;
 										const price = Number(item.unit_price) || 0;
+										const baseline = Number(item.baseline_cost);
+										const changed = costChangedFromBaseline(price, baseline);
+										const suspicious = costLooksLikeQuantityMistake(price, baseline);
 										return (
 											<div
 												key={String(item.id ?? index)}
-												className="flex items-start justify-between gap-3 px-3 py-2"
+												className="flex items-start justify-between gap-3 px-3 py-2.5"
 											>
 												<div className="min-w-0 flex-1">
-													<Typography variant="body2" className="line-clamp-2">
+													<Typography
+														variant="body2"
+														sx={{
+															overflow: 'hidden',
+															textOverflow: 'ellipsis',
+															whiteSpace: 'nowrap'
+														}}
+													>
 														{item.name || 'Untitled product'}
 													</Typography>
-													<Typography variant="caption" color="text.secondary">
+													<Typography
+														variant="caption"
+														color={suspicious ? 'error' : 'text.secondary'}
+														display="block"
+													>
 														{qty} × {formatGhs(price)}
+														{changed
+															? ` · was ${formatGhs(baseline)}`
+															: ''}
 													</Typography>
 												</div>
 												<Typography variant="body2" className="shrink-0 font-medium">

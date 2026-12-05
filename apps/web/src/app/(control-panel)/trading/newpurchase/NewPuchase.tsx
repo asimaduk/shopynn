@@ -10,7 +10,10 @@ import ConfirmDialog, { PAYMENT_STATUS, PAYMENT_TYPE } from './ConfirmDialog';
 import PosProductTile from '../PosProductTile';
 import Typography from '@mui/material/Typography';
 
-import { useGetProductCategoriesQuery, useGetECommerceProductsWithPaginationQuery } from '../../inventory/ECommerceApi';
+import ECommerceApi, {
+	useGetProductCategoriesQuery,
+	useGetECommerceProductsWithPaginationQuery
+} from '../../inventory/ECommerceApi';
 import { useCreatePurchaseMutation } from '../TradingApi';
 import FuseLoading from '@fuse/core/FuseLoading';
 import { useGetWarehousesQuery } from '../../setups/stores/WarehouseApi';
@@ -18,6 +21,7 @@ import toast from 'react-hot-toast';
 import { useGetSuppliersQuery } from '../../setups/suppliers/SupplierApi';
 import { URLS } from '@/configs/settingsConfig';
 import { useVoiceSearch } from '@/hooks/useVoiceSearch';
+import { store } from 'src/store/store';
 
 function todayYmd(): string {
 	const now = new Date();
@@ -44,6 +48,26 @@ function productLastCost(prod: any): number {
 	return Number.isFinite(unit) ? unit : 0;
 }
 
+function formatCostGhs(n: number | string): string {
+	const value = Number(n);
+	if (!Number.isFinite(value)) return '—';
+	return `GHS ${value.toFixed(2).replace(/\d(?=(\d{3})+\.)/g, '$&,')}`;
+}
+
+/** Cost that looks like a quantity typed into the wrong field. */
+function costLooksLikeQuantityMistake(cost: number, baseline: number): boolean {
+	if (!Number.isFinite(cost) || cost <= 0) return false;
+	if (!Number.isFinite(baseline) || baseline <= 0) return false;
+	const isWhole = Number.isInteger(cost);
+	const jumped = cost >= baseline * 3 || cost >= baseline + 20;
+	return isWhole && jumped;
+}
+
+function costChangedFromBaseline(cost: number, baseline: number): boolean {
+	if (!Number.isFinite(cost) || !Number.isFinite(baseline) || baseline <= 0) return false;
+	return Math.abs(cost - baseline) >= 0.005;
+}
+
 /**
  * The new purchase page.
  */
@@ -57,7 +81,27 @@ function NewPurchase() {
     const { data: categories } = useGetProductCategoriesQuery(null, {refetchOnMountOrArgChange:true});
     const { data: suppliers } = useGetSuppliersQuery(null, {refetchOnMountOrArgChange:true});
     const { data: warehouses } = useGetWarehousesQuery(null, {refetchOnMountOrArgChange:true});
-    const { data: products, isLoading } = useGetECommerceProductsWithPaginationQuery({pageType:'pos'}, {refetchOnMountOrArgChange:true});
+    const { data: products, isLoading } = useGetECommerceProductsWithPaginationQuery(
+        { pageType: 'pos' },
+        { refetchOnMountOrArgChange: true }
+    );
+
+    const refreshPosCatalog = async () => {
+        if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+        const promise = store.store.dispatch(
+            ECommerceApi.endpoints.getECommerceProductsWithPagination.initiate(
+                { pageType: 'pos' },
+                { forceRefetch: true }
+            )
+        );
+        try {
+            await promise;
+        } catch {
+            /* keep current catalog */
+        } finally {
+            promise.unsubscribe();
+        }
+    };
     const [filterText, setFilterText] = useState('');
     const [orderFilterText, setOrderFilterText] = useState('');
     const voiceSearch = useVoiceSearch({
@@ -66,6 +110,7 @@ function NewPurchase() {
     });
     const [category, setCategory] = useState({id:0,name:''});
     const [currentOrder, setCurrentOrder] = useState([]);
+    const [editingCostId, setEditingCostId] = useState<string | number | null>(null);
     const [supplier, setSupplier] = useState<{ id?: string; name?: string } | null>(null);
     const [warehouse, setWarehouse] = useState<{ id?: string; name?: string } | null>(null);
     const [discount, setDiscount] = useState('');
@@ -123,14 +168,48 @@ function NewPurchase() {
         const y = currentOrder?.find(c=> c.id == prod.id);
 
         if(!y) {
+            const baseline = productLastCost(prod);
             const x = currentOrder?.map(o=> o);
-            x.unshift({...prod, order_quantity: 1, unit_price: productLastCost(prod)})
+            x.unshift({
+                ...prod,
+                order_quantity: 1,
+                unit_price: baseline,
+                baseline_cost: baseline
+            });
             setCurrentOrder(x);
             setTotalQuantity((prev)=> prev + 1);
         }
     }
 
+    const commitCostEdit = (productId: string | number) => {
+        const line = currentOrder.find((p) => p.id == productId);
+        if (!line) {
+            setEditingCostId(null);
+            return;
+        }
+        const cost = Number(line.unit_price);
+        if (!Number.isFinite(cost) || cost <= 0) {
+            toast.error(`Enter a unit cost greater than zero for “${line.name || 'product'}”.`);
+            return;
+        }
+        setCurrentOrder(
+            currentOrder.map((p) =>
+                p.id == productId ? { ...p, unit_price: Number(cost.toFixed(2)) } : p
+            )
+        );
+        setEditingCostId(null);
+    };
+
     const handleSavePurchase = () => {
+        const zeroCost = currentOrder.find((p) => {
+            const cost = Number(p.unit_price);
+            return !Number.isFinite(cost) || cost <= 0;
+        });
+        if (zeroCost) {
+            toast.error(`Enter a cost greater than zero for “${zeroCost.name || 'product'}”.`);
+            return;
+        }
+
         const paidParsed = amountPaid.trim() === '' ? null : Number(String(amountPaid).replace(/,/g, ''));
         let resolvedAmountPaid = 0;
         if (paymentStatus === PAYMENT_STATUS.PAID) {
@@ -150,7 +229,7 @@ function NewPurchase() {
             notes: note,
             warehouse_id: warehouse?.id || null,
             supplier_id: supplier?.id || null,
-            products: currentOrder.map(o=> ({id: o.id, quantity: Number(o.order_quantity), unit_price: Number(o.unit_price) || 0})),
+            products: currentOrder.map(o=> ({id: o.id, quantity: Number(o.order_quantity), unit_price: Number(o.unit_price)})),
             payment_status: paymentStatus,
             payment_type: paymentStatus === PAYMENT_STATUS.UNPAID ? null : paymentType,
             amount_paid: resolvedAmountPaid,
@@ -160,15 +239,22 @@ function NewPurchase() {
 
         setProcessing(true);
         createPurchase(payload)
-            .then(res=> {
-                if(res.data?.status === 409 || (res.error as { status?: number } | undefined)?.status === 409) {
-                    toast.error(`Error: Invoice number #${invoice} already exists. Please check and try again.`)
+            .then(async (res) => {
+                const errStatus = (res.error as { status?: number } | undefined)?.status;
+                if (errStatus === 409) {
+                    toast.error(`Error: Invoice number #${invoice} already exists. Please check and try again.`);
+                    return;
                 }
-                else if(res.data?.status === 201) {
+                if (res.error) {
+                    toast.error('An error occurred. Check if you are authorized to receive inventory.');
+                    return;
+                }
+                if (res.data) {
                     setSupplier(null);
                     setWarehouse(null);
-                    setInvoice('')
+                    setInvoice('');
                     setCurrentOrder([]);
+                    setEditingCostId(null);
                     setOrderFilterText('');
                     setNote('');
                     setTotalQuantity(0);
@@ -179,20 +265,17 @@ function NewPurchase() {
                     setPaymentReference('');
                     setDueDate('');
                     toast.success('New purchase saved successfully.');
+                    await refreshPosCatalog();
+                    return;
                 }
-                else if(res.error) {
-                    toast.error('An error occurred. Check if you are authorized to receive inventory.')
-                }
-                else {
-                    toast.error('Something went wrong. Please try again or contact admin.')
-                }
+                toast.error('Something went wrong. Please try again or contact admin.');
             })
-            .catch(()=> {
-                toast.error('An error occurred. Please try again or report to admin.')
+            .catch(() => {
+                toast.error('An error occurred. Please try again or report to admin.');
             })
-            .finally(()=> {                
-                setProcessing(false)
-            })
+            .finally(() => {
+                setProcessing(false);
+            });
     }
 
 	return (
@@ -624,13 +707,28 @@ function NewPurchase() {
 
                     <div className='grow-1 flex flex-col min-h-0 flex-1 overflow-hidden'>
                         <div className='grow-1 overflow-y-auto flex-1 min-h-0'>
-                            {filteredCurrentOrder.map((product,i)=> (
-                                <div className='flex mb-3 items-center py-2 pr-2' key={product.id ?? i}>
+                            {filteredCurrentOrder.map((product,i)=> {
+                                const baseline = Number(product.baseline_cost);
+                                const costNum = Number(product.unit_price);
+                                const qtyNum = Number(product.order_quantity) || 0;
+                                const isEditingCost = editingCostId != null && editingCostId == product.id;
+                                const costInvalid =
+                                    product.unit_price === '' ||
+                                    !Number.isFinite(costNum) ||
+                                    costNum <= 0;
+                                const costChanged = costChangedFromBaseline(costNum, baseline);
+                                const costSuspicious = costLooksLikeQuantityMistake(costNum, baseline);
+                                const lineTotal =
+                                    Number.isFinite(costNum) && qtyNum > 0 ? costNum * qtyNum : 0;
+
+                                return (
+                                <div className='flex mb-3 items-start py-2 pr-2' key={product.id ?? i}>
                                     <span
-                                        className='cursor-pointer' 
+                                        className='cursor-pointer mt-2' 
                                         onClick={()=> {
                                             const tq = totalQuantity - product.order_quantity;
                                             setTotalQuantity(tq);
+                                            if (editingCostId == product.id) setEditingCostId(null);
                                             const co = currentOrder?.filter(o=> o.id != product.id);
                                             setCurrentOrder(co);
                                         }}>
@@ -640,82 +738,153 @@ function NewPurchase() {
                                         product.thumbnail ? (
                                         <img
                                             src={`${URLS.serverUrl}/images?id=${product.thumbnail}`}
-                                            style={{width:40,height:40,borderRadius:3}}
+                                            style={{width:40,height:40,borderRadius:3, marginTop: 4}}
                                         />
                                     ) : (
                                         <img
                                             src="/assets/images/apps/ecommerce/product-image-placeholder.png"
-                                            style={{width:40,height:40,borderRadius:3}}
+                                            style={{width:40,height:40,borderRadius:3, marginTop: 4}}
                                         />
                                     )}
-                                    {/* <img 
-                                        src='https://bestpricegh.com/cdn/shop/files/Frame1_fc88204b-97f1-4cfa-8370-c50e9ebedc78.png?v=1709821754'
-                                        style={{width:40,height:40,borderRadius:3}}
-                                    /> */}
-                                    <div className='ml-2 flex flex-1 justify-between items-start gap-2'>
-                                        <div className="min-w-0 flex-1">
-                                            <Typography variant="body2" className="mb-1 line-clamp-2">
-                                                {product.name}
+                                    <div className='ml-2 flex-1 min-w-0'>
+                                        <Typography variant="body2" className="mb-1 line-clamp-2">
+                                            {product.name}
+                                        </Typography>
+
+                                        {isEditingCost ? (
+                                            <div className="flex items-start gap-1 mb-1.5">
+                                                <TextField
+                                                    size="small"
+                                                    label="Unit cost"
+                                                    type="number"
+                                                    autoFocus
+                                                    value={product.unit_price}
+                                                    error={costInvalid || costSuspicious}
+                                                    helperText={
+                                                        costInvalid
+                                                            ? 'Required — price per item, not quantity'
+                                                            : costSuspicious
+                                                              ? `Looks high vs last ${formatCostGhs(baseline)} — check this isn’t qty`
+                                                              : Number.isFinite(baseline) && baseline > 0
+                                                                ? `Last cost ${formatCostGhs(baseline)}`
+                                                                : 'Price paid per item'
+                                                    }
+                                                    inputProps={{
+                                                        min: 0.01,
+                                                        step: '0.01',
+                                                        inputMode: 'decimal',
+                                                        'aria-label': `Unit cost for ${product.name}`
+                                                    }}
+                                                    onChange={(e) => {
+                                                        const val = e.target.value;
+                                                        if (val !== '' && !(Number(val) >= 0)) return;
+                                                        setCurrentOrder(
+                                                            currentOrder.map((p) =>
+                                                                p.id == product.id ? { ...p, unit_price: val } : p
+                                                            )
+                                                        );
+                                                    }}
+                                                    onKeyDown={(e) => {
+                                                        if (e.key === 'Enter') {
+                                                            e.preventDefault();
+                                                            commitCostEdit(product.id);
+                                                        }
+                                                        if (e.key === 'Escape') {
+                                                            e.preventDefault();
+                                                            setCurrentOrder(
+                                                                currentOrder.map((p) =>
+                                                                    p.id == product.id
+                                                                        ? {
+                                                                              ...p,
+                                                                              unit_price:
+                                                                                  Number.isFinite(baseline) && baseline > 0
+                                                                                      ? baseline
+                                                                                      : p.unit_price
+                                                                          }
+                                                                        : p
+                                                                )
+                                                            );
+                                                            setEditingCostId(null);
+                                                        }
+                                                    }}
+                                                    sx={{ flex: 1, minWidth: 0 }}
+                                                />
+                                                <IconButton
+                                                    size="small"
+                                                    color="primary"
+                                                    aria-label={`Save unit cost for ${product.name}`}
+                                                    onClick={() => commitCostEdit(product.id)}
+                                                    sx={{ mt: 0.5 }}
+                                                >
+                                                    <FuseSvgIcon size={18}>heroicons-outline:check</FuseSvgIcon>
+                                                </IconButton>
+                                            </div>
+                                        ) : (
+                                            <div className="flex items-center gap-0.5 mb-1.5 min-w-0">
+                                                <Typography
+                                                    variant="caption"
+                                                    color={costSuspicious ? 'error' : 'text.secondary'}
+                                                    className="truncate"
+                                                >
+                                                    Unit cost {formatCostGhs(product.unit_price)}
+                                                    {costChanged ? ' · edited' : ''}
+                                                </Typography>
+                                                <Tooltip title="Change unit cost">
+                                                    <IconButton
+                                                        size="small"
+                                                        aria-label={`Change unit cost for ${product.name}`}
+                                                        onClick={() => setEditingCostId(product.id)}
+                                                    >
+                                                        <FuseSvgIcon size={14}>heroicons-outline:pencil</FuseSvgIcon>
+                                                    </IconButton>
+                                                </Tooltip>
+                                            </div>
+                                        )}
+
+                                        <div className="flex justify-between items-center gap-2">
+                                            <Typography variant="body2" className="font-semibold shrink-0">
+                                                {formatCostGhs(lineTotal)}
                                             </Typography>
                                             <TextField
                                                 size="small"
-                                                label="Cost"
+                                                label="Qty"
                                                 type="number"
-                                                value={product.unit_price}
+                                                value={product.order_quantity}
                                                 inputProps={{
-                                                    min: 0,
-                                                    step: '0.01',
-                                                    'aria-label': `Unit cost for ${product.name}`
+                                                    min: 1,
+                                                    inputMode: 'numeric',
+                                                    'aria-label': `Quantity for ${product.name}`
                                                 }}
                                                 onChange={(e) => {
                                                     const val = e.target.value;
-                                                    if (val !== '' && !(Number(val) >= 0)) return;
+                                                    if (val.length >= 9) return;
+                                                    if (val === '') {
+                                                        const prevQty = Number(product.order_quantity) || 0;
+                                                        setTotalQuantity((tq) => Math.max(0, tq - prevQty));
+                                                        setCurrentOrder(
+                                                            currentOrder.map((p) =>
+                                                                p.id == product.id ? { ...p, order_quantity: '' } : p
+                                                            )
+                                                        );
+                                                        return;
+                                                    }
+                                                    if (!/^\d+$/.test(val)) return;
+                                                    const nextQty = Number(val);
+                                                    const prevQty = Number(product.order_quantity) || 0;
+                                                    setTotalQuantity((tq) => tq - prevQty + nextQty);
                                                     setCurrentOrder(
                                                         currentOrder.map((p) =>
-                                                            p.id == product.id ? { ...p, unit_price: val } : p
+                                                            p.id == product.id ? { ...p, order_quantity: nextQty } : p
                                                         )
                                                     );
                                                 }}
-                                                sx={{ width: 96 }}
+                                                sx={{ width: 80 }}
                                             />
                                         </div>
-                                        <TextField
-                                            size="small"
-                                            label="Qty"
-                                            type="number"
-                                            value={product.order_quantity}
-                                            inputProps={{
-                                                min: 0,
-                                                'aria-label': `Quantity for ${product.name}`
-                                            }}
-                                            onChange={(e) => {
-                                                const val = e.target.value;
-                                                if (val.length >= 9) return;
-                                                if (val === '') {
-                                                    const prevQty = Number(product.order_quantity) || 0;
-                                                    setTotalQuantity((tq) => Math.max(0, tq - prevQty));
-                                                    setCurrentOrder(
-                                                        currentOrder.map((p) =>
-                                                            p.id == product.id ? { ...p, order_quantity: '' } : p
-                                                        )
-                                                    );
-                                                    return;
-                                                }
-                                                if (!/^\d+$/.test(val)) return;
-                                                const nextQty = Number(val);
-                                                const prevQty = Number(product.order_quantity) || 0;
-                                                setTotalQuantity((tq) => tq - prevQty + nextQty);
-                                                setCurrentOrder(
-                                                    currentOrder.map((p) =>
-                                                        p.id == product.id ? { ...p, order_quantity: nextQty } : p
-                                                    )
-                                                );
-                                            }}
-                                            sx={{ width: 72 }}
-                                        />
                                     </div>
                                 </div>
-                            ))}
+                                );
+                            })}
                             {currentOrder.length > 0 && filteredCurrentOrder.length === 0 && (
                                 <Typography variant="body2" color="text.secondary" className="px-1 py-4 text-center">
                                     No order lines match “{orderFilterText.trim()}”.
@@ -784,6 +953,29 @@ function NewPurchase() {
                                 }
                                 if(currentOrder?.length == 0) {
                                     toast.error('Select at least 1 product');
+                                    return;
+                                }
+                                if (editingCostId != null) {
+                                    toast.error('Finish editing unit cost (✓) before proceeding');
+                                    return;
+                                }
+                                const zeroCost = currentOrder.find((p) => {
+                                    const cost = Number(p.unit_price);
+                                    return !Number.isFinite(cost) || cost <= 0;
+                                });
+                                if (zeroCost) {
+                                    toast.error(
+                                        `Enter a cost greater than zero for “${zeroCost.name || 'product'}”.`
+                                    );
+                                    return;
+                                }
+                                const missingQty = currentOrder.find(
+                                    (p) => !Number(p.order_quantity) || Number(p.order_quantity) <= 0
+                                );
+                                if (missingQty) {
+                                    toast.error(
+                                        `Enter a quantity for “${missingQty.name || 'product'}”.`
+                                    );
                                     return;
                                 }
                                 setOpenConfirm(true);

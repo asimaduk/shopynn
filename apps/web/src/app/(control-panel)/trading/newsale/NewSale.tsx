@@ -143,7 +143,7 @@ function NewSale() {
 	}, [companyProfile, user]);
 
     // const products = useAppSelector(selectProducts);
-    const { data: __products, currentData, refetch, isLoading } = useGetECommerceProductsWithPaginationQuery(
+    const { data: __products, currentData, isLoading } = useGetECommerceProductsWithPaginationQuery(
         { pageType: 'pos' },
         { refetchOnMountOrArgChange: true }
     );
@@ -481,18 +481,54 @@ function NewSale() {
     }
 
     const updateLocalProductsQuantity = (order_products) => {
-        let y = products.map(p=>({...p}));
-
-        order_products?.forEach(o=> {
-            let f = y.find(p=> p.id === o.id);
-            if(f) {                
-                f['inventory'] = Number(f.inventory ) - Number(o.order_quantity)
+        const wid = resolvedWarehouseId;
+        const y = products.map((p) => {
+            const line = order_products?.find((o) => o.id === p.id);
+            if (!line) return p;
+            const sold = Number(line.order_quantity) || 0;
+            const next: any = {
+                ...p,
+                inventory: Math.max(0, (Number((p as any).inventory) || 0) - sold)
+            };
+            if (Array.isArray((p as any).stores_quantities) && wid != null) {
+                next.stores_quantities = (p as any).stores_quantities.map((sq: any) => {
+                    if (String(sq?.warehouse_id) !== String(wid)) return sq;
+                    return {
+                        ...sq,
+                        quantity_available: Math.max(0, (Number(sq?.quantity_available) || 0) - sold)
+                    };
+                });
             }
-        })
+            return next;
+        });
 
-        __setProducts(y);        
-        // localStorage.setItem(_PRODUCTS_,JSON.stringify(y));
-    }
+        __setProducts(y);
+        localStorage.setItem(_PRODUCTS_, JSON.stringify(y));
+    };
+
+    /** Force a fresh POS catalog from the API (stock/cost after a transaction). */
+    const refreshPosCatalog = useCallback(async () => {
+        if (typeof navigator !== 'undefined' && !navigator.onLine) return false;
+        const promise = store.store.dispatch(
+            ECommerceApi.endpoints.getECommerceProductsWithPagination.initiate(
+                { pageType: 'pos' },
+                { forceRefetch: true }
+            )
+        );
+        try {
+            const { data, isSuccess } = await promise;
+            if (isSuccess && Array.isArray(data)) {
+                __setProducts(data);
+                localStorage.setItem(_PRODUCTS_, JSON.stringify(data));
+                return true;
+            }
+        } catch {
+            /* keep optimistic/local quantities */
+        } finally {
+            promise.unsubscribe();
+        }
+        return false;
+    }, []);
 
     // const handleUpdateQuantities = async () => {
     //     const promise = store.store.dispatch(ECommerceApi.endpoints.getInventories.initiate(null,{forceRefetch:true}));
@@ -661,13 +697,12 @@ function NewSale() {
                         const saleId = (res.data as { id?: string })?.id;
                         clearCartAfterSale();
                         afterSaleSaved(saleId);
+                        void refreshPosCatalog();
                     } else {
                         toast.success('Record saved in pending sales.');
                         clearCartAfterSale();
                         afterSaleSaved();
                     }
-
-                    refetch();
                 })
                 .catch((err) => {
                     const message = getSaleApiErrorMessage(err);

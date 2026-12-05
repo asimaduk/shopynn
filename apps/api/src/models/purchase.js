@@ -448,8 +448,8 @@ export const createPurchaseService = async (payload) => {
         for (const prod of products) {
             const qty = Number(prod.quantity);
             const unitCost = Number(prod.unit_price);
-            if (!Number.isFinite(qty) || qty <= 0 || !Number.isFinite(unitCost) || unitCost < 0) {
-                const err = new Error("Each item needs a quantity above zero and a valid unit price.");
+            if (!Number.isFinite(qty) || qty <= 0 || !Number.isFinite(unitCost) || unitCost <= 0) {
+                const err = new Error("Each item needs a quantity above zero and a unit cost greater than zero.");
                 err.status = 400;
                 throw err;
             }

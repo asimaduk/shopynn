@@ -320,6 +320,18 @@ const NewPurchase = ({ navigation, route }) => {
             return;
         }
 
+        const zeroCost = orders.find((p) => {
+            const cost = Number(p.unit_price);
+            return !Number.isFinite(cost) || cost <= 0;
+        });
+        if (zeroCost) {
+            AppAlert.alert(
+                'Cost required',
+                `Enter a cost greater than zero for “${zeroCost.name || 'product'}”.`
+            );
+            return;
+        }
+
         const paidParsed = amountPaid.trim() === '' ? null : Number(String(amountPaid).replace(/,/g, ''));
         let resolvedAmountPaid = 0;
         if (paymentStatus === PAYMENT_STATUS.PAID) {
@@ -713,6 +725,17 @@ const NewPurchase = ({ navigation, route }) => {
                         }
                         if (!invoiceNumber.trim()) {
                             AppAlert.alert('Add invoice number', "Enter the supplier's invoice number for this purchase.");
+                            return;
+                        }
+                        const zeroCost = orders.find((p) => {
+                            const cost = Number(p.unit_price);
+                            return !Number.isFinite(cost) || cost <= 0;
+                        });
+                        if (zeroCost) {
+                            AppAlert.alert(
+                                'Cost required',
+                                `Enter a cost greater than zero for “${zeroCost.name || 'product'}”.`
+                            );
                             return;
                         }
                         if (paymentStatus === PAYMENT_STATUS.PARTIAL) {
