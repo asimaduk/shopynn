@@ -513,6 +513,8 @@ export const products = {
     /** Body: { id, thumbnail, picture1, picture2, picture3, picture4 } — use null to clear a slot */
     updateImages: (body) => axios.post('/products/update-images', body).then((res) => getData(res)),
     changePrice: (body) => axios.post('/products/change-price', body).then((res) => getData(res)),
+    /** Soft hide/show: body `{ id, status: boolean }` → products.is_active */
+    toggleStatus: (body) => axios.put('/products/toggle-status', body).then((res) => getData(res)),
     delete: (id) => axios.delete(`/products/${id}`).then((res) => res.data),
 };
 

@@ -163,6 +163,11 @@ function NewSale() {
 
     const isMobile = useThemeMediaQuery((theme) => theme.breakpoints.down('lg'));
     const isNarrow = useThemeMediaQuery((theme) => theme.breakpoints.down('md'));
+    const isSmUp = useThemeMediaQuery((theme) => theme.breakpoints.up('sm'));
+    const isMdUp = useThemeMediaQuery((theme) => theme.breakpoints.up('md'));
+    const isLgUp = useThemeMediaQuery((theme) => theme.breakpoints.up('lg'));
+    /** Matches catalog grid `gridTemplateColumns` breakpoints. */
+    const gridColumnCount = isLgUp ? 6 : isMdUp ? 4 : isSmUp ? 3 : 2;
     const [mobilePane, setMobilePane] = useState<'products' | 'cart'>('products');
     const [catalogView, setCatalogView] = usePosCatalogViewMode();
     const [catalogSort, setCatalogSort] = useState<PosCatalogSortMode>('default');
@@ -196,6 +201,15 @@ function NewSale() {
     const [filterText, setFilterText] = useState('');
     const [cartFilterText, setCartFilterText] = useState('');
     const [warehouse, setWarehouse] = useState(null);
+    /** Highlighted catalog row for ↑/↓/Enter (desktop POS-style). */
+    const [selectedProductIndex, setSelectedProductIndex] = useState(-1);
+    const catalogScrollRef = useRef<HTMLDivElement>(null);
+    const filteredProductsRef = useRef<EcommerceProduct[]>([]);
+    const selectedProductIndexRef = useRef(-1);
+    const catalogViewRef = useRef(catalogView);
+    const gridColumnCountRef = useRef(gridColumnCount);
+    catalogViewRef.current = catalogView;
+    gridColumnCountRef.current = gridColumnCount;
 
     const voiceSearch = useVoiceSearch({
         onResult: setFilterText,
@@ -259,6 +273,34 @@ function NewSale() {
         });
         return sortPosCatalogProducts(filtered, catalogSort);
     }, [products, category?.id, filterText, catalogSort]);
+
+    filteredProductsRef.current = filteredProducts;
+    selectedProductIndexRef.current = selectedProductIndex;
+
+    /** Reset highlight when search / category / sort changes. */
+    useEffect(() => {
+        setSelectedProductIndex(filteredProducts.length > 0 ? 0 : -1);
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- only when filter axes change
+    }, [filterText, category?.id, catalogSort]);
+
+    /** Keep highlight in range; select first when catalog becomes available. */
+    useEffect(() => {
+        setSelectedProductIndex((idx) => {
+            if (filteredProducts.length === 0) return -1;
+            if (idx < 0) return 0;
+            if (idx >= filteredProducts.length) return filteredProducts.length - 1;
+            return idx;
+        });
+    }, [filteredProducts.length]);
+
+    /** Scroll highlighted product into view. */
+    useEffect(() => {
+        if (selectedProductIndex < 0) return;
+        const root = catalogScrollRef.current;
+        if (!root) return;
+        const el = root.querySelector(`[data-pos-index="${selectedProductIndex}"]`) as HTMLElement | null;
+        el?.scrollIntoView({ block: 'nearest' });
+    }, [selectedProductIndex, catalogView]);
 
     const filteredCurrentOrder = useMemo(() => {
         const list = Array.isArray(currentOrder) ? currentOrder : [];
@@ -465,8 +507,69 @@ function NewSale() {
             );
             return;
         }
-        setCurrentOrder(currentOrder.map((c) => (c.id == prod.id ? { ...c, order_quantity: nextQty } : c)));
+        const updated = { ...y, order_quantity: nextQty };
+        const rest = currentOrder.filter((c) => c.id != prod.id);
+        // Bring the touched line to the top of the cart.
+        setCurrentOrder([updated, ...rest]);
     }
+
+    const handleAddOrderRef = useRef(handleAddOrder);
+    handleAddOrderRef.current = handleAddOrder;
+
+    const catalogKeyboardBlocked =
+        openPayment ||
+        openConfirm ||
+        openHeld ||
+        stockNotice.open ||
+        a4ReceiptPreview.open ||
+        invoiceShare.open;
+
+    /** Arrows move highlight (grid: ←→ by cell, ↑↓ by row); Enter adds (search stays focused). */
+    const handleCatalogKeyDown = useCallback(
+        (e: React.KeyboardEvent) => {
+            if (catalogKeyboardBlocked) return;
+            const list = filteredProductsRef.current;
+            const len = list.length;
+            if (!len) return;
+
+            const isGrid = catalogViewRef.current === 'grid';
+            const cols = Math.max(1, gridColumnCountRef.current);
+
+            const move = (delta: number) => {
+                e.preventDefault();
+                setSelectedProductIndex((i) => {
+                    const from = i < 0 ? 0 : i;
+                    return Math.max(0, Math.min(from + delta, len - 1));
+                });
+            };
+
+            if (e.key === 'ArrowRight') {
+                if (!isGrid) return;
+                move(1);
+                return;
+            }
+            if (e.key === 'ArrowLeft') {
+                if (!isGrid) return;
+                move(-1);
+                return;
+            }
+            if (e.key === 'ArrowDown') {
+                move(isGrid ? cols : 1);
+                return;
+            }
+            if (e.key === 'ArrowUp') {
+                move(isGrid ? -cols : -1);
+                return;
+            }
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                const idx = selectedProductIndexRef.current < 0 ? 0 : selectedProductIndexRef.current;
+                const product = list[Math.min(idx, len - 1)];
+                if (product) handleAddOrderRef.current(product);
+            }
+        },
+        [catalogKeyboardBlocked]
+    );
 
     const handleAddToHold = () => {
         const pl = { id: Date.now(), customer, currentOrder };
@@ -907,8 +1010,14 @@ function NewSale() {
                                 onChange={(event) => {
                                     setFilterText(event.target.value);
                                 }}
+                                onKeyDown={handleCatalogKeyDown}
                                 inputProps={{
-                                    'aria-label': 'Search products'
+                                    'aria-label': 'Search products',
+                                    'aria-controls': 'pos-product-catalog',
+                                    'aria-activedescendant':
+                                        selectedProductIndex >= 0
+                                            ? `pos-product-${selectedProductIndex}`
+                                            : undefined
                                 }}
                                 sx={{
                                     height: 36,
@@ -1099,7 +1208,13 @@ function NewSale() {
                     </Box>
 
                     <Paper
+                        id="pos-product-catalog"
+                        ref={catalogScrollRef}
                         className="w-full mt-1 overflow-y-auto overflow-x-hidden flex-1 min-h-0"
+                        tabIndex={-1}
+                        onKeyDown={handleCatalogKeyDown}
+                        role="listbox"
+                        aria-label="Products"
                         sx={{
                             ...(catalogView === 'grid'
                                 ? {
@@ -1119,7 +1234,8 @@ function NewSale() {
                                         p: 0,
                                         display: 'block'
                                     }),
-                            bgcolor: 'background.paper'
+                            bgcolor: 'background.paper',
+                            outline: 'none'
                         }}
                     >
                         {isLoading && filteredProducts.length === 0
@@ -1158,24 +1274,47 @@ function NewSale() {
                             : null}
                         {filteredProducts.map((product, i) =>
                             catalogView === 'list' ? (
-                                <PosProductListRow
+                                <Box
                                     key={product.id ?? i}
-                                    name={product.name}
-                                    quantity={getPosProductDisplayQty(product, resolvedWarehouseId)}
-                                    price={Number(product.unit_price) || 0}
-                                    minimumStockLevel={getPosProductMinStock(product, resolvedWarehouseId)}
-                                    onClick={() => handleAddOrder(product)}
-                                />
+                                    id={`pos-product-${i}`}
+                                    data-pos-index={i}
+                                    role="option"
+                                    aria-selected={selectedProductIndex === i}
+                                >
+                                    <PosProductListRow
+                                        name={product.name}
+                                        quantity={getPosProductDisplayQty(product, resolvedWarehouseId)}
+                                        price={Number(product.unit_price) || 0}
+                                        minimumStockLevel={getPosProductMinStock(product, resolvedWarehouseId)}
+                                        selected={selectedProductIndex === i}
+                                        onClick={() => {
+                                            setSelectedProductIndex(i);
+                                            handleAddOrder(product);
+                                        }}
+                                    />
+                                </Box>
                             ) : (
-                                <PosProductTile
+                                <Box
                                     key={product.id ?? i}
-                                    name={product.name}
-                                    thumbnail={product.thumbnail}
-                                    quantity={getPosProductDisplayQty(product, resolvedWarehouseId)}
-                                    price={Number(product.unit_price) || 0}
-                                    minimumStockLevel={getPosProductMinStock(product, resolvedWarehouseId)}
-                                    onClick={() => handleAddOrder(product)}
-                                />
+                                    id={`pos-product-${i}`}
+                                    data-pos-index={i}
+                                    role="option"
+                                    aria-selected={selectedProductIndex === i}
+                                    sx={{ minWidth: 0, height: '100%' }}
+                                >
+                                    <PosProductTile
+                                        name={product.name}
+                                        thumbnail={product.thumbnail}
+                                        quantity={getPosProductDisplayQty(product, resolvedWarehouseId)}
+                                        price={Number(product.unit_price) || 0}
+                                        minimumStockLevel={getPosProductMinStock(product, resolvedWarehouseId)}
+                                        selected={selectedProductIndex === i}
+                                        onClick={() => {
+                                            setSelectedProductIndex(i);
+                                            handleAddOrder(product);
+                                        }}
+                                    />
+                                </Box>
                             )
                         )}
 

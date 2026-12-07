@@ -1,10 +1,14 @@
 'use client';
 
 import { useMemo } from 'react';
+import { useRouter } from 'next/navigation';
 import { type MRT_ColumnDef } from 'material-react-table';
 import DataTable from 'src/components/data-table/DataTable';
 import Typography from '@mui/material/Typography';
 import Chip from '@mui/material/Chip';
+import MenuItem from '@mui/material/MenuItem';
+import ListItemIcon from '@mui/material/ListItemIcon';
+import FuseSvgIcon from '@fuse/core/FuseSvgIcon';
 import type { StockCountRecord } from './stockCountListData';
 
 type StockCountTableProps = {
@@ -38,6 +42,8 @@ function statusColor(status: StockCountRecord['status']) {
 }
 
 export default function StockCountTable({ data }: StockCountTableProps) {
+	const router = useRouter();
+
 	const columns = useMemo<MRT_ColumnDef<StockCountRecord>[]>(
 		() => [
 			{
@@ -71,7 +77,10 @@ export default function StockCountTable({ data }: StockCountTableProps) {
 					const v = row.original.variance;
 					if (v === null || v === undefined) {
 						return (
-							<Typography variant="body2" color="text.secondary">
+							<Typography
+								variant="body2"
+								color="text.secondary"
+							>
 								—
 							</Typography>
 						);
@@ -113,17 +122,34 @@ export default function StockCountTable({ data }: StockCountTableProps) {
 			columns={columns}
 			data={data}
 			enableRowSelection={false}
-			enableRowActions={false}
+			enableRowActions
 			initialState={{
 				density: 'compact',
 				showColumnFilters: false,
 				pagination: { pageSize: 10, pageIndex: 0 },
-				showGlobalFilter: true
+				showGlobalFilter: true,
+				columnPinning: {
+					right: ['mrt-row-actions']
+				}
 			}}
-			// muiPaginationProps={{
-			// 	rowsPerPageOptions: [10, 20, 30],
-			// 	showRowsPerPage: true
-			// }}
+			muiTableBodyRowProps={({ row }) => ({
+				onClick: () => router.push(`/inventory/stock-count/${row.original.id}`),
+				sx: { cursor: 'pointer' }
+			})}
+			renderRowActionMenuItems={({ closeMenu, row }) => [
+				<MenuItem
+					key="details"
+					onClick={() => {
+						closeMenu();
+						router.push(`/inventory/stock-count/${row.original.id}`);
+					}}
+				>
+					<ListItemIcon>
+						<FuseSvgIcon>heroicons-outline:eye</FuseSvgIcon>
+					</ListItemIcon>
+					Details
+				</MenuItem>
+			]}
 		/>
 	);
 }

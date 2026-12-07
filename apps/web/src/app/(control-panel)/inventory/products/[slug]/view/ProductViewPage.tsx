@@ -5,6 +5,11 @@ import { useParams } from 'next/navigation';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogContentText from '@mui/material/DialogContentText';
+import DialogTitle from '@mui/material/DialogTitle';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import Divider from '@mui/material/Divider';
@@ -20,7 +25,8 @@ import {
 	useGetECommerceProductQuery,
 	useGetProductBySlugQuery,
 	useGetProductCategoriesQuery,
-	useSetStoreReorderLevelMutation
+	useSetStoreReorderLevelMutation,
+	useToggleProductStatusMutation
 } from '../../../ECommerceApi';
 import { URLS } from '@/configs/settingsConfig';
 import { formatGhsCurrency } from '@/app/(control-panel)/dashboards/analytics/daily-sales/formatGhsCurrency';
@@ -127,6 +133,9 @@ function StoreReorderLevel({ row, canEdit, onSaved }: { row: StoreQty; canEdit: 
 function ProductViewPage() {
 	const { data: user } = useUser();
 	const canEditReorder = hasPermissionCodes(user, 'products.update');
+	const canToggleStatus = hasPermissionCodes(user, ['products.toggle_status', 'products.update', 'products.delete']);
+	const [toggleProductStatus, { isLoading: togglingStatus }] = useToggleProductStatusMutation();
+	const [statusConfirmOpen, setStatusConfirmOpen] = useState(false);
 	const routeParams = useParams<{ slug: string }>();
 	const slug = routeParams.slug;
 
@@ -282,6 +291,22 @@ function ProductViewPage() {
 						>
 							Transactions
 						</Button>
+						{canToggleStatus ? (
+							<Button
+								variant="outlined"
+								color={isActive ? 'error' : 'success'}
+								disabled={togglingStatus || !product?.id}
+								onClick={() => setStatusConfirmOpen(true)}
+								startIcon={
+									<FuseSvgIcon size={18}>
+										{isActive ? 'heroicons-outline:minus-circle' : 'heroicons-outline:check-circle'}
+									</FuseSvgIcon>
+								}
+								sx={{ borderRadius: 2 }}
+							>
+								{isActive ? 'Deactivate' : 'Activate'}
+							</Button>
+						) : null}
 						<Button
 							component={Link}
 							to={`/inventory/products/${slug}`}
@@ -506,6 +531,53 @@ function ProductViewPage() {
 					</Paper>
 				</motion.div>
 			</Box>
+
+			<Dialog
+				open={statusConfirmOpen}
+				onClose={() => (!togglingStatus ? setStatusConfirmOpen(false) : undefined)}
+				maxWidth="xs"
+				fullWidth
+			>
+				<DialogTitle className="font-semibold">
+					{isActive ? 'Deactivate product' : 'Activate product'}
+				</DialogTitle>
+				<DialogContent>
+					<DialogContentText>
+						{isActive
+							? 'Hide this product from catalog and selling screens? Sales history stays.'
+							: 'Show this product again in catalog and selling screens?'}
+					</DialogContentText>
+				</DialogContent>
+				<DialogActions className="px-6 pb-5 gap-2">
+					<Button
+						onClick={() => setStatusConfirmOpen(false)}
+						disabled={togglingStatus}
+						color="inherit"
+					>
+						Cancel
+					</Button>
+					<Button
+						variant="contained"
+						color={isActive ? 'error' : 'success'}
+						disabled={togglingStatus || !product?.id}
+						onClick={async () => {
+							if (!product?.id) return;
+							const next = !isActive;
+							try {
+								await toggleProductStatus({ id: product.id, status: next }).unwrap();
+								toast.success(next ? 'Product activated.' : 'Product deactivated.');
+								setStatusConfirmOpen(false);
+								refetchBySlug();
+								refetchById();
+							} catch {
+								toast.error('Could not update product status.');
+							}
+						}}
+					>
+						{togglingStatus ? 'Saving…' : isActive ? 'Deactivate' : 'Activate'}
+					</Button>
+				</DialogActions>
+			</Dialog>
 		</div>
 	);
 }

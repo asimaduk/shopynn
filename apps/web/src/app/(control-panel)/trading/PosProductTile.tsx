@@ -15,6 +15,8 @@ export type PosProductTileProps = {
 	price: number;
 	/** Reorder threshold for color coding; falls back to 5 when unset. */
 	minimumStockLevel?: number | null;
+	/** Keyboard / list highlight (POS arrow navigation). */
+	selected?: boolean;
 	onClick?: () => void;
 };
 
@@ -39,6 +41,7 @@ export default function PosProductTile({
 	quantity,
 	price,
 	minimumStockLevel,
+	selected = false,
 	onClick
 }: PosProductTileProps) {
 	const hasThumb = Boolean(thumbnail);
@@ -48,21 +51,29 @@ export default function PosProductTile({
 	return (
 		<Box
 			onClick={onClick}
+			aria-selected={selected || undefined}
 			sx={(theme) => ({
 				p: 1,
 				cursor: onClick ? 'pointer' : 'default',
 				borderRadius: 2,
-				border: `1px solid ${theme.palette.divider}`,
-				backgroundColor: theme.palette.background.paper,
+				border: `1px solid ${
+					selected
+						? theme.palette.primary.main
+						: theme.palette.divider
+				}`,
+				backgroundColor: selected ? theme.palette.action.selected : theme.palette.background.paper,
 				display: 'flex',
 				flexDirection: 'column',
 				height: '100%',
-				transition: 'border-color .18s ease, transform .18s ease',
+				transition: 'border-color .18s ease, transform .18s ease, background-color .12s ease',
 				willChange: 'transform',
 				'&:hover': onClick
 					? {
-							borderColor:
-								theme.palette.mode === 'dark' ? theme.palette.grey[500] : theme.palette.grey[400],
+							borderColor: selected
+								? theme.palette.primary.main
+								: theme.palette.mode === 'dark'
+									? theme.palette.grey[500]
+									: theme.palette.grey[400],
 							transform: 'translateY(-2px)'
 						}
 					: undefined,
@@ -163,6 +174,8 @@ export type PosProductListRowProps = {
 	quantity: number;
 	price: number;
 	minimumStockLevel?: number | null;
+	/** Keyboard / list highlight (POS arrow navigation). */
+	selected?: boolean;
 	onClick?: () => void;
 };
 
@@ -172,6 +185,7 @@ export function PosProductListRow({
 	quantity,
 	price,
 	minimumStockLevel,
+	selected = false,
 	onClick
 }: PosProductListRowProps) {
 	const qtyColor = stockColor(quantity, minimumStockLevel);
@@ -181,17 +195,8 @@ export function PosProductListRow({
 		<Box
 			onClick={onClick}
 			role={onClick ? 'button' : undefined}
-			tabIndex={onClick ? 0 : undefined}
-			onKeyDown={
-				onClick
-					? (e) => {
-							if (e.key === 'Enter' || e.key === ' ') {
-								e.preventDefault();
-								onClick();
-							}
-						}
-					: undefined
-			}
+			tabIndex={-1}
+			aria-selected={selected || undefined}
 			sx={(theme) => ({
 				display: 'flex',
 				alignItems: 'center',
@@ -200,11 +205,13 @@ export function PosProductListRow({
 				py: 0.85,
 				cursor: onClick ? 'pointer' : 'default',
 				borderBottom: `1px solid ${theme.palette.divider}`,
-				backgroundColor: theme.palette.background.paper,
+				backgroundColor: selected ? theme.palette.action.selected : theme.palette.background.paper,
+				outline: selected ? `1px solid ${theme.palette.primary.main}` : 'none',
+				outlineOffset: -1,
 				'&:last-of-type': { borderBottom: 0 },
 				'&:hover': onClick
 					? {
-							bgcolor: theme.palette.action.hover
+							bgcolor: selected ? theme.palette.action.selected : theme.palette.action.hover
 						}
 					: undefined
 			})}

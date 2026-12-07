@@ -45,6 +45,33 @@ export type CreateStockCountPayload = {
 	}>;
 };
 
+export type StockCountDetailItem = {
+	id: string;
+	product_id?: string | null;
+	product_name: string;
+	sku: string;
+	expected_quantity: number;
+	counted_quantity: number;
+	variance: number;
+	notes?: string | null;
+};
+
+export type StockCountDetail = {
+	id: string;
+	warehouse_id?: string;
+	warehouse_name: string;
+	reference_number?: string | null;
+	status: string;
+	number_of_items: number;
+	notes?: string | null;
+	created_at?: string;
+	updated_at?: string;
+	creator_first_name?: string | null;
+	creator_last_name?: string | null;
+	variance: number;
+	items: StockCountDetailItem[];
+};
+
 function normalizeList(raw: unknown): StockCountApiRow[] {
 	if (Array.isArray(raw)) return raw as StockCountApiRow[];
 	if (raw && typeof raw === 'object' && Array.isArray((raw as { data?: unknown }).data)) {
@@ -147,6 +174,46 @@ const StockCountApi = api
 					}
 				}),
 				invalidatesTags: ['stock_counts']
+			}),
+			getStockCount: build.query<StockCountDetail, string>({
+				query: (id) => ({ url: `/api/stock-counts/${encodeURIComponent(id)}` }),
+				transformResponse: (raw: unknown): StockCountDetail => {
+					const wrapped =
+						raw && typeof raw === 'object' && 'data' in (raw as object)
+							? (raw as { data: unknown }).data
+							: raw;
+					const row = (wrapped && typeof wrapped === 'object' ? wrapped : {}) as Record<string, unknown>;
+					const itemsRaw = Array.isArray(row.items) ? row.items : [];
+					const items: StockCountDetailItem[] = itemsRaw.map((it) => {
+						const r = (it && typeof it === 'object' ? it : {}) as Record<string, unknown>;
+						return {
+							id: String(r.id ?? ''),
+							product_id: r.product_id == null ? null : String(r.product_id),
+							product_name: String(r.product_name ?? '—'),
+							sku: String(r.sku ?? ''),
+							expected_quantity: Number(r.expected_quantity ?? 0),
+							counted_quantity: Number(r.counted_quantity ?? 0),
+							variance: Number(r.variance ?? 0),
+							notes: r.notes == null ? null : String(r.notes)
+						};
+					});
+					return {
+						id: String(row.id ?? ''),
+						warehouse_id: row.warehouse_id == null ? undefined : String(row.warehouse_id),
+						warehouse_name: String(row.warehouse_name ?? '—'),
+						reference_number: row.reference_number == null ? null : String(row.reference_number),
+						status: String(row.status ?? 'Completed'),
+						number_of_items: Number(row.number_of_items ?? items.length),
+						notes: row.notes == null ? null : String(row.notes),
+						created_at: row.created_at == null ? undefined : String(row.created_at),
+						updated_at: row.updated_at == null ? undefined : String(row.updated_at),
+						creator_first_name: row.creator_first_name == null ? null : String(row.creator_first_name),
+						creator_last_name: row.creator_last_name == null ? null : String(row.creator_last_name),
+						variance: Number(row.variance ?? 0),
+						items
+					};
+				},
+				providesTags: (_r, _e, id) => [{ type: 'stock_counts', id }]
 			})
 		}),
 		overrideExisting: false
@@ -155,7 +222,8 @@ const StockCountApi = api
 export const {
 	useListStockCountsQuery,
 	useGetProductsForStockCountQuery,
-	useCreateStockCountMutation
+	useCreateStockCountMutation,
+	useGetStockCountQuery
 } = StockCountApi;
 
 export default StockCountApi;

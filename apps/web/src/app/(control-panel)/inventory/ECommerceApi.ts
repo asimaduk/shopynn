@@ -120,7 +120,7 @@ const ECommerceApi = api
 					method: 'PUT',
 					body: payload
 				}),
-				// invalidatesTags: ['eCommerce_product', 'eCommerce_products']
+				invalidatesTags: ['eCommerce_product', 'eCommerce_products']
 			}),
 			changeProductPrice: build.mutation<any, { id: string; unit_price?: number; alt_price?: number }>({
 				query: (payload) => ({

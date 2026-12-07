@@ -49,7 +49,15 @@ export const getStockCountsHistoryService = async (user, requestQuery = {}) => {
 
 export const getStockCountByIdService = async (id, tenant_id) => {
     const result = await pool.query(
-        "SELECT sc.id, sc.warehouse_id, sc.reference_number, sc.status, sc.number_of_items, sc.notes, sc.created_at, sc.updated_at, w.name AS warehouse_name FROM stock_counts sc LEFT JOIN warehouses w ON sc.warehouse_id = w.id WHERE sc.id = $1 AND sc.tenant_id = $2",
+        `SELECT sc.id, sc.warehouse_id, sc.reference_number, sc.status, sc.number_of_items, sc.notes,
+                sc.created_at, sc.updated_at, w.name AS warehouse_name,
+                u.first_name AS creator_first_name, u.last_name AS creator_last_name,
+                (SELECT COALESCE(SUM(scd.variance), 0)::float FROM stock_count_details scd
+                  WHERE scd.stock_count_id = sc.id) AS variance
+         FROM stock_counts sc
+         LEFT JOIN warehouses w ON sc.warehouse_id = w.id
+         LEFT JOIN users u ON sc.creator_id = u.id
+         WHERE sc.id = $1 AND sc.tenant_id = $2`,
         [id, tenant_id]
     );
     return result.rows[0];

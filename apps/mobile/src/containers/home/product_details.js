@@ -41,9 +41,11 @@ const ProductDetails = ({ navigation, route }) => {
     const adjustAccess = getScreenPlanAccess(user, 'NewAdjustments', subscriptionFeatures);
     const canShareOrderLink = canManageCustomerSignupCodes(currentUser, subscriptionFeatures);
     const canEditReorder = hasPermission(user, ['products.update']);
+    const canToggleStatus = hasPermission(user, ['products.toggle_status', 'products.update', 'products.delete']);
     const { product: paramProduct, productId } = route.params || {};
     const [product, setProduct] = useState(() => normalizeProduct(paramProduct || {}));
     const [loading, setLoading] = useState(!!(productId || paramProduct?.id));
+    const [togglingStatus, setTogglingStatus] = useState(false);
     const [sharing, setSharing] = useState(false);
     const [shareStores, setShareStores] = useState(null); // null | warehouse[]
     const sharePickResolveRef = React.useRef(null);
@@ -239,6 +241,49 @@ const ProductDetails = ({ navigation, route }) => {
         } finally {
             setSharing(false);
         }
+    };
+
+    const toggleActiveStatus = () => {
+        const id = product?.id;
+        if (!id || togglingStatus) return;
+        const next = !isActive;
+        AppAlert.alert(
+            next ? 'Activate product' : 'Deactivate product',
+            next
+                ? 'Show this product again in catalog and selling screens?'
+                : 'Hide this product from catalog and selling screens? Sales history stays.',
+            [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                    text: next ? 'Activate' : 'Deactivate',
+                    style: next ? 'default' : 'destructive',
+                    onPress: async () => {
+                        setTogglingStatus(true);
+                        try {
+                            await productsApi.toggleStatus({ id, status: next });
+                            setProduct((prev) =>
+                                normalizeProduct({
+                                    ...prev,
+                                    is_active: next,
+                                    active: next,
+                                })
+                            );
+                            Toast.show({
+                                type: 'success',
+                                text1: next ? 'Product activated' : 'Product deactivated',
+                            });
+                        } catch (e) {
+                            AppAlert.alert(
+                                'Update failed',
+                                e?.response?.data?.message || e?.message || 'Could not update product status.'
+                            );
+                        } finally {
+                            setTogglingStatus(false);
+                        }
+                    },
+                },
+            ]
+        );
     };
 
     const HeaderActions = () => (
@@ -493,6 +538,42 @@ const ProductDetails = ({ navigation, route }) => {
                         </View>
                     </View>
                     <AppText label={priceStr} fontSize={24} fontFamily="FiraSans-Bold" color={config.THEME_COLOR} style={{ marginTop: 8 }} />
+                    {canToggleStatus ? (
+                        <TouchableOpacity
+                            activeOpacity={0.85}
+                            onPress={toggleActiveStatus}
+                            disabled={togglingStatus || !product?.id}
+                            style={[
+                                styles.statusActionBtn,
+                                {
+                                    borderColor: isActive ? colors.error || '#dc2626' : config.GREEN_COLOR || '#16a34a',
+                                    opacity: togglingStatus ? 0.6 : 1,
+                                },
+                            ]}
+                        >
+                            {togglingStatus ? (
+                                <ActivityIndicator
+                                    size="small"
+                                    color={isActive ? colors.error || '#dc2626' : config.GREEN_COLOR || '#16a34a'}
+                                />
+                            ) : (
+                                <>
+                                    <Lucide
+                                        name={isActive ? 'circle-minus' : 'circle-check-big'}
+                                        size={16}
+                                        color={isActive ? colors.error || '#dc2626' : config.GREEN_COLOR || '#16a34a'}
+                                    />
+                                    <AppText
+                                        label={isActive ? 'Deactivate product' : 'Activate product'}
+                                        variant={1}
+                                        fontSize={14}
+                                        color={isActive ? colors.error || '#dc2626' : config.GREEN_COLOR || '#16a34a'}
+                                        style={{ marginLeft: 8 }}
+                                    />
+                                </>
+                            )}
+                        </TouchableOpacity>
+                    ) : null}
                 </View>
 
                 {/* Key stats row */}
@@ -740,6 +821,18 @@ const styles = {
         paddingHorizontal: 10,
         paddingVertical: 4,
         borderRadius: 20,
+    },
+    statusActionBtn: {
+        marginTop: 14,
+        alignSelf: 'center',
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingHorizontal: 14,
+        paddingVertical: 10,
+        borderRadius: 10,
+        borderWidth: 1.5,
+        minWidth: 200,
     },
     statsRow: {
         flexDirection: 'row',

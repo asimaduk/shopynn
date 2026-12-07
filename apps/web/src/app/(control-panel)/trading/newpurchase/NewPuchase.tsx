@@ -3,7 +3,7 @@
 import { Avatar, Badge, Box, Button, Chip, IconButton, Input, Paper, Tab, Tabs, TextField, Tooltip } from '@mui/material';
 import GlobalStyles from '@mui/material/GlobalStyles';
 import Autocomplete from '@mui/material/Autocomplete';
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import FuseSvgIcon from '@fuse/core/FuseSvgIcon';
 import { useThemeMediaQuery } from '@fuse/hooks';
 import ConfirmDialog, { PAYMENT_STATUS, PAYMENT_TYPE } from './ConfirmDialog';
@@ -81,6 +81,11 @@ function NewPurchase() {
     const [createPurchase] = useCreatePurchaseMutation();
     const isMobile = useThemeMediaQuery((theme) => theme.breakpoints.down('lg'));
     const isNarrow = useThemeMediaQuery((theme) => theme.breakpoints.down('md'));
+    const isSmUp = useThemeMediaQuery((theme) => theme.breakpoints.up('sm'));
+    const isMdUp = useThemeMediaQuery((theme) => theme.breakpoints.up('md'));
+    const isLgUp = useThemeMediaQuery((theme) => theme.breakpoints.up('lg'));
+    /** Matches catalog grid `gridTemplateColumns` breakpoints. */
+    const gridColumnCount = isLgUp ? 6 : isMdUp ? 4 : isSmUp ? 3 : 2;
     const [mobilePane, setMobilePane] = useState<'products' | 'cart'>('products');
     const [value] = useState('');
     const [openConfirm, setOpenConfirm] = useState(false);
@@ -112,6 +117,15 @@ function NewPurchase() {
     const [orderFilterText, setOrderFilterText] = useState('');
     const [catalogView, setCatalogView] = usePosCatalogViewMode();
     const [catalogSort, setCatalogSort] = useState<PosCatalogSortMode>('default');
+    /** Highlighted catalog row for ↑/↓/←/→/Enter (desktop POS-style). */
+    const [selectedProductIndex, setSelectedProductIndex] = useState(-1);
+    const catalogScrollRef = useRef<HTMLDivElement>(null);
+    const filteredProductsRef = useRef<any[]>([]);
+    const selectedProductIndexRef = useRef(-1);
+    const catalogViewRef = useRef(catalogView);
+    const gridColumnCountRef = useRef(gridColumnCount);
+    catalogViewRef.current = catalogView;
+    gridColumnCountRef.current = gridColumnCount;
     const voiceSearch = useVoiceSearch({
         onResult: setFilterText,
         onError: (message) => toast.error(message)
@@ -157,6 +171,34 @@ function NewPurchase() {
         return sortPosCatalogProducts(filtered, catalogSort);
     }, [products, category?.id, category?.name, filterText, catalogSort]);
 
+    filteredProductsRef.current = filteredProducts;
+    selectedProductIndexRef.current = selectedProductIndex;
+
+    /** Reset highlight when search / category / sort changes. */
+    useEffect(() => {
+        setSelectedProductIndex(filteredProducts.length > 0 ? 0 : -1);
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- only when filter axes change
+    }, [filterText, category?.id, catalogSort]);
+
+    /** Keep highlight in range; select first when catalog becomes available. */
+    useEffect(() => {
+        setSelectedProductIndex((idx) => {
+            if (filteredProducts.length === 0) return -1;
+            if (idx < 0) return 0;
+            if (idx >= filteredProducts.length) return filteredProducts.length - 1;
+            return idx;
+        });
+    }, [filteredProducts.length]);
+
+    /** Scroll highlighted product into view. */
+    useEffect(() => {
+        if (selectedProductIndex < 0) return;
+        const root = catalogScrollRef.current;
+        if (!root) return;
+        const el = root.querySelector(`[data-pos-index="${selectedProductIndex}"]`) as HTMLElement | null;
+        el?.scrollIntoView({ block: 'nearest' });
+    }, [selectedProductIndex, catalogView]);
+
     const filteredCurrentOrder = useMemo(() => {
         const list = Array.isArray(currentOrder) ? currentOrder : [];
         const q = orderFilterText.trim().toLowerCase();
@@ -187,8 +229,66 @@ function NewPurchase() {
             });
             setCurrentOrder(x);
             setTotalQuantity((prev)=> prev + 1);
+            return;
         }
+
+        const nextQty = (Number(y.order_quantity) || 0) + 1;
+        const updated = { ...y, order_quantity: nextQty };
+        const rest = currentOrder.filter((c) => c.id != prod.id);
+        // Bring the touched line to the top when it was not already first.
+        setCurrentOrder([updated, ...rest]);
+        setTotalQuantity((prev) => prev + 1);
     }
+
+    const handleAddOrderRef = useRef(handleAddOrder);
+    handleAddOrderRef.current = handleAddOrder;
+
+    /** Arrows move highlight (grid: ←→ by cell, ↑↓ by row); Enter adds (search stays focused). */
+    const handleCatalogKeyDown = useCallback(
+        (e: React.KeyboardEvent) => {
+            if (openConfirm || editingCostId != null) return;
+            const list = filteredProductsRef.current;
+            const len = list.length;
+            if (!len) return;
+
+            const isGrid = catalogViewRef.current === 'grid';
+            const cols = Math.max(1, gridColumnCountRef.current);
+
+            const move = (delta: number) => {
+                e.preventDefault();
+                setSelectedProductIndex((i) => {
+                    const from = i < 0 ? 0 : i;
+                    return Math.max(0, Math.min(from + delta, len - 1));
+                });
+            };
+
+            if (e.key === 'ArrowRight') {
+                if (!isGrid) return;
+                move(1);
+                return;
+            }
+            if (e.key === 'ArrowLeft') {
+                if (!isGrid) return;
+                move(-1);
+                return;
+            }
+            if (e.key === 'ArrowDown') {
+                move(isGrid ? cols : 1);
+                return;
+            }
+            if (e.key === 'ArrowUp') {
+                move(isGrid ? -cols : -1);
+                return;
+            }
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                const idx = selectedProductIndexRef.current < 0 ? 0 : selectedProductIndexRef.current;
+                const product = list[Math.min(idx, len - 1)];
+                if (product) handleAddOrderRef.current(product);
+            }
+        },
+        [openConfirm, editingCostId]
+    );
 
     const commitCostEdit = (productId: string | number) => {
         const line = currentOrder.find((p) => p.id == productId);
@@ -445,12 +545,19 @@ function NewPurchase() {
                                 placeholder="Search name, SKU, or code..."
                                 disableUnderline
                                 fullWidth
+                                autoFocus
                                 value={filterText}
                                 onChange={(event) => {
                                     setFilterText(event.target.value);
                                 }}
+                                onKeyDown={handleCatalogKeyDown}
                                 inputProps={{
-                                    'aria-label': 'Search products'
+                                    'aria-label': 'Search products',
+                                    'aria-controls': 'pos-purchase-product-catalog',
+                                    'aria-activedescendant':
+                                        selectedProductIndex >= 0
+                                            ? `pos-purchase-product-${selectedProductIndex}`
+                                            : undefined
                                 }}
                                 sx={{
                                     height: 36,
@@ -592,7 +699,13 @@ function NewPurchase() {
                     </Box>
 
                     <Paper
+                        id="pos-purchase-product-catalog"
+                        ref={catalogScrollRef}
                         className="w-full overflow-y-auto flex-1 min-h-0"
+                        tabIndex={-1}
+                        onKeyDown={handleCatalogKeyDown}
+                        role="listbox"
+                        aria-label="Products"
                         sx={{
                             ...(catalogView === 'grid'
                                 ? {
@@ -612,7 +725,8 @@ function NewPurchase() {
                                         p: 0,
                                         display: 'block'
                                     }),
-                            bgcolor: 'background.paper'
+                            bgcolor: 'background.paper',
+                            outline: 'none'
                         }}
                     >
                         {filteredProducts.map((product, i) => {
@@ -621,25 +735,49 @@ function NewPurchase() {
                             const price = productLastCost(product);
                             const minLevel =
                                 Number.isFinite(minStock) && minStock > 0 ? minStock : null;
+                            const selected = selectedProductIndex === i;
                             return catalogView === 'list' ? (
-                                <PosProductListRow
+                                <Box
                                     key={product.id ?? i}
-                                    name={product.name}
-                                    quantity={qty}
-                                    price={price}
-                                    minimumStockLevel={minLevel}
-                                    onClick={() => handleAddOrder(product)}
-                                />
+                                    id={`pos-purchase-product-${i}`}
+                                    data-pos-index={i}
+                                    role="option"
+                                    aria-selected={selected}
+                                >
+                                    <PosProductListRow
+                                        name={product.name}
+                                        quantity={qty}
+                                        price={price}
+                                        minimumStockLevel={minLevel}
+                                        selected={selected}
+                                        onClick={() => {
+                                            setSelectedProductIndex(i);
+                                            handleAddOrder(product);
+                                        }}
+                                    />
+                                </Box>
                             ) : (
-                                <PosProductTile
+                                <Box
                                     key={product.id ?? i}
-                                    name={product.name}
-                                    thumbnail={product.thumbnail}
-                                    quantity={qty}
-                                    price={price}
-                                    minimumStockLevel={minLevel}
-                                    onClick={() => handleAddOrder(product)}
-                                />
+                                    id={`pos-purchase-product-${i}`}
+                                    data-pos-index={i}
+                                    role="option"
+                                    aria-selected={selected}
+                                    sx={{ minWidth: 0, height: '100%' }}
+                                >
+                                    <PosProductTile
+                                        name={product.name}
+                                        thumbnail={product.thumbnail}
+                                        quantity={qty}
+                                        price={price}
+                                        minimumStockLevel={minLevel}
+                                        selected={selected}
+                                        onClick={() => {
+                                            setSelectedProductIndex(i);
+                                            handleAddOrder(product);
+                                        }}
+                                    />
+                                </Box>
                             );
                         })}
 
