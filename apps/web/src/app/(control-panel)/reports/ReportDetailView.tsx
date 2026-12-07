@@ -330,7 +330,7 @@ export default function ReportDetailView(props: ReportDetailViewProps) {
 
 	const tableColumns = useMemo(() => {
 		if (!rows.length) return [] as string[];
-		return Object.keys(rows[0] as object);
+		return Object.keys(rows[0] as object).filter((k) => !k.startsWith('_'));
 	}, [rows]);
 
 	const downloadCsv = (exportRows: ReportRow[], columns: string[]) => {
@@ -357,7 +357,9 @@ export default function ReportDetailView(props: ReportDetailViewProps) {
 					export: 1
 				}).unwrap();
 				const mapped = mapCashbook(data);
-				const cols = mapped.rows.length ? Object.keys(mapped.rows[0] as object) : tableColumns;
+				const cols = mapped.rows.length
+					? Object.keys(mapped.rows[0] as object).filter((k) => !k.startsWith('_'))
+					: tableColumns;
 				downloadCsv(mapped.rows, cols);
 			} catch {
 				/* keep silent; toast may surface */
@@ -761,26 +763,42 @@ export default function ReportDetailView(props: ReportDetailViewProps) {
 												</TableRow>
 											</TableHead>
 											<TableBody>
-												{rows.map((row, idx) => (
-													<TableRow
-														key={idx}
-														hover
-														sx={{
-															'&:nth-of-type(even)': {
-																bgcolor: alpha(
-																	theme.palette.action.hover,
-																	theme.palette.mode === 'dark' ? 0.04 : 0.4
-																)
+												{rows.map((row, idx) => {
+													const href =
+														reportId === 'cashbook' && typeof row._href === 'string'
+															? row._href
+															: null;
+													return (
+														<TableRow
+															key={idx}
+															hover
+															onClick={
+																href
+																	? () => {
+																			const sel = window.getSelection?.();
+																			if (sel && String(sel).length > 0) return;
+																			navigate(href);
+																		}
+																	: undefined
 															}
-														}}
-													>
-														{tableColumns.map((col) => (
-															<TableCell key={col} sx={{ py: 1.25, fontSize: '0.8125rem' }}>
-																{String(row[col] ?? '')}
-															</TableCell>
-														))}
-													</TableRow>
-												))}
+															sx={{
+																cursor: href ? 'pointer' : 'default',
+																'&:nth-of-type(even)': {
+																	bgcolor: alpha(
+																		theme.palette.action.hover,
+																		theme.palette.mode === 'dark' ? 0.04 : 0.4
+																	)
+																}
+															}}
+														>
+															{tableColumns.map((col) => (
+																<TableCell key={col} sx={{ py: 1.25, fontSize: '0.8125rem' }}>
+																	{String(row[col] ?? '')}
+																</TableCell>
+															))}
+														</TableRow>
+													);
+												})}
 											</TableBody>
 										</Table>
 									</TableContainer>

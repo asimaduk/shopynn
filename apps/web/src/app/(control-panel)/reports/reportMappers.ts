@@ -11,6 +11,22 @@ export function formatCurrency(value: number | string | null | undefined): strin
 export type ReportCard = { label: string; value: string; color?: string };
 export type ReportRow = Record<string, string | number | null | undefined>;
 
+/** Cashbook deep-link path from movement type + entity id (no extra API call). */
+export function cashbookEntityHref(type: string | null | undefined, entityId: string | null | undefined): string | null {
+	const id = entityId != null ? String(entityId).trim() : '';
+	if (!id) return null;
+	switch (String(type || '')) {
+		case 'sale_payment':
+			return `/trading/sales/${id}`;
+		case 'purchase_payment':
+			return `/trading/purchases/${id}`;
+		case 'expense':
+			return `/expenses/${id}`;
+		default:
+			return null;
+	}
+}
+
 export function mapProfitLoss(data: any): { cards: ReportCard[]; rows: ReportRow[] } {
 	if (!data) return { cards: [], rows: [] };
 	const byCategory = Array.isArray(data.expensesByCategory) ? data.expensesByCategory : [];
@@ -49,15 +65,19 @@ export function mapCashbook(data: any): {
 			{ label: 'Outflow', value: formatCurrency(data.totalOutflow), color: '#ef4444' },
 			{ label: 'Net', value: formatCurrency(data.netFlow), color: '#0ea5e9' }
 		],
-		rows: records.map((r: any) => ({
-			Date: r.date || '—',
-			Direction: r.direction === 'in' ? 'In' : 'Out',
-			Amount: formatCurrency(r.amount),
-			Method: String(r.method || '—').toUpperCase(),
-			Type: String(r.type || '—').replace(/_/g, ' '),
-			Reference: r.reference || '—',
-			Note: r.note || '—'
-		})),
+		rows: records.map((r: any) => {
+			const href = cashbookEntityHref(r.type, r.entity_id);
+			return {
+				Date: r.date || '—',
+				Direction: r.direction === 'in' ? 'In' : 'Out',
+				Amount: formatCurrency(r.amount),
+				Method: String(r.method || '—').toUpperCase(),
+				Type: String(r.type || '—').replace(/_/g, ' '),
+				Reference: r.reference || '—',
+				Note: r.note || '—',
+				...(href ? { _href: href } : {})
+			};
+		}),
 		wallets,
 		recordsTotal: Number(data.records_total ?? records.length) || 0,
 		hasMore: !!data.has_more

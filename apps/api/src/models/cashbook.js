@@ -54,7 +54,6 @@ export async function postPurchasePaymentCashbookDelta({
     const note = [
         direction === "out" ? "Supplier payment" : "Supplier payment reversal",
         invoiceNumber ? `PO ${invoiceNumber}` : null,
-        purchaseId ? `purchase:${purchaseId}` : null,
     ]
         .filter(Boolean)
         .join(" · ");
@@ -64,9 +63,21 @@ export async function postPurchasePaymentCashbookDelta({
         await client.query(
             `INSERT INTO cashbook_entries (
                 id, tenant_id, warehouse_id, direction, amount, method, entry_date,
-                note, source, source_id, creator_id, created_at, updated_at
-             ) VALUES ($1,$2,$3,$4,$5,$6,$7::date,$8,'purchase_payment',$9,$10,now(),now())`,
-            [id, tenantId, warehouseId, direction, amount, method, entryDate, note, sourceId, creatorId || null]
+                note, source, source_id, related_id, creator_id, created_at, updated_at
+             ) VALUES ($1,$2,$3,$4,$5,$6,$7::date,$8,'purchase_payment',$9,$10,$11,now(),now())`,
+            [
+                id,
+                tenantId,
+                warehouseId,
+                direction,
+                amount,
+                method,
+                entryDate,
+                note,
+                sourceId,
+                purchaseId || null,
+                creatorId || null,
+            ]
         );
     } catch (err) {
         if (String(err?.code) === "23505") return null;
@@ -103,6 +114,17 @@ export async function createManualCashbookEntryService(user, payload = {}) {
 
 function emptyWallets() {
     return { cash: 0, momo: 0, bank: 0, other: 0 };
+}
+
+/** Drop internal purchase UUIDs from notes (legacy rows + display). */
+function sanitizeCashbookNote(note) {
+    if (note == null || note === "") return null;
+    const cleaned = String(note)
+        .replace(/\s*·\s*purchase:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, "")
+        .replace(/^purchase:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\s*·\s*/gi, "")
+        .replace(/^purchase:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/gi, "")
+        .trim();
+    return cleaned || null;
 }
 
 /**
@@ -275,7 +297,8 @@ export async function getCashbookService(user, requestQuery = {}) {
                 ${saleMethod} AS method,
                 'sale_payment'::text AS type,
                 s.invoice_number AS reference,
-                NULL::text AS note
+                NULL::text AS note,
+                s.id::text AS entity_id
             FROM sale_payments sp
             INNER JOIN sales s ON s.id = sp.sale_id AND s.tenant_id = sp.tenant_id
             WHERE sp.tenant_id = $1
@@ -295,7 +318,8 @@ export async function getCashbookService(user, requestQuery = {}) {
                 ${expenseMethod},
                 'expense'::text,
                 voucher,
-                description
+                description,
+                id::text AS entity_id
             FROM expenses
             WHERE tenant_id = $1
               AND COALESCE(expense_date, created_at)::date >= $2::date
@@ -313,7 +337,14 @@ export async function getCashbookService(user, requestQuery = {}) {
                 ${entryMethod},
                 CASE WHEN source = 'manual' THEN 'manual' ELSE 'purchase_payment' END,
                 source_id::text,
-                note
+                note,
+                CASE
+                    WHEN source = 'purchase_payment' THEN COALESCE(
+                        related_id::text,
+                        substring(note FROM 'purchase:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})')
+                    )
+                    ELSE NULL::text
+                END AS entity_id
             FROM cashbook_entries
             WHERE tenant_id = $1
               AND entry_date >= $2::date
@@ -341,7 +372,8 @@ export async function getCashbookService(user, requestQuery = {}) {
         method: METHODS.has(row.method) ? row.method : "other",
         type: row.type,
         reference: row.reference || null,
-        note: row.note || null,
+        note: sanitizeCashbookNote(row.note),
+        entity_id: row.entity_id || null,
     }));
 
     const wallets = ["cash", "momo", "bank", "other"].map((method) => ({

@@ -275,6 +275,7 @@ const mapCashbookRows = (records) =>
             direction: rec.direction,
             method: rec.method,
             kind: rec.type,
+            entityId: rec.entity_id || null,
             ref: rec.reference,
             note: rec.note,
             amount: amt,
@@ -283,6 +284,19 @@ const mapCashbookRows = (records) =>
             out: rec.direction === 'out' ? amt : 0,
         };
     });
+
+/** Deep-link to existing detail screens (no expense detail screen on mobile). */
+const openCashbookEntity = (navigation, row) => {
+    const entityId = row?.entityId != null ? String(row.entityId).trim() : '';
+    if (!entityId) return;
+    if (row.kind === 'sale_payment') {
+        navigation.navigate('SaleDetails', { saleId: entityId });
+        return;
+    }
+    if (row.kind === 'purchase_payment') {
+        navigation.navigate('PurchaseDetails', { purchaseId: entityId });
+    }
+};
 
 const CASHBOOK_METHODS = [
     { value: 'cash', label: 'Cash', icon: 'banknote' },
@@ -1256,8 +1270,14 @@ const ReportDetail = ({ navigation, route }) => {
                     const subtitle = [cashbookMethodLabel(row.method), row.ref ? `#${row.ref}` : null]
                         .filter(Boolean)
                         .join(' · ');
+                    const canOpen =
+                        !!row.entityId &&
+                        (row.kind === 'sale_payment' || row.kind === 'purchase_payment');
+                    const RowWrap = canOpen ? TouchableOpacity : View;
                     return (
-                        <View
+                        <RowWrap
+                            onPress={canOpen ? () => openCashbookEntity(navigation, row) : undefined}
+                            activeOpacity={canOpen ? 0.7 : undefined}
                             style={[
                                 styles.detailsList,
                                 styles.row,
@@ -1310,7 +1330,7 @@ const ReportDetail = ({ navigation, route }) => {
                                 variant={1}
                                 color={tint}
                             />
-                        </View>
+                        </RowWrap>
                     );
                 }}
                 ListEmptyComponent={
