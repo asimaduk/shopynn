@@ -430,7 +430,7 @@ const OrderSettlements = ({ navigation }) => {
         return (
             <SafeAreaView edges={['bottom', 'left', 'right']} style={{ flex: 1, backgroundColor: colors.background }}>
                 <ScreenHeader onPress={() => navigation.goBack()} label="Order settlements" />
-                <View style={styles.loader}>
+                <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
                     <ActivityIndicator size="large" color={config.THEME_COLOR} />
                 </View>
             </SafeAreaView>

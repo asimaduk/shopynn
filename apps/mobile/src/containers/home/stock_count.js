@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { StyleSheet, TouchableOpacity, View, TextInput, ActivityIndicator, Keyboard, Pressable } from 'react-native';
+import { StyleSheet, TouchableOpacity, View, TextInput, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Lucide } from '@react-native-vector-icons/lucide';
 import { FlashList } from '@shopify/flash-list';
@@ -31,6 +31,7 @@ const StockCount = ({ navigation }) => {
     const [referenceNumber, setReferenceNumber] = useState('');
     const [notes, setNotes] = useState('');
     const [search, setSearch] = useState('');
+    const [detailsOpen, setDetailsOpen] = useState(false);
 
     useEffect(() => {
         let mounted = true;
@@ -128,6 +129,13 @@ const StockCount = ({ navigation }) => {
         [filteredItems]
     );
 
+    const countedCount = useMemo(
+        () => items.filter((i) => i.actualQty !== '' && i.actualQty !== null).length,
+        [items]
+    );
+
+    const detailsFilled = Boolean(referenceNumber.trim() || notes.trim());
+
     const handleSubmit = () => {
         const withActual = items.filter((i) => i.actualQty !== '' && i.actualQty !== null);
         if (withActual.length === 0) { AppAlert.alert('Required', 'Enter actual count for at least one item.'); return; }
@@ -173,53 +181,61 @@ const StockCount = ({ navigation }) => {
     return (
         <SafeAreaView edges={['bottom', 'left', 'right']} style={[styles.safe, { backgroundColor: colors.background }]}>
             <ScreenHeader onPress={() => navigation.goBack()} label="Stock count / Audit" />
-            <Pressable onPress={Keyboard.dismiss} style={[styles.banner, { backgroundColor: colors.primaryShade }]}>
-                <Lucide name="clipboard-check" color={config.THEME_COLOR} size={24} />
-                <View style={{ marginLeft: 12, flex: 1 }}>
-                    <AppText label="Count actual stock" variant={1} fontSize={16} color={colors.text} />
-                    <AppText
-                        label={`Location: ${warehouseName}. Enter actual quantity per product.`}
-                        fontSize={13}
-                        color={colors.textSecondary}
-                        style={{ marginTop: 2 }}
-                    />
-                </View>
-            </Pressable>
-            {canPickStore && warehouses.length > 1 && (
-                <TouchableOpacity
-                    activeOpacity={0.7}
-                    onPress={() => setShowWarehousePicker(true)}
-                    style={[styles.storeCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
-                >
-                    <View style={styles.storeIconWrap}>
-                        <Lucide name="store" size={18} color={config.THEME_COLOR} />
-                    </View>
-                    <View style={{ flex: 1, marginLeft: 10 }}>
-                        <AppText label="Store" fontSize={11} color={colors.textTertiary} />
+            <View style={styles.body}>
+                <View style={[styles.toolbar, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                    {canPickStore && warehouses.length > 1 ? (
+                        <TouchableOpacity
+                            activeOpacity={0.7}
+                            onPress={() => setShowWarehousePicker(true)}
+                            style={[styles.storeChip, { backgroundColor: colors.primaryShade || `${config.THEME_COLOR}12` }]}
+                        >
+                            <Lucide name="store" size={15} color={config.THEME_COLOR} />
+                            <AppText
+                                label={warehouseName || 'Select store'}
+                                variant={1}
+                                fontSize={13}
+                                numberOfLines={1}
+                                color={config.THEME_COLOR}
+                                style={{ flexShrink: 1, marginLeft: 6, marginRight: 2 }}
+                            />
+                            <Lucide name="chevron-down" size={15} color={config.THEME_COLOR} />
+                        </TouchableOpacity>
+                    ) : (
+                        <View style={styles.storeStatic}>
+                            <Lucide name="store" size={14} color={colors.textTertiary} />
+                            <AppText
+                                label={warehouseName}
+                                fontSize={13}
+                                numberOfLines={1}
+                                color={colors.textSecondary}
+                                style={{ marginLeft: 6, flexShrink: 1 }}
+                            />
+                        </View>
+                    )}
+
+                    <TouchableOpacity
+                        activeOpacity={0.7}
+                        onPress={() => setDetailsOpen((v) => !v)}
+                        style={styles.detailsToggle}
+                    >
+                        <Lucide name="sliders-horizontal" size={15} color={detailsFilled ? config.THEME_COLOR : colors.textSecondary} />
                         <AppText
-                            label={warehouseName || 'Select store'}
-                            variant={1}
-                            fontSize={14}
-                            numberOfLines={1}
-                            color={colors.text}
+                            label={detailsFilled ? 'Details added' : 'Add details'}
+                            fontSize={13}
+                            color={detailsFilled ? config.THEME_COLOR : colors.textSecondary}
+                            style={{ marginLeft: 6 }}
                         />
-                    </View>
-                    <Lucide name="chevron-down" size={18} color={colors.textTertiary} />
-                </TouchableOpacity>
-            )}
-            {loading ? (
-                <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-                    <ActivityIndicator size="large" color={config.THEME_COLOR} />
-                    <AppText
-                        label="Loading products..."
-                        fontSize={14}
-                        color={colors.textSecondary}
-                        style={{ marginTop: 8 }}
-                    />
+                        <Lucide
+                            name={detailsOpen ? 'chevron-up' : 'chevron-down'}
+                            size={15}
+                            color={colors.textTertiary}
+                            style={{ marginLeft: 2 }}
+                        />
+                    </TouchableOpacity>
                 </View>
-            ) : (
-                <>
-                    <View style={[styles.metaCard, { backgroundColor: colors.surface }]}>
+
+                {detailsOpen ? (
+                    <View style={[styles.metaCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                         <View style={styles.metaRow}>
                             <Lucide name="hash" size={16} color={colors.textTertiary} />
                             <TextInput
@@ -233,7 +249,7 @@ const StockCount = ({ navigation }) => {
                         <View style={[styles.metaRow, { marginTop: 8, alignItems: 'flex-start' }]}>
                             <Lucide name="file-text" size={16} color={colors.textTertiary} style={{ marginTop: 10 }} />
                             <TextInput
-                                placeholder="Notes about this stock count (optional)"
+                                placeholder="Notes (optional)"
                                 placeholderTextColor={colors.placeholder}
                                 value={notes}
                                 onChangeText={setNotes}
@@ -246,100 +262,129 @@ const StockCount = ({ navigation }) => {
                             />
                         </View>
                     </View>
-                    <View style={[styles.searchContainer, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                        <Lucide name="search" color={colors.placeholder} size={18} />
-                        <TextInput
-                            style={[styles.searchInput, { color: colors.text }]}
-                            placeholder="Search products..."
-                            placeholderTextColor={colors.placeholder}
-                            value={search}
-                            onChangeText={setSearch}
+                ) : null}
+
+                {loading ? (
+                    <View style={styles.loadingWrap}>
+                        <ActivityIndicator size="large" color={config.THEME_COLOR} />
+                        <AppText
+                            label="Loading products..."
+                            fontSize={14}
+                            color={colors.textSecondary}
+                            style={{ marginTop: 8 }}
                         />
-                        {search.length > 0 && (
-                            <TouchableOpacity onPress={() => setSearch('')}>
-                                <Lucide name="x" color={colors.placeholder} size={18} />
-                            </TouchableOpacity>
-                        )}
                     </View>
-                    {!loading && uniqueProductTotal > 0 && (
-                        <View style={[styles.uniqueCountRow, { backgroundColor: colors.surfaceSecondary, borderColor: colors.border }]}>
-                            <Lucide name="layers" size={16} color={config.THEME_COLOR} />
+                ) : (
+                    <View style={styles.listSection}>
+                        <View style={[styles.searchContainer, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                            <Lucide name="search" color={colors.placeholder} size={18} />
+                            <TextInput
+                                style={[styles.searchInput, { color: colors.text }]}
+                                placeholder="Search products..."
+                                placeholderTextColor={colors.placeholder}
+                                value={search}
+                                onChangeText={setSearch}
+                            />
+                            {search.length > 0 ? (
+                                <TouchableOpacity onPress={() => setSearch('')}>
+                                    <Lucide name="x" color={colors.placeholder} size={18} />
+                                </TouchableOpacity>
+                            ) : null}
+                        </View>
+
+                        <View style={styles.countMeta}>
                             <AppText
                                 label={
                                     search.trim()
-                                        ? `${uniqueProductFiltered} unique product${uniqueProductFiltered === 1 ? '' : 's'} shown · ${uniqueProductTotal} in store`
-                                        : `${uniqueProductTotal} unique product${uniqueProductTotal === 1 ? '' : 's'} in this count`
+                                        ? `${uniqueProductFiltered} shown · ${uniqueProductTotal} in store`
+                                        : `${uniqueProductTotal} product${uniqueProductTotal === 1 ? '' : 's'}`
                                 }
-                                fontSize={13}
-                                color={colors.textSecondary}
-                                style={{ marginLeft: 8, flex: 1 }}
+                                fontSize={12}
+                                color={colors.textTertiary}
+                            />
+                            <AppText
+                                label={`${countedCount} counted`}
+                                fontSize={12}
+                                color={countedCount > 0 ? config.THEME_COLOR : colors.textTertiary}
                             />
                         </View>
-                    )}
 
-                    <FlashList
-                        data={filteredItems}
-                        estimatedItemSize={72}
-                        keyboardShouldPersistTaps="handled"
-                        keyboardDismissMode="on-drag"
-                        automaticallyAdjustKeyboardInsets
-                        keyExtractor={(item) => String(item.id)}
-                        contentContainerStyle={styles.listContent}
-                        renderItem={({ item }) => (
-                            <View style={[styles.card, { backgroundColor: colors.surface }]}>
-                                <View style={{ flex: 1 }}>
-                                    <AppText label={item.name} variant={1} fontSize={15} color={colors.text} />
-                                    <AppText
-                                        label={item.sku ? `${item.sku} · System: ${item.systemQty}` : `System: ${item.systemQty}`}
-                                        fontSize={12}
-                                        color={colors.textSecondary}
-                                        style={{ marginTop: 4 }}
-                                    />
-                                </View>
-                                <View style={styles.actualWrap}>
-                                    <AppText
-                                        label="Actual"
-                                        fontSize={12}
-                                        color={colors.textSecondary}
-                                        style={{ marginBottom: 4 }}
-                                    />
-                                    <TextInput
-                                        placeholder="0"
-                                        placeholderTextColor={colors.placeholder}
-                                        value={item.actualQty}
-                                        onChangeText={(v) => updateActual(item.id, v)}
-                                        keyboardType="number-pad"
-                                        style={[
-                                            styles.actualInput,
-                                            { color: colors.text, borderColor: colors.border },
-                                        ]}
-                                    />
-                                </View>
-                            </View>
-                        )}
-                    />
-                    <TouchableOpacity
-                        activeOpacity={0.8}
-                        onPress={handleSubmit}
-                        disabled={submitting || items.length === 0}
-                        style={[
-                            styles.submitBtn,
-                            (submitting || items.length === 0) && { opacity: 0.7 },
-                        ]}
-                    >
-                        {submitting ? (
-                            <ActivityIndicator size="small" color={colors.textInverse} />
-                        ) : (
-                            <AppText
-                                label="Submit stock count"
-                                variant={1}
-                                color={colors.textInverse}
-                                fontSize={16}
+                        <View style={styles.listWrap}>
+                            <FlashList
+                                data={filteredItems}
+                                estimatedItemSize={68}
+                                style={styles.list}
+                                keyboardShouldPersistTaps="handled"
+                                keyboardDismissMode="on-drag"
+                                automaticallyAdjustKeyboardInsets
+                                keyExtractor={(item) => String(item.id)}
+                                contentContainerStyle={styles.listContent}
+                                ListEmptyComponent={
+                                    <View style={styles.emptyWrap}>
+                                        <AppText label="No products match your search." fontSize={14} color={colors.textSecondary} />
+                                    </View>
+                                }
+                                renderItem={({ item }) => (
+                                    <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                                        <View style={{ flex: 1, minWidth: 0 }}>
+                                            <AppText label={item.name} variant={1} fontSize={15} color={colors.text} numberOfLines={2} />
+                                            <AppText
+                                                label={item.sku ? `${item.sku} · System: ${item.systemQty}` : `System: ${item.systemQty}`}
+                                                fontSize={12}
+                                                color={colors.textSecondary}
+                                                style={{ marginTop: 3 }}
+                                                numberOfLines={1}
+                                            />
+                                        </View>
+                                        <View style={styles.actualWrap}>
+                                            <AppText
+                                                label="Actual"
+                                                fontSize={11}
+                                                color={colors.textSecondary}
+                                                style={{ marginBottom: 3 }}
+                                            />
+                                            <TextInput
+                                                placeholder="0"
+                                                placeholderTextColor={colors.placeholder}
+                                                value={item.actualQty}
+                                                onChangeText={(v) => updateActual(item.id, v)}
+                                                keyboardType="number-pad"
+                                                style={[
+                                                    styles.actualInput,
+                                                    { color: colors.text, borderColor: colors.border, backgroundColor: colors.background },
+                                                ]}
+                                            />
+                                        </View>
+                                    </View>
+                                )}
                             />
-                        )}
-                    </TouchableOpacity>
-                </>
-            )}
+                        </View>
+
+                        <View style={[styles.submitBar, { backgroundColor: colors.background, borderTopColor: colors.border }]}>
+                            <TouchableOpacity
+                                activeOpacity={0.8}
+                                onPress={handleSubmit}
+                                disabled={submitting || items.length === 0}
+                                style={[
+                                    styles.submitBtn,
+                                    (submitting || items.length === 0) && { opacity: 0.7 },
+                                ]}
+                            >
+                                {submitting ? (
+                                    <ActivityIndicator size="small" color={colors.textInverse} />
+                                ) : (
+                                    <AppText
+                                        label="Submit stock count"
+                                        variant={1}
+                                        color={colors.textInverse}
+                                        fontSize={16}
+                                    />
+                                )}
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+                )}
+            </View>
             <AppModal
                 title="Select store"
                 handleClose={() => setShowWarehousePicker(false)}
@@ -398,31 +443,129 @@ const StockCount = ({ navigation }) => {
 };
 
 const styles = StyleSheet.create({
-    safe: { flex: 1, backgroundColor: '#eee' },
-    banner: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#f0f7ff', padding: 14, marginHorizontal: 16, marginTop: 10, borderRadius: 10 },
-    listContent: { padding: 16, paddingBottom: 100 },
-    card: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', padding: 14, borderRadius: 10, marginBottom: 10 },
-    actualWrap: { marginLeft: 12 },
-    actualInput: { width: 70, height: 44, borderWidth: 1, borderColor: '#ddd', borderRadius: 8, paddingHorizontal: 10, fontFamily: 'FiraSans-Regular', fontSize: 16, textAlign: 'center' },
-    submitBtn: { position: 'absolute', bottom: 24, left: 16, right: 16, height: 50, backgroundColor: config.THEME_COLOR, borderRadius: 999, justifyContent: 'center', alignItems: 'center' },
-    storeCard: {
+    safe: { flex: 1 },
+    body: { flex: 1 },
+    listSection: { flex: 1 },
+    list: { flex: 1 },
+    toolbar: {
         flexDirection: 'row',
         alignItems: 'center',
-        padding: 12,
-        borderRadius: 12,
-        borderWidth: 1,
+        justifyContent: 'space-between',
         marginHorizontal: 16,
         marginTop: 10,
+        paddingHorizontal: 10,
+        paddingVertical: 8,
+        borderRadius: 12,
+        borderWidth: 1,
+        gap: 8,
+    },
+    storeChip: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        maxWidth: '58%',
+        paddingHorizontal: 10,
+        paddingVertical: 7,
+        borderRadius: 999,
+    },
+    storeStatic: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        flexShrink: 1,
+        maxWidth: '58%',
+    },
+    detailsToggle: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingVertical: 6,
+        paddingHorizontal: 4,
+    },
+    metaCard: {
+        marginHorizontal: 16,
+        marginTop: 8,
+        borderRadius: 12,
+        borderWidth: 1,
+        padding: 10,
+    },
+    metaRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+    },
+    metaInput: {
+        flex: 1,
+        marginLeft: 8,
+        height: 40,
+        borderWidth: 1,
+        borderRadius: 10,
+        paddingHorizontal: 10,
+        fontFamily: 'FiraSans-Regular',
+        fontSize: 14,
+    },
+    metaNotesInput: {
+        height: 64,
+        textAlignVertical: 'top',
+        paddingVertical: 8,
+    },
+    searchContainer: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginHorizontal: 16,
+        marginTop: 10,
+        borderRadius: 10,
+        borderWidth: 1,
+        paddingHorizontal: 10,
+        height: 42,
+    },
+    searchInput: {
+        flex: 1,
+        marginHorizontal: 8,
+        fontFamily: 'FiraSans-Regular',
+        fontSize: 14,
+    },
+    countMeta: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginHorizontal: 20,
+        marginTop: 8,
         marginBottom: 4,
     },
-    storeIconWrap: {
-        width: 36,
-        height: 36,
-        borderRadius: 18,
-        backgroundColor: config.THEME_COLOR + '18',
+    listWrap: { flex: 1, minHeight: 120 },
+    listContent: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 12 },
+    emptyWrap: { alignItems: 'center', paddingTop: 40 },
+    card: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingVertical: 12,
+        paddingHorizontal: 12,
+        borderRadius: 10,
+        borderWidth: 1,
+        marginBottom: 8,
+    },
+    actualWrap: { marginLeft: 12, alignItems: 'center' },
+    actualInput: {
+        width: 68,
+        height: 40,
+        borderWidth: 1,
+        borderRadius: 8,
+        paddingHorizontal: 8,
+        fontFamily: 'FiraSans-Regular',
+        fontSize: 16,
+        textAlign: 'center',
+    },
+    submitBar: {
+        paddingHorizontal: 16,
+        paddingTop: 10,
+        paddingBottom: 8,
+        borderTopWidth: StyleSheet.hairlineWidth,
+    },
+    submitBtn: {
+        height: 50,
+        backgroundColor: config.THEME_COLOR,
+        borderRadius: 12,
         justifyContent: 'center',
         alignItems: 'center',
     },
+    loadingWrap: { flex: 1, justifyContent: 'center', alignItems: 'center' },
     modalSearch: {
         height: 48,
         borderWidth: 1,
@@ -437,65 +580,6 @@ const styles = StyleSheet.create({
         paddingVertical: 14,
         paddingHorizontal: 4,
         borderBottomWidth: 1,
-    },
-    searchContainer: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        marginHorizontal: 16,
-        marginTop: 10,
-        marginBottom: 4,
-        borderRadius: 10,
-        borderWidth: 1,
-        paddingHorizontal: 10,
-        height: 44,
-    },
-    uniqueCountRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        marginHorizontal: 16,
-        marginTop: 6,
-        marginBottom: 4,
-        paddingVertical: 10,
-        paddingHorizontal: 12,
-        borderRadius: 10,
-        borderWidth: 1,
-    },
-    searchInput: {
-        flex: 1,
-        marginHorizontal: 8,
-        fontFamily: 'FiraSans-Regular',
-        fontSize: 14,
-    },
-    metaCard: {
-        marginHorizontal: 16,
-        marginTop: 10,
-        marginBottom: 4,
-        borderRadius: 12,
-        padding: 12,
-        elevation: 2,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.06,
-        shadowRadius: 3,
-    },
-    metaRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-    },
-    metaInput: {
-        flex: 1,
-        marginLeft: 8,
-        height: 44,
-        borderWidth: 1,
-        borderRadius: 10,
-        paddingHorizontal: 10,
-        fontFamily: 'FiraSans-Regular',
-        fontSize: 14,
-    },
-    metaNotesInput: {
-        height: 80,
-        textAlignVertical: 'top',
-        paddingVertical: 8,
     },
 });
 

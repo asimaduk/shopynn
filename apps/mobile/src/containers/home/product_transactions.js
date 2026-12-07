@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { TouchableOpacity, View, ScrollView, Platform, TextInput, StyleSheet, RefreshControl, ActivityIndicator, Share } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Lucide } from '@react-native-vector-icons/lucide';
@@ -26,7 +26,7 @@ const dateRanges = [
     { id: '8', label: 'Custom Range', value: 'custom' },
 ];
 
-const RECENT_LIMIT = 20;
+const PAGE_SIZE = 20;
 
 function getDateRangeBounds(selectedRange, customStart, customEnd) {
     if (!selectedRange || selectedRange === 'recent') {
@@ -140,6 +140,16 @@ const ProductTransactions = ({ navigation, route }) => {
     const [showExportFormatModal, setShowExportFormatModal] = useState(false);
     const [showSearch, setShowSearch] = useState(false);
     const [loading, setLoading] = useState(true);
+    const [loadingMore, setLoadingMore] = useState(false);
+    const [hasMore, setHasMore] = useState(false);
+    const [debouncedSearch, setDebouncedSearch] = useState('');
+    const [summary, setSummary] = useState({
+        count: 0,
+        soldQty: 0,
+        boughtQty: 0,
+        salesTotal: 0,
+        purchaseTotal: 0,
+    });
     const productName = route.params?.productName || route.params?.product?.name || 'All products';
     const productId = route.params?.product?.id;
 
@@ -152,76 +162,83 @@ const ProductTransactions = ({ navigation, route }) => {
     const startDateStr = startDateVal instanceof Date ? startDateVal.toISOString().split('T')[0] : startDateVal;
     const endDateStr = endDateVal instanceof Date ? endDateVal.toISOString().split('T')[0] : endDateVal;
 
-    const loadTransactions = useCallback(async () => {
-        setLoading(true);
-        try {
-            const params = { type: typeFilter };
+    useEffect(() => {
+        const t = setTimeout(() => setDebouncedSearch(searchQuery.trim()), 300);
+        return () => clearTimeout(t);
+    }, [searchQuery]);
+
+    const buildParams = useCallback(
+        (offset = 0, { forExport = false } = {}) => {
+            const params = {
+                type: typeFilter,
+                limit: forExport ? 5000 : PAGE_SIZE,
+                offset: forExport ? 0 : offset,
+            };
+            if (forExport) params.export = 1;
             if (productId) params.product_id = productId;
-            if (isRecentMode) {
-                params.limit = RECENT_LIMIT;
-            } else {
+            if (!isRecentMode) {
                 if (startDateStr) params.startDate = startDateStr;
                 if (endDateStr) params.endDate = endDateStr;
             }
-            const raw = await transactionsApi.list(params);
+            if (debouncedSearch) params.q = debouncedSearch;
+            return params;
+        },
+        [typeFilter, productId, isRecentMode, startDateStr, endDateStr, debouncedSearch]
+    );
+
+    const applySummary = useCallback((raw) => {
+        const s = raw?.summary;
+        if (!s) return;
+        setSummary({
+            count: Number(s.line_count) || 0,
+            soldQty: Number(s.sold_qty) || 0,
+            boughtQty: Number(s.purchased_qty) || 0,
+            salesTotal: Number(s.sold_amount) || 0,
+            purchaseTotal: Number(s.purchased_amount) || 0,
+        });
+    }, []);
+
+    const loadTransactions = useCallback(async () => {
+        setLoading(true);
+        try {
+            const raw = await transactionsApi.list(buildParams(0));
             const list = normalizeList(raw);
-            const mapped = list.map(toDisplayTransaction).filter(Boolean);
-            setData(mapped);
+            setData(list.map(toDisplayTransaction).filter(Boolean));
+            setHasMore(!!raw?.has_more);
+            applySummary(raw);
         } catch (_) {
             setData([]);
+            setHasMore(false);
+            setSummary({ count: 0, soldQty: 0, boughtQty: 0, salesTotal: 0, purchaseTotal: 0 });
         } finally {
             setLoading(false);
         }
-    }, [isRecentMode, startDateStr, endDateStr, productId, typeFilter]);
+    }, [buildParams, applySummary]);
+
+    const loadMoreTransactions = useCallback(async () => {
+        if (loading || loadingMore || !hasMore) return;
+        setLoadingMore(true);
+        try {
+            const raw = await transactionsApi.list(buildParams(data.length));
+            const list = normalizeList(raw).map(toDisplayTransaction).filter(Boolean);
+            setData((prev) => {
+                const seen = new Set(prev.map((r) => String(r.id)));
+                return [...prev, ...list.filter((r) => !seen.has(String(r.id)))];
+            });
+            setHasMore(!!raw?.has_more);
+            applySummary(raw);
+        } catch (_) {
+            // keep current page
+        } finally {
+            setLoadingMore(false);
+        }
+    }, [loading, loadingMore, hasMore, buildParams, data.length, applySummary]);
 
     useEffect(() => {
         loadTransactions();
     }, [loadTransactions]);
 
-    // Filter transactions by search and type (client-side filter on top of API data)
-    const filteredData = useMemo(() => {
-        let result = [...data];
-        if (searchQuery.trim()) {
-            const q = searchQuery.toLowerCase();
-            result = result.filter((t) => {
-                const inv = String(t.invoice_number ?? t.referenceId ?? '').toLowerCase();
-                return (
-                    String(t.description ?? '').toLowerCase().includes(q) ||
-                    String(t.user ?? '').toLowerCase().includes(q) ||
-                    String(t.customer ?? '').toLowerCase().includes(q) ||
-                    String(t.supplier ?? '').toLowerCase().includes(q) ||
-                    inv.includes(q)
-                );
-            });
-        }
-        if (typeFilter !== 'all') {
-            result = result.filter((t) => {
-                if (typeFilter === 'stock_in') return t.type === 'stock_in' || t.type === 'opening';
-                return t.type === typeFilter;
-            });
-        }
-        return result;
-    }, [data, searchQuery, typeFilter]);
-
-    // Summary stats — quantity-first (this screen is about stock movement)
-    const summary = useMemo(() => {
-        const sales = filteredData.filter((t) => t.type === 'sale');
-        const purchases = filteredData.filter((t) => t.type === 'stock_in' || t.type === 'opening');
-        const soldQty = sales.reduce((sum, t) => sum + (Number(t._quantity) || 0), 0);
-        const boughtQty = purchases.reduce((sum, t) => sum + (Number(t._quantity) || 0), 0);
-        const salesTotal = sales.reduce((sum, t) => sum + (Number(t._amount) || 0), 0);
-        const purchaseTotal = purchases.reduce((sum, t) => sum + (Number(t._amount) || 0), 0);
-        return {
-            count: filteredData.length,
-            salesCount: sales.length,
-            purchaseCount: purchases.length,
-            soldQty,
-            boughtQty,
-            salesTotal,
-            purchaseTotal,
-            netQty: boughtQty - soldQty,
-        };
-    }, [filteredData]);
+    const filteredData = data;
 
     const onRefresh = async () => {
         setRefreshing(true);
@@ -308,9 +325,9 @@ const ProductTransactions = ({ navigation, route }) => {
         if (selectedDate) setCustomEndDate(clampToToday(selectedDate));
     };
 
-    const generateCSV = () => {
+    const generateCSV = (rowsIn = filteredData) => {
         const headers = 'ID,Type,Description,Quantity,Amount,Date,User,Reference ID,Notes\n';
-        const rows = filteredData.map((item) => {
+        const rows = rowsIn.map((item) => {
             const escapeCSV = (str) => {
                 if (!str) return '';
                 const string = String(str);
@@ -334,7 +351,7 @@ const ProductTransactions = ({ navigation, route }) => {
         return headers + rows.join('\n');
     };
 
-    const generatePDF = () => {
+    const generatePDF = (rowsIn = filteredData) => {
         const dateRangeLabel = getDateRangeLabel();
         const exportDate = new Date().toLocaleDateString('en-US', { 
             year: 'numeric', 
@@ -414,7 +431,7 @@ const ProductTransactions = ({ navigation, route }) => {
         <p><strong>Product:</strong> ${escapeHtml(productName)}</p>
         <p><strong>Date Range:</strong> ${escapeHtml(dateRangeLabel)}</p>
         <p><strong>Export Date:</strong> ${escapeHtml(exportDate)}</p>
-        <p><strong>Total Transactions:</strong> ${escapeHtml(filteredData.length)}</p>
+        <p><strong>Total Transactions:</strong> ${escapeHtml(rowsIn.length)}</p>
     </div>
     <table>
         <thead>
@@ -433,7 +450,7 @@ const ProductTransactions = ({ navigation, route }) => {
         <tbody>
 `;
 
-        filteredData.forEach((item) => {
+        rowsIn.forEach((item) => {
             const typeClass = item.type === 'sale' ? 'type-sale' : 'type-stock_in';
             const typeLabel =
                 item.type === 'sale' ? 'Sale' : item.type === 'opening' ? 'Opening' : 'Stock In';
@@ -453,8 +470,8 @@ const ProductTransactions = ({ navigation, route }) => {
         });
 
         // Calculate summary
-        const sales = filteredData.filter((t) => t.type === 'sale');
-        const stockIn = filteredData.filter((t) => t.type === 'stock_in' || t.type === 'opening');
+        const sales = rowsIn.filter((t) => t.type === 'sale');
+        const stockIn = rowsIn.filter((t) => t.type === 'stock_in' || t.type === 'opening');
         const salesTotal = sales.reduce((sum, t) => sum + (Number(t._amount) || 0), 0);
         const stockInTotal = stockIn.reduce((sum, t) => sum + (Number(t._amount) || 0), 0);
 
@@ -479,39 +496,34 @@ const ProductTransactions = ({ navigation, route }) => {
 
     const handleExportFormatSelect = (format) => {
         setShowExportFormatModal(false);
-        
-        if (filteredData.length === 0) {
+        if (summary.count === 0 && filteredData.length === 0) {
             AppAlert.alert('No Data', 'There are no transactions to export.');
             return;
         }
 
         setExporting(true);
-        
-        setTimeout(async () => {
+        (async () => {
             try {
+                const raw = await transactionsApi.list(buildParams(0, { forExport: true }));
+                const exportRows = normalizeList(raw).map(toDisplayTransaction).filter(Boolean);
+                if (exportRows.length === 0) {
+                    AppAlert.alert('No Data', 'There are no transactions to export.');
+                    return;
+                }
                 const dateRangeLabel = getDateRangeLabel().replace(/ /g, '_');
                 const dateStr = new Date().toISOString().split('T')[0];
                 const productNameSafe = productName.replace(/[^a-zA-Z0-9]/g, '_');
-                
+
                 if (format === 'csv' || format === 'excel') {
-                    const csvContent = generateCSV();
-                    const fileName = `ProductTransactions_${productNameSafe}_${dateRangeLabel}_${dateStr}.csv`;
-                    
                     await Share.share({
-                        message: csvContent,
-                        title: fileName,
+                        message: generateCSV(exportRows),
+                        title: `ProductTransactions_${productNameSafe}_${dateRangeLabel}_${dateStr}.csv`,
                     });
                 } else if (format === 'pdf') {
-                    const htmlContent = generatePDF();
-                    const fileName = `ProductTransactions_${productNameSafe}_${dateRangeLabel}_${dateStr}.html`;
-                    
-                    // Share HTML which can be converted to PDF by the user's device
                     await Share.share({
-                        message: htmlContent,
-                        title: fileName,
+                        message: generatePDF(exportRows),
+                        title: `ProductTransactions_${productNameSafe}_${dateRangeLabel}_${dateStr}.html`,
                     });
-                    
-                    // Show instruction for PDF conversion
                     AppAlert.alert(
                         'PDF Export',
                         'The HTML file has been shared. To convert to PDF:\n\n• iOS: Open in Safari, tap Share > Print > Save as PDF\n• Android: Open in browser, print > Save as PDF',
@@ -523,16 +535,18 @@ const ProductTransactions = ({ navigation, route }) => {
             } finally {
                 setExporting(false);
             }
-        }, 300);
+        })();
     };
 
     const handleExport = () => {
-        if (filteredData.length === 0) {
+        if (summary.count === 0 && filteredData.length === 0) {
             AppAlert.alert('No Data', 'There are no transactions to export.');
             return;
         }
         setShowExportFormatModal(true);
     };
+
+    const netQty = (Number(summary.boughtQty) || 0) - (Number(summary.soldQty) || 0);
 
     return (
         <SafeAreaView edges={['bottom', 'left', 'right']} style={{ flex: 1, backgroundColor: colors.background }}>
@@ -547,15 +561,19 @@ const ProductTransactions = ({ navigation, route }) => {
                                 return next;
                             });
                         }}
-                        style={[styles.headerButton, { backgroundColor: colors.surfaceSecondary || colors.background }]}
+                        style={[styles.headerButton, { backgroundColor: colors.surface }]}
                     >
                         <Lucide name={showSearch ? 'x' : 'search'} color={colors.text} size={20} />
                     </TouchableOpacity>
                     <TouchableOpacity
                         activeOpacity={0.6}
                         onPress={handleExport}
-                        disabled={exporting || filteredData.length === 0}
-                        style={[styles.headerButton, { backgroundColor: colors.surfaceSecondary || colors.background }, (exporting || filteredData.length === 0) && { opacity: 0.5 }]}
+                        disabled={exporting || (summary.count === 0 && filteredData.length === 0)}
+                        style={[
+                            styles.headerButton,
+                            { backgroundColor: colors.surface },
+                            (exporting || (summary.count === 0 && filteredData.length === 0)) && { opacity: 0.5 },
+                        ]}
                     >
                         {exporting ? (
                             <ActivityIndicator size="small" color={config.THEME_COLOR} />
@@ -567,86 +585,106 @@ const ProductTransactions = ({ navigation, route }) => {
             </ScreenHeader>
 
             <View style={[styles.hero, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
-                <AppText label={productName} variant={1} fontSize={18} color={colors.text} numberOfLines={2} />
-                <AppText
-                    label={
-                        productName === 'All products'
-                            ? 'Sale and purchase lines across products'
-                            : 'Sale and purchase lines for this product'
-                    }
-                    fontSize={13}
-                    color={colors.textTertiary}
-                    style={{ marginTop: 4 }}
-                />
-
-                <View style={styles.movementRow}>
-                    <View style={[styles.movementCard, { backgroundColor: colors.errorLight }]}>
-                        <AppText label="Sold" fontSize={11} color={colors.textSecondary} />
+                <View style={styles.heroTop}>
+                    <View style={{ flex: 1, minWidth: 0, paddingRight: 10 }}>
+                        <AppText label={productName} variant={1} fontSize={17} color={colors.text} numberOfLines={1} />
                         <AppText
-                            label={`${formatQuantity(summary.soldQty)} ${summary.soldQty === 1 ? 'unit' : 'units'}`}
-                            variant={1}
-                            fontSize={16}
-                            color={colors.error}
+                            label={isRecentMode ? 'Newest movements first' : getDateRangeLabel()}
+                            fontSize={12}
+                            color={colors.textTertiary}
                             style={{ marginTop: 2 }}
+                            numberOfLines={1}
                         />
-                        <AppText label={formatCurrency(summary.salesTotal)} fontSize={11} color={colors.textTertiary} style={{ marginTop: 2 }} />
                     </View>
-                    <View style={[styles.movementCard, { backgroundColor: colors.successLight }]}>
-                        <AppText label="Purchased" fontSize={11} color={colors.textSecondary} />
-                        <AppText
-                            label={`${formatQuantity(summary.boughtQty)} ${summary.boughtQty === 1 ? 'unit' : 'units'}`}
-                            variant={1}
-                            fontSize={16}
-                            color={config.GREEN_COLOR || colors.success}
-                            style={{ marginTop: 2 }}
-                        />
-                        <AppText label={formatCurrency(summary.purchaseTotal)} fontSize={11} color={colors.textTertiary} style={{ marginTop: 2 }} />
-                    </View>
-                </View>
-
-                <View style={styles.toolbarRow}>
                     <TouchableOpacity
                         activeOpacity={0.7}
                         onPress={() => setShowDateFilter(true)}
-                        style={[styles.dateRangeChip, { backgroundColor: colors.primaryShade, borderColor: config.THEME_COLOR }]}
+                        style={[styles.dateRangeChip, { backgroundColor: colors.primaryShade || `${config.THEME_COLOR}14`, borderColor: config.THEME_COLOR }]}
                     >
                         <Lucide name="calendar-fold" color={config.THEME_COLOR} size={14} />
-                        <AppText label={getDateRangeLabel()} fontSize={12} color={config.THEME_COLOR} style={{ marginLeft: 6 }} />
-                        {isRecentMode ? (
-                            <AppText label={` · ${RECENT_LIMIT}`} fontSize={11} color={config.THEME_COLOR} />
-                        ) : null}
+                        <AppText label={isRecentMode ? 'Recent' : 'Range'} fontSize={12} color={config.THEME_COLOR} style={{ marginLeft: 5 }} />
                     </TouchableOpacity>
+                </View>
 
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-                        {[
-                            { value: 'all', label: 'All' },
-                            { value: 'sale', label: 'Sales' },
-                            { value: 'stock_in', label: 'Purchases' },
-                        ].map((opt) => {
-                            const active = typeFilter === opt.value;
-                            return (
-                                <TouchableOpacity
-                                    key={opt.value}
-                                    activeOpacity={0.7}
-                                    onPress={() => setTypeFilter(opt.value)}
-                                    style={[
-                                        styles.typeChip,
-                                        {
-                                            backgroundColor: active ? config.THEME_COLOR : colors.surfaceSecondary || colors.background,
-                                            borderColor: active ? config.THEME_COLOR : colors.border,
-                                        },
-                                    ]}
-                                >
-                                    <AppText
-                                        label={opt.label}
-                                        fontSize={12}
-                                        variant={active ? 1 : 2}
-                                        color={active ? colors.textInverse : colors.textSecondary}
-                                    />
-                                </TouchableOpacity>
-                            );
-                        })}
-                    </ScrollView>
+                <View style={styles.movementRow}>
+                    <View style={[styles.movementCard, { backgroundColor: colors.background, borderColor: colors.border }]}>
+                        <View style={styles.metricLabelRow}>
+                            <View style={[styles.metricDot, { backgroundColor: colors.error }]} />
+                            <AppText label="Sold" fontSize={11} color={colors.textSecondary} />
+                        </View>
+                        <AppText
+                            label={`${formatQuantity(summary.soldQty)}`}
+                            variant={1}
+                            fontSize={20}
+                            color={colors.text}
+                            style={{ marginTop: 4, fontVariant: ['tabular-nums'] }}
+                        />
+                        <AppText label={formatCurrency(summary.salesTotal)} fontSize={11} color={colors.textTertiary} style={{ marginTop: 2 }} />
+                    </View>
+                    <View style={[styles.movementCard, { backgroundColor: colors.background, borderColor: colors.border }]}>
+                        <View style={styles.metricLabelRow}>
+                            <View style={[styles.metricDot, { backgroundColor: config.GREEN_COLOR || colors.success }]} />
+                            <AppText label="Purchased" fontSize={11} color={colors.textSecondary} />
+                        </View>
+                        <AppText
+                            label={`${formatQuantity(summary.boughtQty)}`}
+                            variant={1}
+                            fontSize={20}
+                            color={colors.text}
+                            style={{ marginTop: 4, fontVariant: ['tabular-nums'] }}
+                        />
+                        <AppText label={formatCurrency(summary.purchaseTotal)} fontSize={11} color={colors.textTertiary} style={{ marginTop: 2 }} />
+                    </View>
+                    <View style={[styles.movementCard, { backgroundColor: colors.background, borderColor: colors.border }]}>
+                        <View style={styles.metricLabelRow}>
+                            <View style={[styles.metricDot, { backgroundColor: config.THEME_COLOR }]} />
+                            <AppText label="Net" fontSize={11} color={colors.textSecondary} />
+                        </View>
+                        <AppText
+                            label={`${netQty > 0 ? '+' : ''}${formatQuantity(netQty)}`}
+                            variant={1}
+                            fontSize={20}
+                            color={netQty < 0 ? colors.error : netQty > 0 ? (config.GREEN_COLOR || colors.success) : colors.text}
+                            style={{ marginTop: 4, fontVariant: ['tabular-nums'] }}
+                        />
+                        <AppText
+                            label={`${summary.count} line${summary.count === 1 ? '' : 's'}`}
+                            fontSize={11}
+                            color={colors.textTertiary}
+                            style={{ marginTop: 2 }}
+                        />
+                    </View>
+                </View>
+
+                <View style={styles.typeRow}>
+                    {[
+                        { value: 'all', label: 'All' },
+                        { value: 'sale', label: 'Sales' },
+                        { value: 'stock_in', label: 'Purchases' },
+                    ].map((opt) => {
+                        const active = typeFilter === opt.value;
+                        return (
+                            <TouchableOpacity
+                                key={opt.value}
+                                activeOpacity={0.7}
+                                onPress={() => setTypeFilter(opt.value)}
+                                style={[
+                                    styles.typeChip,
+                                    {
+                                        backgroundColor: active ? config.THEME_COLOR : colors.background,
+                                        borderColor: active ? config.THEME_COLOR : colors.border,
+                                    },
+                                ]}
+                            >
+                                <AppText
+                                    label={opt.label}
+                                    fontSize={12}
+                                    variant={active ? 1 : 2}
+                                    color={active ? '#fff' : colors.textSecondary}
+                                />
+                            </TouchableOpacity>
+                        );
+                    })}
                 </View>
             </View>
 
@@ -655,13 +693,14 @@ const ProductTransactions = ({ navigation, route }) => {
                     <Lucide name="search" color={colors.textTertiary} size={18} style={{ marginLeft: 12 }} />
                     <TextInput
                         style={[styles.searchInput, { color: colors.text }]}
-                        placeholder="Search attendant or invoice..."
+                        placeholder="Search product, invoice, or attendant..."
                         placeholderTextColor={colors.placeholder}
                         value={searchQuery}
                         onChangeText={setSearchQuery}
                         autoCorrect={false}
                         autoCapitalize="none"
                         returnKeyType="search"
+                        autoFocus
                     />
                     {searchQuery.length > 0 ? (
                         <TouchableOpacity onPress={() => setSearchQuery('')} style={{ padding: 8, marginRight: 8 }}>
@@ -679,10 +718,12 @@ const ProductTransactions = ({ navigation, route }) => {
             ) : (
                 <FlashList
                     style={{ flex: 1 }}
-                    contentContainerStyle={{ padding: 12, paddingTop: 8 }}
+                    contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 10, paddingBottom: 28 }}
                     data={filteredData}
-                    estimatedItemSize={110}
+                    estimatedItemSize={108}
                     showsVerticalScrollIndicator={false}
+                    onEndReached={loadMoreTransactions}
+                    onEndReachedThreshold={0.35}
                     refreshControl={
                         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={config.THEME_COLOR} />
                     }
@@ -691,37 +732,58 @@ const ProductTransactions = ({ navigation, route }) => {
                             <View style={styles.listHeader}>
                                 <AppText
                                     label={
-                                        isRecentMode
-                                            ? `Latest ${filteredData.length} line${filteredData.length !== 1 ? 's' : ''}`
-                                            : `${filteredData.length} line${filteredData.length !== 1 ? 's' : ''} in range`
+                                        summary.count > filteredData.length
+                                            ? `Showing ${filteredData.length} of ${summary.count}`
+                                            : `${filteredData.length} line${filteredData.length !== 1 ? 's' : ''}`
                                     }
-                                    fontSize={13}
+                                    fontSize={12}
                                     color={colors.textTertiary}
                                 />
+                                {hasMore ? (
+                                    <AppText label="Scroll for more" fontSize={12} color={colors.textTertiary} />
+                                ) : null}
                             </View>
+                        ) : null
+                    }
+                    ListFooterComponent={() =>
+                        loadingMore ? (
+                            <View style={{ paddingVertical: 16, alignItems: 'center' }}>
+                                <ActivityIndicator size="small" color={config.THEME_COLOR} />
+                            </View>
+                        ) : hasMore ? null : filteredData.length > PAGE_SIZE ? (
+                            <AppText
+                                label="End of results"
+                                fontSize={12}
+                                color={colors.textTertiary}
+                                style={{ textAlign: 'center', paddingVertical: 12 }}
+                            />
                         ) : null
                     }
                     ListEmptyComponent={() => (
                         <View style={styles.emptyContainer}>
-                            <Lucide name="arrow-left-right" color={colors.border} size={48} />
+                            <View style={[styles.emptyIconRing, { borderColor: `${config.THEME_COLOR}22` }]}>
+                                <View style={[styles.emptyIconWell, { backgroundColor: colors.primaryShade || `${config.THEME_COLOR}14` }]}>
+                                    <Lucide name="arrow-left-right" color={config.THEME_COLOR} size={28} />
+                                </View>
+                            </View>
                             <AppText
                                 label={searchQuery || typeFilter !== 'all' ? 'No matching lines' : 'No stock movement yet'}
                                 variant={1}
-                                fontSize={16}
-                                color={colors.textTertiary}
-                                style={{ marginTop: 12 }}
+                                fontSize={18}
+                                color={colors.text}
+                                style={{ marginTop: 18 }}
                             />
                             <AppText
                                 label={
                                     searchQuery
                                         ? 'Try a different search'
                                         : isRecentMode
-                                          ? 'Sales and purchases for this product will show here'
-                                          : 'Try a wider date range'
+                                          ? 'Sales and purchases will show up here as they happen.'
+                                          : 'Try a wider date range or clear filters.'
                                 }
                                 fontSize={13}
-                                color={colors.textTertiary}
-                                style={{ marginTop: 6, textAlign: 'center' }}
+                                color={colors.textSecondary}
+                                style={{ marginTop: 8, textAlign: 'center', lineHeight: 19, maxWidth: 280 }}
                             />
                         </View>
                     )}
@@ -1054,60 +1116,80 @@ const styles = StyleSheet.create({
         marginLeft: 8,
     },
     hero: {
-        paddingHorizontal: 16,
-        paddingTop: 14,
+        paddingHorizontal: 14,
+        paddingTop: 10,
         paddingBottom: 12,
         borderBottomWidth: StyleSheet.hairlineWidth,
     },
+    heroTop: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+    },
     movementRow: {
         flexDirection: 'row',
-        gap: 10,
-        marginTop: 14,
+        gap: 8,
+        marginTop: 12,
     },
     movementCard: {
         flex: 1,
-        borderRadius: 10,
-        padding: 12,
+        borderRadius: 12,
+        borderWidth: 1,
+        paddingHorizontal: 10,
+        paddingVertical: 10,
     },
-    toolbarRow: {
+    metricLabelRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 10,
-        marginTop: 14,
+        gap: 5,
+    },
+    metricDot: {
+        width: 6,
+        height: 6,
+        borderRadius: 3,
     },
     dateRangeChip: {
         flexDirection: 'row',
         alignItems: 'center',
         paddingHorizontal: 10,
         paddingVertical: 7,
-        borderRadius: 16,
+        borderRadius: 999,
         borderWidth: 1,
         flexShrink: 0,
+    },
+    typeRow: {
+        flexDirection: 'row',
+        gap: 8,
+        marginTop: 12,
     },
     searchContainer: {
         flexDirection: 'row',
         alignItems: 'center',
-        borderRadius: 30,
-        marginHorizontal: 12,
+        borderRadius: 12,
+        marginHorizontal: 14,
         marginTop: 10,
-        marginBottom: 4,
+        marginBottom: 2,
         borderWidth: 1,
     },
     searchInput: {
         flex: 1,
-        height: 44,
+        height: 42,
         marginLeft: 8,
         fontFamily: 'FiraSans-Regular',
-        fontSize: 15,
+        fontSize: 14,
         paddingRight: 10,
     },
     typeChip: {
-        paddingHorizontal: 12,
-        paddingVertical: 7,
-        borderRadius: 16,
+        flex: 1,
+        alignItems: 'center',
+        paddingVertical: 8,
+        borderRadius: 10,
         borderWidth: 1,
     },
     listHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
         paddingBottom: 8,
         marginBottom: 2,
     },
@@ -1121,8 +1203,23 @@ const styles = StyleSheet.create({
         flex: 1,
         justifyContent: 'center',
         alignItems: 'center',
-        paddingVertical: 60,
+        paddingVertical: 56,
         paddingHorizontal: 24,
+    },
+    emptyIconRing: {
+        width: 88,
+        height: 88,
+        borderRadius: 44,
+        borderWidth: 1.5,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    emptyIconWell: {
+        width: 66,
+        height: 66,
+        borderRadius: 33,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     modalList: {
         maxHeight: 500,

@@ -216,20 +216,27 @@ const ECommerceApi = api
 				// invalidatesTags: ['eCommerce_product', 'eCommerce_products']
 			}),
 
-			/** `GET /api/transactions` — parity with `cheqstock` `transactions.list` + mobile product transactions. */
+			/** `GET /api/transactions` — paginated `{ items, has_more, summary }` (array legacy still accepted). */
 			listProductTransactions: build.query<ProductTransaction[], ListProductTransactionsArg>({
 				query: (arg) => {
-					const params: Record<string, string> = {};
+					const params: Record<string, string | number> = {
+						limit: arg?.limit ?? 200,
+						offset: arg?.offset ?? 0,
+					};
 					if (arg?.product) params.product = arg.product;
 					if (arg?.product_id) params.product_id = arg.product_id;
 					if (arg?.startDate) params.startDate = arg.startDate;
 					if (arg?.endDate) params.endDate = arg.endDate;
-					/** Backend `getAllTransactionsService` requires `type` to be literally `all` | `sale` | `stock_in` (omitting it skips both queries). */
+					if (arg?.q) params.q = arg.q;
+					/** Backend requires `type` to be literally `all` | `sale` | `stock_in` (omitting it skips both queries). */
 					if (arg?.type) params.type = arg.type;
 					return { url: '/api/transactions', params };
 				},
 				transformResponse: (raw: unknown) => {
 					if (Array.isArray(raw)) return raw as ProductTransaction[];
+					if (raw && typeof raw === 'object' && Array.isArray((raw as { items?: unknown }).items)) {
+						return (raw as { items: ProductTransaction[] }).items;
+					}
 					return [];
 				}
 			}),
@@ -349,7 +356,9 @@ export type ListProductTransactionsArg = {
 	startDate?: string;
 	endDate?: string;
 	type?: 'all' | 'sale' | 'stock_in';
-
+	limit?: number;
+	offset?: number;
+	q?: string;
 };
 
 export type GeProductTransactionsApiResponse = /** status 200 OK */ ProductTransaction[];

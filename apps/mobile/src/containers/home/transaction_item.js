@@ -22,81 +22,88 @@ const TransactionItem = ({ item, onPress }) => {
     const priceBreakdown = unitPriceLabel ? `${unitPriceLabel} × ${qtyAbs}` : null;
     const productName = String(item.description || item.product_name || item.name || '').trim();
     const showProductName = Boolean(productName && productName !== '—');
+    const party =
+        isOpening || isPurchase
+            ? String(item.supplier || '').trim()
+            : String(item.customer || '').trim();
 
     return (
         <TouchableOpacity
             activeOpacity={0.7}
             onPress={onPress}
-            style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.borderLight || colors.border }]}
+            style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
         >
-            <View style={styles.topRow}>
-                <View style={[styles.typePill, { backgroundColor: typeBg }]}>
-                    <Lucide
-                        name={isOpening ? 'archive' : isPurchase ? 'truck' : 'shopping-cart'}
-                        size={14}
-                        color={typeColor}
-                    />
-                    <AppText label={typeLabel} fontSize={12} variant={1} color={typeColor} style={{ marginLeft: 5 }} />
+            <View style={[styles.accent, { backgroundColor: typeColor }]} />
+            <View style={styles.body}>
+                <View style={styles.topRow}>
+                    <View style={[styles.typePill, { backgroundColor: typeBg }]}>
+                        <Lucide
+                            name={isOpening ? 'archive' : isPurchase ? 'truck' : 'shopping-cart'}
+                            size={13}
+                            color={typeColor}
+                        />
+                        <AppText label={typeLabel} fontSize={11} variant={1} color={typeColor} style={{ marginLeft: 5 }} />
+                    </View>
+                    <View style={styles.qtyBlock}>
+                        <AppText
+                            label={qtyLabel}
+                            fontSize={17}
+                            variant={1}
+                            color={typeColor}
+                            style={{ fontVariant: ['tabular-nums'] }}
+                        />
+                        <AppText label={unitLabel} fontSize={11} color={colors.textTertiary} style={{ marginLeft: 4 }} />
+                    </View>
                 </View>
-                <View style={styles.qtyBlock}>
-                    <AppText
-                        label={qtyLabel}
-                        fontSize={18}
-                        variant={1}
-                        color={typeColor}
-                        style={{ fontVariant: ['tabular-nums'] }}
-                    />
-                    <AppText label={unitLabel} fontSize={11} color={colors.textTertiary} style={{ marginLeft: 4 }} />
-                </View>
-            </View>
 
-            {showProductName ? (
-                <AppText
-                    label={productName}
-                    fontSize={15}
-                    variant={1}
-                    color={colors.text}
-                    numberOfLines={2}
-                    style={{ marginBottom: 8 }}
-                />
-            ) : null}
-
-            <View style={styles.midRow}>
-                <View style={{ flex: 1, marginRight: 12 }}>
+                {showProductName ? (
                     <AppText
-                        label={item.amount}
-                        fontSize={16}
+                        label={productName}
+                        fontSize={15}
                         variant={1}
                         color={colors.text}
-                        style={{ fontVariant: ['tabular-nums'] }}
+                        numberOfLines={2}
+                        style={{ marginTop: 8 }}
                     />
-                    {priceBreakdown ? (
-                        <AppText
-                            label={priceBreakdown}
-                            fontSize={12}
-                            color={colors.textTertiary}
-                            style={{ marginTop: 2, fontVariant: ['tabular-nums'] }}
-                        />
-                    ) : null}
-                </View>
-                <AppText
-                    label={item.invoice_number || item.referenceId || '—'}
-                    fontSize={12}
-                    color={colors.textTertiary}
-                    numberOfLines={1}
-                    style={{ maxWidth: '42%', textAlign: 'right' }}
-                />
-            </View>
+                ) : null}
 
-            <View style={[styles.bottomRow, { borderTopColor: colors.borderLight || colors.border }]}>
-                <AppText label={item.date || '—'} fontSize={12} color={colors.textSecondary} />
-                <AppText
-                    label={item.user || '—'}
-                    fontSize={12}
-                    color={colors.textSecondary}
-                    numberOfLines={1}
-                    style={{ marginLeft: 8, flex: 1, textAlign: 'right' }}
-                />
+                <View style={styles.midRow}>
+                    <View style={{ flex: 1, marginRight: 12 }}>
+                        <AppText
+                            label={item.amount}
+                            fontSize={15}
+                            variant={1}
+                            color={colors.text}
+                            style={{ fontVariant: ['tabular-nums'] }}
+                        />
+                        {priceBreakdown ? (
+                            <AppText
+                                label={priceBreakdown}
+                                fontSize={12}
+                                color={colors.textTertiary}
+                                style={{ marginTop: 2, fontVariant: ['tabular-nums'] }}
+                            />
+                        ) : null}
+                    </View>
+                    <AppText
+                        label={item.invoice_number || item.referenceId || '—'}
+                        fontSize={12}
+                        color={colors.textTertiary}
+                        numberOfLines={1}
+                        style={{ maxWidth: '42%', textAlign: 'right' }}
+                    />
+                </View>
+
+                <View style={[styles.bottomRow, { borderTopColor: colors.border }]}>
+                    <AppText label={item.date || '—'} fontSize={12} color={colors.textSecondary} />
+                    <AppText
+                        label={party || item.user || '—'}
+                        fontSize={12}
+                        color={colors.textSecondary}
+                        numberOfLines={1}
+                        style={{ marginLeft: 8, flex: 1, textAlign: 'right' }}
+                    />
+                </View>
             </View>
         </TouchableOpacity>
     );
@@ -113,23 +120,31 @@ function formatQty(value) {
 
 const styles = StyleSheet.create({
     card: {
-        borderRadius: 10,
-        padding: 14,
-        marginBottom: 10,
-        borderWidth: StyleSheet.hairlineWidth,
+        flexDirection: 'row',
+        borderRadius: 12,
+        marginBottom: 8,
+        borderWidth: 1,
+        overflow: 'hidden',
+    },
+    accent: {
+        width: 4,
+    },
+    body: {
+        flex: 1,
+        paddingHorizontal: 12,
+        paddingVertical: 12,
     },
     topRow: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        marginBottom: 10,
     },
     typePill: {
         flexDirection: 'row',
         alignItems: 'center',
         paddingHorizontal: 8,
         paddingVertical: 4,
-        borderRadius: 8,
+        borderRadius: 999,
     },
     qtyBlock: {
         flexDirection: 'row',
@@ -138,13 +153,14 @@ const styles = StyleSheet.create({
     midRow: {
         flexDirection: 'row',
         alignItems: 'flex-start',
-        marginBottom: 10,
+        marginTop: 8,
     },
     bottomRow: {
         flexDirection: 'row',
         alignItems: 'center',
+        marginTop: 10,
+        paddingTop: 8,
         borderTopWidth: StyleSheet.hairlineWidth,
-        paddingTop: 10,
     },
 });
 

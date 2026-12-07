@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from 'react';
-import { View, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { View, TouchableOpacity, ActivityIndicator, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Lucide } from '@react-native-vector-icons/lucide';
 import { useFocusEffect } from '@react-navigation/native';
@@ -99,25 +99,44 @@ const PendingSales = ({ navigation }) => {
                         />
                     )}
                     ListEmptyComponent={() => (
-                        <View style={{ alignItems: 'center', marginTop: 50 }}>
-                            <View
-                                style={{
-                                    width: 56,
-                                    height: 56,
-                                    borderRadius: 28,
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    backgroundColor: colors.surfaceSecondary,
-                                }}>
-                                <Lucide name="cloud-check" size={26} color={config.THEME_COLOR} />
+                        <View style={emptyStyles.wrap}>
+                            <View style={[emptyStyles.iconRing, { borderColor: `${config.THEME_COLOR}22` }]}>
+                                <View
+                                    style={[
+                                        emptyStyles.iconWell,
+                                        { backgroundColor: colors.primaryShade || `${config.THEME_COLOR}14` },
+                                    ]}>
+                                    <Lucide name="cloud-check" size={32} color={config.THEME_COLOR} />
+                                </View>
                             </View>
-                            <AppText label="All sales synced" variant={1} color={colors.text} style={{ marginTop: 14 }} />
                             <AppText
-                                label="There are no pending sales waiting for upload."
-                                fontSize={12}
-                                color={colors.textTertiary}
-                                style={{ marginTop: 4, textAlign: 'center' }}
+                                label="You're all caught up"
+                                variant={1}
+                                fontSize={22}
+                                color={colors.text}
+                                style={emptyStyles.title}
                             />
+                            <AppText
+                                label="No offline sales are waiting to upload. New sales made without signal will show up here until they sync."
+                                fontSize={14}
+                                color={colors.textSecondary}
+                                style={emptyStyles.subtitle}
+                            />
+                            <View style={emptyStyles.actions}>
+                                <TouchableOpacity
+                                    activeOpacity={0.85}
+                                    onPress={() => navigation.navigate('NewSale')}
+                                    style={[emptyStyles.primaryBtn, { backgroundColor: config.THEME_COLOR }]}>
+                                    <Lucide name="plus" size={18} color="#fff" />
+                                    <AppText label="Record a sale" variant={1} fontSize={15} color="#fff" />
+                                </TouchableOpacity>
+                                <TouchableOpacity
+                                    activeOpacity={0.85}
+                                    onPress={backPress}
+                                    style={[emptyStyles.secondaryBtn, { borderColor: colors.border }]}>
+                                    <AppText label="Back" variant={1} fontSize={15} color={colors.text} />
+                                </TouchableOpacity>
+                            </View>
                         </View>
                     )}
                 />
@@ -125,5 +144,59 @@ const PendingSales = ({ navigation }) => {
         </SafeAreaView>
     );
 };
+
+const emptyStyles = StyleSheet.create({
+    wrap: {
+        alignItems: 'center',
+        paddingHorizontal: 28,
+        paddingTop: 72,
+        paddingBottom: 24,
+    },
+    iconRing: {
+        width: 96,
+        height: 96,
+        borderRadius: 48,
+        borderWidth: 1.5,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    iconWell: {
+        width: 72,
+        height: 72,
+        borderRadius: 36,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    title: {
+        marginTop: 22,
+        textAlign: 'center',
+    },
+    subtitle: {
+        marginTop: 10,
+        textAlign: 'center',
+        lineHeight: 21,
+        maxWidth: 300,
+    },
+    actions: {
+        width: '100%',
+        marginTop: 28,
+        gap: 10,
+    },
+    primaryBtn: {
+        height: 50,
+        borderRadius: 12,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
+    },
+    secondaryBtn: {
+        height: 50,
+        borderRadius: 12,
+        borderWidth: 1.5,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+});
 
 export default PendingSales;

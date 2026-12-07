@@ -128,8 +128,23 @@ const StockCountDetails = ({ navigation, route }) => {
                         </View>
                         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                             <AppText label="Performed by" fontSize={12} color={colors.textTertiary} />
-                            <AppText label={stockCount.creator_first_name + ' ' + stockCount.creator_last_name} fontSize={14} color={colors.text} />
+                            <AppText
+                                label={`${stockCount.creator_first_name || ''} ${stockCount.creator_last_name || ''}`.trim() || '—'}
+                                fontSize={14}
+                                color={colors.text}
+                            />
                         </View>
+                        {String(stockCount.notes || '').trim() ? (
+                            <View style={[styles.notesBlock, { borderTopColor: colors.borderLight || colors.border }]}>
+                                <AppText label="Notes" fontSize={12} color={colors.textTertiary} />
+                                <AppText
+                                    label={String(stockCount.notes).trim()}
+                                    fontSize={14}
+                                    color={colors.text}
+                                    style={{ marginTop: 4, lineHeight: 20 }}
+                                />
+                            </View>
+                        ) : null}
                     </View>
                 </DetailSection>
 
@@ -184,6 +199,11 @@ const styles = StyleSheet.create({
     },
     summaryBox: {
         paddingVertical: 4,
+    },
+    notesBlock: {
+        marginTop: 12,
+        paddingTop: 12,
+        borderTopWidth: StyleSheet.hairlineWidth,
     },
     // detailRow: {
     //     flexDirection: 'row',
