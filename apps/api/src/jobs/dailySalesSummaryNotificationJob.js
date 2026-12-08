@@ -10,12 +10,104 @@ import { getUserPermissionsService } from "../models/userRole.js";
 import { sendToTokens } from "../services/firebaseMessaging.js";
 import { sendEmailService } from "../models/mail.js";
 import { button, renderEmail, signInUrl } from "../services/emailLayout.js";
+import { recordLifecycleMessageService } from "../models/tenantEngagement.js";
 
 /** 9:00 PM every day (server local time unless DAILY_SALES_SUMMARY_CRON_TZ is set). */
 const DEFAULT_CRON = "0 21 * * *";
 
 function cronExpr() {
     return process.env.DAILY_SALES_SUMMARY_CRON?.trim() || DEFAULT_CRON;
+}
+
+/** Shared timezone for cron fire time and the "today" sales window. */
+function jobTimezone() {
+    return process.env.DAILY_SALES_SUMMARY_CRON_TZ?.trim() || process.env.TZ?.trim() || null;
+}
+
+function zonedParts(date, timeZone) {
+    const fmt = new Intl.DateTimeFormat("en-US", {
+        timeZone,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hourCycle: "h23",
+    });
+    const parts = Object.fromEntries(
+        fmt
+            .formatToParts(date)
+            .filter((p) => p.type !== "literal")
+            .map((p) => [p.type, p.value])
+    );
+    return {
+        year: Number(parts.year),
+        month: Number(parts.month),
+        day: Number(parts.day),
+        hour: Number(parts.hour),
+        minute: Number(parts.minute),
+        second: Number(parts.second),
+    };
+}
+
+/** Convert a wall-clock time in `timeZone` to a UTC Date. */
+function zonedWallTimeToUtc({ year, month, day, hour = 0, minute = 0, second = 0, ms = 0 }, timeZone) {
+    const utcGuess = Date.UTC(year, month - 1, day, hour, minute, second, ms);
+    const asLocal = zonedParts(new Date(utcGuess), timeZone);
+    const asLocalAsUtc = Date.UTC(
+        asLocal.year,
+        asLocal.month - 1,
+        asLocal.day,
+        asLocal.hour,
+        asLocal.minute,
+        asLocal.second,
+        ms
+    );
+    const desiredAsUtc = Date.UTC(year, month - 1, day, hour, minute, second, ms);
+    return new Date(utcGuess + (desiredAsUtc - asLocalAsUtc));
+}
+
+/**
+ * Calendar day bounds for the job timezone (cron TZ / TZ / process local).
+ * Returns inclusive ISO start/end suitable for sales.created_at BETWEEN.
+ */
+function todayLocalRange(timeZone = jobTimezone()) {
+    if (!timeZone) {
+        const now = new Date();
+        const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+        const endDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+        const label = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, "0")}-${String(start.getDate()).padStart(2, "0")}`;
+        return {
+            startDate: start.toISOString(),
+            endDate: endDay.toISOString(),
+            label,
+        };
+    }
+
+    const nowParts = zonedParts(new Date(), timeZone);
+    const start = zonedWallTimeToUtc(
+        { year: nowParts.year, month: nowParts.month, day: nowParts.day, hour: 0, minute: 0, second: 0, ms: 0 },
+        timeZone
+    );
+    const endDay = zonedWallTimeToUtc(
+        {
+            year: nowParts.year,
+            month: nowParts.month,
+            day: nowParts.day,
+            hour: 23,
+            minute: 59,
+            second: 59,
+            ms: 999,
+        },
+        timeZone
+    );
+    const label = `${nowParts.year}-${String(nowParts.month).padStart(2, "0")}-${String(nowParts.day).padStart(2, "0")}`;
+    return {
+        startDate: start.toISOString(),
+        endDate: endDay.toISOString(),
+        label,
+    };
 }
 
 /**
@@ -254,19 +346,6 @@ export function buildDailySalesSummaryEmail({
     return { subject, title, text, html };
 }
 
-/** Calendar day bounds in the server process timezone (same as subscription-style jobs). */
-function todayLocalRange() {
-    const now = new Date();
-    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
-    const endDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
-    const label = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, "0")}-${String(start.getDate()).padStart(2, "0")}`;
-    return {
-        startDate: start.toISOString(),
-        endDate: endDay.toISOString(),
-        label,
-    };
-}
-
 async function loadDailySummarySubscriberRows() {
     const result = await pool.query(`
         SELECT u.id, u.tenant_id, u.user_type, u.fcm_token, u.email, up.preferences,
@@ -291,11 +370,13 @@ async function buildSalesUserContext(row) {
 }
 
 export async function runDailySalesSummaryNotifications() {
-    const { startDate, endDate, label } = todayLocalRange();
+    const tz = jobTimezone();
+    const { startDate, endDate, label } = todayLocalRange(tz);
     const rows = await loadDailySummarySubscriberRows();
     let sent = 0;
     let emailsSent = 0;
     let skippedNoSales = 0;
+    let skippedAlreadySent = 0;
 
     for (const row of rows) {
         try {
@@ -313,6 +394,25 @@ export async function runDailySalesSummaryNotifications() {
                 continue;
             }
 
+            // Claim first so concurrent cron / multi-instance API don't double-send.
+            const claimed = await recordLifecycleMessageService({
+                tenantId: row.tenant_id,
+                messageType: "daily_sales_summary",
+                referenceKey: `${row.id}:${label}`,
+                channel: "notification",
+                sentTo: row.email || row.id,
+                meta: {
+                    user_id: row.id,
+                    date: label,
+                    total_sales: total,
+                    transaction_count: count,
+                },
+            });
+            if (!claimed) {
+                skippedAlreadySent += 1;
+                continue;
+            }
+
             await createNotificationService({
                 tenant_id: row.tenant_id,
                 user_id: row.id,
@@ -325,15 +425,28 @@ export async function runDailySalesSummaryNotifications() {
             });
 
             if (wantsPush(row.preferences) && row.fcm_token) {
-                await sendToTokens(row.fcm_token, {
-                    notification: { title, body: message },
-                    data: {
-                        type: "daily_sales_summary",
-                        date: label,
-                        totalSales: String(total),
-                        transactionCount: String(count),
-                    },
-                });
+                try {
+                    const pushResult = await sendToTokens(row.fcm_token, {
+                        notification: { title, body: message },
+                        data: {
+                            type: "daily_sales_summary",
+                            date: label,
+                            totalSales: String(total),
+                            transactionCount: String(count),
+                        },
+                    });
+                    if (Number(pushResult?.failureCount) > 0) {
+                        console.warn(
+                            `[daily-sales-summary-job] Push failed for user ${row.id}:`,
+                            pushResult?.responses?.[0]?.error || pushResult
+                        );
+                    }
+                } catch (pushErr) {
+                    console.error(
+                        `[daily-sales-summary-job] Push failed for user ${row.id}:`,
+                        pushErr?.message || pushErr
+                    );
+                }
             }
 
             if (wantsEmail(row.preferences) && looksLikeEmail(row.email)) {
@@ -378,7 +491,7 @@ export async function runDailySalesSummaryNotifications() {
     }
 
     console.log(
-        `[daily-sales-summary-job] Created ${sent} in-app summary(ies), emailed ${emailsSent}, skipped ${skippedNoSales} with no sales for ${label} (${rows.length} opted in).`
+        `[daily-sales-summary-job] Created ${sent} in-app summary(ies), emailed ${emailsSent}, skipped ${skippedNoSales} with no sales, skipped ${skippedAlreadySent} already sent for ${label} (${rows.length} opted in${tz ? `, tz=${tz}` : ""}).`
     );
     return sent;
 }
@@ -390,7 +503,7 @@ export function startDailySalesSummaryNotificationJob() {
     }
 
     const expr = cronExpr();
-    const tz = process.env.DAILY_SALES_SUMMARY_CRON_TZ?.trim();
+    const tz = jobTimezone();
     const opts = tz ? { timezone: tz } : {};
 
     cron.schedule(

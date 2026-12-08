@@ -119,7 +119,12 @@ app.use((req, res, next) => {
 });
 app.use(express.json({ limit: '256kb' }));
 
-const DIVIDER = '--------------------------------';
+/**
+ * Epson TM-T20II on 80mm paper with Font A is ~48 characters per line.
+ * (The old 32-char layout targeted ~58mm and looked cramped / tiny on 80mm rolls.)
+ */
+const LINE_WIDTH = 48;
+const DIVIDER = '-'.repeat(LINE_WIDTH);
 
 function formatMoney(value) {
     const n = Number(value);
@@ -159,13 +164,13 @@ function pad(str, width, align = 'left') {
     return align === 'right' ? space + s : s + space;
 }
 
-/** 32-char thermal line: Item(14) Qty(4) Price(7) Amt(7) */
+/** 48-char thermal line (80mm Font A): Item(22) Qty(5) Price(10) Amt(11) */
 function itemLine(name, qty, price, amount) {
     return (
-        pad(truncate(name, 14), 14, 'left') +
-        pad(String(qty), 4, 'right') +
-        pad(formatMoney(price), 7, 'right') +
-        pad(formatMoney(amount), 7, 'right')
+        pad(truncate(name, 22), 22, 'left') +
+        pad(String(qty), 5, 'right') +
+        pad(formatMoney(price), 10, 'right') +
+        pad(formatMoney(amount), 11, 'right')
     );
 }
 
@@ -332,38 +337,36 @@ app.post('/print', requirePairingKey, async (req, res) => {
                         .style('b')
                         .size(1, 1)
                         .encode('utf8')
-                        .text(truncate(companyName, 28))
+                        .text(truncate(companyName, 24))
                         .style('NORMAL')
                         .size(0, 0);
 
-                    if (companyTagline) printer.text(truncate(companyTagline, 32));
-                    if (companyAddress) printer.text(truncate(companyAddress, 32));
-                    if (companyLandmark) printer.text(truncate(companyLandmark, 32));
-                    if (companyPhone) printer.text(truncate(companyPhone, 32));
+                    if (companyTagline) printer.text(truncate(companyTagline, LINE_WIDTH));
+                    if (companyAddress) printer.text(truncate(companyAddress, LINE_WIDTH));
+                    if (companyLandmark) printer.text(truncate(companyLandmark, LINE_WIDTH));
+                    if (companyPhone) printer.text(truncate(companyPhone, LINE_WIDTH));
+
+                    /** Label left / value right — same right edge as Amount / Items / TOTAL. */
+                    const metaRow = (label, value) => {
+                        const left = 12;
+                        const right = LINE_WIDTH - left;
+                        return (
+                            pad(truncate(label, left), left, 'left') +
+                            pad(truncate(String(value ?? ''), right), right, 'right')
+                        );
+                    };
 
                     printer
                         .text(DIVIDER)
                         .align('lt')
-                        .tableCustom([
-                            { text: 'Receipt', align: 'LEFT', width: 0.35 },
-                            { text: String(invoice_number), align: 'RIGHT', width: 0.65 },
-                        ])
-                        .tableCustom([
-                            { text: 'Date', align: 'LEFT', width: 0.35 },
-                            { text: formatDateTime(sale_date), align: 'RIGHT', width: 0.65 },
-                        ]);
+                        .text(metaRow('Receipt', invoice_number))
+                        .text(metaRow('Date', formatDateTime(sale_date)));
 
                     if (cashier) {
-                        printer.tableCustom([
-                            { text: 'Cashier', align: 'LEFT', width: 0.35 },
-                            { text: truncate(cashier, 20), align: 'RIGHT', width: 0.65 },
-                        ]);
+                        printer.text(metaRow('Cashier', cashier));
                     }
 
-                    printer.tableCustom([
-                        { text: 'Customer', align: 'LEFT', width: 0.35 },
-                        { text: truncate(customer, 20), align: 'RIGHT', width: 0.65 },
-                    ]);
+                    printer.text(metaRow('Customer', customer));
 
                     printer
                         .text(DIVIDER)
@@ -379,27 +382,36 @@ app.post('/print', requirePairingKey, async (req, res) => {
 
                     printer.text(DIVIDER);
 
+                    /**
+                     * Footer: label left; "GHS 12.00" as one block right-aligned under
+                     * the Items count / Amount column (same right edge).
+                     */
+                    const AMOUNT_COL = 11;
+                    const VALUE_COL = 21; // Price + Amount — room for "GHS 12.00"
+                    const LABEL_COL = LINE_WIDTH - VALUE_COL;
+                    const footerRow = (label, value) =>
+                        pad(truncate(label, LABEL_COL), LABEL_COL, 'left') +
+                        pad(String(value), VALUE_COL, 'right');
+
                     if (discount > 0) {
-                        printer.tableCustom([
-                            { text: 'Discount', align: 'LEFT', width: 0.55 },
-                            { text: `GHS ${formatMoney(discount)}`, align: 'RIGHT', width: 0.45 },
-                        ]);
+                        printer.text(footerRow('Discount', `GHS ${formatMoney(discount)}`));
                     }
 
+                    printer.text(
+                        pad('Items', LINE_WIDTH - AMOUNT_COL, 'left') +
+                            pad(String(itemCount), AMOUNT_COL, 'right')
+                    );
+
+                    // Double-height TOTAL; GHS stays with the figure, under the count.
                     printer
-                        .tableCustom([
-                            { text: 'Items', align: 'LEFT', width: 0.55 },
-                            { text: String(itemCount), align: 'RIGHT', width: 0.45 },
-                        ])
                         .style('b')
-                        .tableCustom([
-                            { text: 'TOTAL', align: 'LEFT', width: 0.55 },
-                            { text: `GHS ${formatMoney(total)}`, align: 'RIGHT', width: 0.45 },
-                        ])
+                        .size(0, 1)
+                        .text(footerRow('TOTAL', `GHS ${formatMoney(total)}`))
+                        .size(0, 0)
                         .style('NORMAL');
 
                     if (notes) {
-                        printer.text(DIVIDER).text(truncate(notes, 64));
+                        printer.text(DIVIDER).text(truncate(notes, LINE_WIDTH * 2));
                     }
 
                     printer

@@ -2,6 +2,8 @@
 
 On-prem USB thermal receipt agent. Runs on the checkout PC (not Railway/Vercel).
 
+**Layout target:** Epson TM-T20II (and similar) on **80mm** paper — Font A ≈ 48 characters/line. Body text uses normal width with a double-height TOTAL for readability.
+
 - Listens on `http://0.0.0.0:3001`
 - `GET /health` — agent status + USB probe; with an `X-Print-Key` header it also reports `key_valid`
 - `POST /pair` — prints the pairing code on the receipt printer (at most once every 30 seconds)
