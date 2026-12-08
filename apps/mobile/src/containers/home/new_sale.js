@@ -16,7 +16,7 @@ import VoiceAddToSaleModal from './VoiceAddToSaleModal';
 import { FlashList } from '@shopify/flash-list';
 import { launchCamera } from 'react-native-image-picker';
 import useTheme from '../../hooks/useTheme';
-import { sales as salesApi, warehouses as warehousesApi, customers as customersApi, payments as paymentsApi, platformSettings, normalizeList } from '../../services/api';
+import { sales as salesApi, warehouses as warehousesApi, customers as customersApi, payments as paymentsApi, posShifts as posShiftsApi, platformSettings, normalizeList } from '../../services/api';
 import { MOMO_NETWORK_OPTIONS, getMomoNetworkIcon, validateMomoNumberForProvider, isTelecelMomoProvider } from '../../utils/momoNetworks';
 import { hasPermission, hasFeature, getScreenPlanAccess, navigateToScreenOrUpgrade } from '../../utils/permissions';
 import { getPrintAgentPrintUrl, printAgentHeaders, readPrintAgentResponse } from '../../utils/printAgent';
@@ -32,8 +32,10 @@ import {
 import { normalizeWarehousePrinterType } from '../../utils/warehousePrinter';
 import {
     buildInvoiceNumberFromSettings,
+    DEFAULT_INVOICE_REGISTER_CODE,
     invoiceSeriesPrefix,
     nextInvoiceCounterAfterSale,
+    normalizeInvoiceRegisterCode,
 } from '../../utils/invoiceNumbering';
 import { POS_MOMO_STATUS_EVENT } from '../../utils/notificationNavigation';
 import TourAnchor from '../../features/tour/TourAnchor';
@@ -165,6 +167,22 @@ const NewSale = ({ navigation, route }) => {
         () => getBulkDiscountFromCompany(currentUser?.company),
         [currentUser?.company],
     );
+    const registerCode = useMemo(
+        () =>
+            normalizeInvoiceRegisterCode(appSettings.invoiceRegisterCode || DEFAULT_INVOICE_REGISTER_CODE) ||
+            DEFAULT_INVOICE_REGISTER_CODE,
+        [appSettings.invoiceRegisterCode],
+    );
+    const canViewShift = hasPermission(currentUser, ['pos_shifts.view']);
+    const canOpenShift = hasPermission(currentUser, ['pos_shifts.open']);
+    const canCloseShift = hasPermission(currentUser, ['pos_shifts.close']);
+    const [currentShift, setCurrentShift] = useState(null);
+    const [shiftLoading, setShiftLoading] = useState(false);
+    const [showOpenShiftModal, setShowOpenShiftModal] = useState(false);
+    const [showCloseShiftModal, setShowCloseShiftModal] = useState(false);
+    const [openingFloat, setOpeningFloat] = useState('');
+    const [countedCash, setCountedCash] = useState('');
+    const [shiftBusy, setShiftBusy] = useState(false);
     const [stores, setStores] = useState([]);
     const [selectedStore, setSelectedStore] = useState(null);
     const [showStores, setShowStores] = useState(false);
@@ -402,6 +420,92 @@ const NewSale = ({ navigation, route }) => {
         });
         return () => unsub && unsub();
     }, []);
+
+    const refreshCurrentShift = useCallback(async () => {
+        if (!canViewShift) {
+            setCurrentShift(null);
+            return;
+        }
+        const wh = selectedStoreRef.current?.id;
+        if (!wh) {
+            setCurrentShift(null);
+            return;
+        }
+        setShiftLoading(true);
+        try {
+            const shift = await posShiftsApi.current({ warehouse_id: wh, register_code: registerCode });
+            setCurrentShift(shift || null);
+        } catch (_) {
+            setCurrentShift(null);
+        } finally {
+            setShiftLoading(false);
+        }
+    }, [canViewShift, registerCode]);
+
+    useFocusEffect(
+        useCallback(() => {
+            refreshCurrentShift();
+        }, [refreshCurrentShift]),
+    );
+
+    useEffect(() => {
+        refreshCurrentShift();
+    }, [selectedStore?.id, registerCode, refreshCurrentShift]);
+
+    const handleOpenShift = async () => {
+        if (!canOpenShift) {
+            AppAlert.alert('No permission', 'You need permission to open a till shift.');
+            return;
+        }
+        if (!selectedStore?.id) {
+            AppAlert.alert('Select store', 'Choose a store before opening a shift.');
+            return;
+        }
+        const floatVal = Math.max(0, Number(String(openingFloat).replace(/,/g, '')) || 0);
+        setShiftBusy(true);
+        try {
+            const shift = await posShiftsApi.open({
+                warehouse_id: selectedStore.id,
+                register_code: registerCode,
+                opening_float: floatVal,
+            });
+            setCurrentShift(shift);
+            setShowOpenShiftModal(false);
+            setOpeningFloat('');
+            Toast.show({ type: 'success', text1: 'Shift opened', text2: `Register ${registerCode}` });
+        } catch (e) {
+            const msg = e?.response?.data?.message || e?.message || 'Could not open shift.';
+            AppAlert.alert('Open shift failed', msg);
+        } finally {
+            setShiftBusy(false);
+        }
+    };
+
+    const handleCloseShift = async () => {
+        if (!canCloseShift || !currentShift?.id) return;
+        const counted = Number(String(countedCash).replace(/,/g, ''));
+        if (!Number.isFinite(counted) || counted < 0) {
+            AppAlert.alert('Counted cash', 'Enter the cash counted in the drawer (zero or more).');
+            return;
+        }
+        setShiftBusy(true);
+        try {
+            const report = await posShiftsApi.close(currentShift.id, { closing_counted_cash: counted });
+            setShowCloseShiftModal(false);
+            setCountedCash('');
+            setCurrentShift(null);
+            const expected = report?.expected_cash;
+            const variance = report?.cash_variance;
+            AppAlert.alert(
+                'Shift closed',
+                `Expected cash: GH₵ ${Number(expected ?? 0).toFixed(2)}\nCounted: GH₵ ${counted.toFixed(2)}\nVariance: GH₵ ${Number(variance ?? 0).toFixed(2)}`,
+            );
+        } catch (e) {
+            AppAlert.alert('Close shift failed', e?.response?.data?.message || e?.message || 'Try again.');
+        } finally {
+            setShiftBusy(false);
+        }
+    };
 
     useEffect(() => {
         const pendingSale = route.params?.restorePendingSale;
@@ -1506,6 +1610,7 @@ const NewSale = ({ navigation, route }) => {
                 payment_status: balanceDueForSale <= 0.02 ? 1 : amountPaidForSale + storeCreditApplied <= 0.001 ? 0 : 2,
                 totalAmount: saleTotal,
                 invoice_number: invoiceNumber,
+                register_code: registerCode,
                 discount_amount: discountTotal,
                 notes: `${payNote}${
                     storeCreditApplied > 0.001 ? ` store credit ${storeCreditApplied.toFixed(2)}` : ''
@@ -1646,9 +1751,10 @@ const NewSale = ({ navigation, route }) => {
                         'Set the Print agent IP under More → Print agent (the PC running Shopynn Print). Your sale is complete.',
                     );
                 } else {
+                const createdSale = created?.data && typeof created.data === 'object' ? created.data : created;
                 const printPayload = {
                     id: Date.now(),
-                    total_amount: saleTotal,
+                    total_amount: Number(createdSale?.total_amount) || saleTotal,
                     discount_amount: discountTotal,
                     invoice_number: created?.invoice_number || created?.data?.invoice_number || invoiceNumber,
                     current_status: 1,
@@ -1666,6 +1772,11 @@ const NewSale = ({ navigation, route }) => {
                         ),
                         name: o.name || o.product_name || 'Item',
                     })),
+                    tax_amount: Number(createdSale?.tax_amount) || 0,
+                    vat_amount: Number(createdSale?.vat_amount) || 0,
+                    nhil_amount: Number(createdSale?.nhil_amount) || 0,
+                    getfund_amount: Number(createdSale?.getfund_amount) || 0,
+                    subtotal_excl_tax: Number(createdSale?.subtotal_excl_tax) || 0,
                     notes: `Paid with ${selectedPaymentOption?.method || 'cash'}${
                         selectedPaymentOption?.method === 'momo' && selectedPaymentOption?.momoNumber
                             ? ` ${selectedPaymentOption.momoNumber}`
@@ -1898,6 +2009,62 @@ const NewSale = ({ navigation, route }) => {
                     </View>
                 ) : null}
 
+                {canViewShift ? (
+                    <View
+                        style={{
+                            marginHorizontal: 16,
+                            marginBottom: 8,
+                            paddingVertical: 10,
+                            paddingHorizontal: 12,
+                            borderRadius: 10,
+                            backgroundColor: currentShift ? '#dcfce7' : colors.surfaceSecondary || colors.surface,
+                            borderWidth: 1,
+                            borderColor: currentShift ? '#86efac' : colors.border,
+                        }}
+                    >
+                        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                            <View style={{ flex: 1, paddingRight: 8 }}>
+                                <AppText
+                                    label={
+                                        shiftLoading
+                                            ? 'Checking shift…'
+                                            : currentShift
+                                              ? `Shift open · Register ${registerCode}`
+                                              : `No shift open · Register ${registerCode}`
+                                    }
+                                    fontSize={12}
+                                    color={currentShift ? '#166534' : colors.textSecondary}
+                                />
+                                {currentShift?.opening_float != null ? (
+                                    <AppText
+                                        label={`Opening float GH₵ ${Number(currentShift.opening_float).toFixed(2)}`}
+                                        fontSize={11}
+                                        color={colors.textTertiary}
+                                        style={{ marginTop: 2 }}
+                                    />
+                                ) : null}
+                            </View>
+                            {currentShift ? (
+                                canCloseShift ? (
+                                    <TouchableOpacity
+                                        onPress={() => setShowCloseShiftModal(true)}
+                                        style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: '#fef2f2' }}
+                                    >
+                                        <AppText label="Close" fontSize={12} color="#b91c1c" variant={1} />
+                                    </TouchableOpacity>
+                                ) : null
+                            ) : canOpenShift ? (
+                                <TouchableOpacity
+                                    onPress={() => setShowOpenShiftModal(true)}
+                                    style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: config.THEME_COLOR }}
+                                >
+                                    <AppText label="Open shift" fontSize={12} color="#fff" variant={1} />
+                                </TouchableOpacity>
+                            ) : null}
+                        </View>
+                    </View>
+                ) : null}
+
                 <View style={styles.section}>
                     {canMultiStores ? (
                         <TouchableOpacity
@@ -2014,7 +2181,16 @@ const NewSale = ({ navigation, route }) => {
                                     </TouchableOpacity>
                                     <View style={{ flex: 1 }}>
                                         <AppText label={item.name} variant={2} numberOfLines={2} color={colors.text} />
-                                        <AppText label={`GH₵ ${resolveSaleUnitPrice(item.order_quantity, item.unit_price, item.alt_price, bulkDiscount)} each`} fontSize={12} color={colors.textTertiary} style={{ marginTop: 2 }} />
+                                        <AppText
+                                            label={`GH₵ ${resolveSaleUnitPrice(item.order_quantity, item.unit_price, item.alt_price, bulkDiscount)}${
+                                                item.allows_fractional_qty
+                                                    ? ` / ${item.measurement_unit || item.unit || 'unit'}`
+                                                    : ' each'
+                                            }`}
+                                            fontSize={12}
+                                            color={colors.textTertiary}
+                                            style={{ marginTop: 2 }}
+                                        />
                                     </View>
                                 </TouchableOpacity>
                                 <View style={styles.orderRowRight}>
@@ -2274,20 +2450,33 @@ const NewSale = ({ navigation, route }) => {
                         {selectedProduct && (
                             <>
                                 <AppText label={selectedProduct.name} variant={1} fontSize={16} style={{ marginBottom: 8 }} color={colors.text} />
-                                <AppText label={`GH₵ ${resolveSaleUnitPrice(quantity || selectedProduct.order_quantity || 1, selectedProduct.unit_price, selectedProduct.alt_price, bulkDiscount)} each`} fontSize={13} color={colors.textSecondary} style={{ marginBottom: 12 }} />
+                                <AppText
+                                    label={`GH₵ ${resolveSaleUnitPrice(quantity || selectedProduct.order_quantity || 1, selectedProduct.unit_price, selectedProduct.alt_price, bulkDiscount)}${
+                                        selectedProduct.allows_fractional_qty
+                                            ? ` / ${selectedProduct.measurement_unit || selectedProduct.unit || 'unit'}`
+                                            : ' each'
+                                    }`}
+                                    fontSize={13}
+                                    color={colors.textSecondary}
+                                    style={{ marginBottom: 12 }}
+                                />
                                 <TextInput
                                     value={quantity}
-                                    placeholder="Quantity"
-                                    keyboardType="number-pad"
+                                    placeholder={
+                                        selectedProduct.allows_fractional_qty
+                                            ? `Quantity (${selectedProduct.measurement_unit || selectedProduct.unit || 'unit'})`
+                                            : 'Quantity'
+                                    }
+                                    keyboardType={selectedProduct.allows_fractional_qty ? 'decimal-pad' : 'number-pad'}
                                     onChangeText={setQuantity}
                                     placeholderTextColor={colors.placeholder}
                                     style={[styles.quantityInput, { borderColor: colors.inputBorder, color: colors.text }]}
                                 />
                                 <TouchableOpacity
                                     activeOpacity={0.8}
-                                    disabled={!quantity || Number(quantity) < 1}
+                                    disabled={!quantity || Number(quantity) <= 0}
                                     onPress={handleAddProduct}
-                                    style={[styles.addQtyBtn, (!quantity || Number(quantity) < 1) && [styles.addQtyBtnDisabled, { backgroundColor: colors.surfaceTertiary }]]}>
+                                    style={[styles.addQtyBtn, (!quantity || Number(quantity) <= 0) && [styles.addQtyBtnDisabled, { backgroundColor: colors.surfaceTertiary }]]}>
                                     <AppText label={orders.find((o) => o.id === selectedProduct.id || o.name === selectedProduct.name) ? "Set quantity" : "Add to sale"} color={colors.textInverse} variant={1} />
                                 </TouchableOpacity>
                             </>
@@ -3152,6 +3341,75 @@ const NewSale = ({ navigation, route }) => {
                     </ScrollView>
                 </AppModal>
 
+                <AppModal
+                    visible={showOpenShiftModal}
+                    handleClose={() => !shiftBusy && setShowOpenShiftModal(false)}
+                    onRequestClose={() => !shiftBusy && setShowOpenShiftModal(false)}
+                    title="Open shift"
+                >
+                    <View style={styles.modalContent}>
+                    <AppText
+                        label={`Store: ${selectedStore?.name || '—'} · Register ${registerCode}`}
+                        fontSize={13}
+                        color={colors.textSecondary}
+                        style={{ marginBottom: 12 }}
+                    />
+                    <AppText label="Opening float (cash in drawer)" fontSize={12} color={colors.textSecondary} style={{ marginBottom: 8 }} />
+                    <TextInput
+                        value={openingFloat}
+                        onChangeText={setOpeningFloat}
+                        keyboardType="decimal-pad"
+                        placeholder="0.00"
+                        placeholderTextColor={colors.placeholder}
+                        style={[styles.quantityInput, { borderColor: colors.border, color: colors.text, backgroundColor: colors.inputBackground || colors.background }]}
+                    />
+                    <TouchableOpacity
+                        activeOpacity={0.85}
+                        disabled={shiftBusy}
+                        onPress={handleOpenShift}
+                        style={[styles.addQtyBtn, shiftBusy && { opacity: 0.6 }]}
+                    >
+                        {shiftBusy ? (
+                            <ActivityIndicator color="#fff" />
+                        ) : (
+                            <AppText label="Open shift" variant={1} color="#fff" />
+                        )}
+                    </TouchableOpacity>
+                    </View>
+                </AppModal>
+
+                <AppModal
+                    visible={showCloseShiftModal}
+                    handleClose={() => !shiftBusy && setShowCloseShiftModal(false)}
+                    onRequestClose={() => !shiftBusy && setShowCloseShiftModal(false)}
+                    title="Close shift"
+                >
+                    <View style={styles.modalContent}>
+                    <AppText label="Count cash in the drawer and enter the total." fontSize={13} color={colors.textSecondary} style={{ marginBottom: 12 }} />
+                    <AppText label="Counted cash (GH₵)" fontSize={12} color={colors.textSecondary} style={{ marginBottom: 8 }} />
+                    <TextInput
+                        value={countedCash}
+                        onChangeText={setCountedCash}
+                        keyboardType="decimal-pad"
+                        placeholder="0.00"
+                        placeholderTextColor={colors.placeholder}
+                        style={[styles.quantityInput, { borderColor: colors.border, color: colors.text, backgroundColor: colors.inputBackground || colors.background }]}
+                    />
+                    <TouchableOpacity
+                        activeOpacity={0.85}
+                        disabled={shiftBusy}
+                        onPress={handleCloseShift}
+                        style={[styles.addQtyBtn, shiftBusy && { opacity: 0.6 }]}
+                    >
+                        {shiftBusy ? (
+                            <ActivityIndicator color="#fff" />
+                        ) : (
+                            <AppText label="Close shift" variant={1} color="#fff" />
+                        )}
+                    </TouchableOpacity>
+                    </View>
+                </AppModal>
+
                 <InvoiceShareSheet
                     visible={showInvoiceShare}
                     sale={completedSaleForInvoice}
@@ -3212,7 +3470,17 @@ const styles = StyleSheet.create({
     modalSearch: { height: 48, borderWidth: 1, borderRadius: 10, paddingHorizontal: 14, fontFamily: 'FiraSans-Regular', fontSize: 15 },
     modalListWrap: { height: Math.min(height * 0.45, 320), marginTop: 10 },
     modalRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, paddingHorizontal: 4, borderBottomWidth: 1 },
-    quantityInput: { height: 50, borderWidth: 1, borderRadius: 10, paddingHorizontal: 14, fontFamily: 'FiraSans-Regular', fontSize: 16, marginBottom: 14 },
+    quantityInput: {
+        height: 50,
+        borderWidth: 1,
+        borderRadius: 10,
+        paddingLeft: 14,
+        paddingRight: 14,
+        paddingVertical: 12,
+        fontFamily: 'FiraSans-Regular',
+        fontSize: 16,
+        marginBottom: 14,
+    },
     addQtyBtn: { height: 50, backgroundColor: config.THEME_COLOR, borderRadius: 99, justifyContent: 'center', alignItems: 'center', marginBottom: 40 },
     addQtyBtnDisabled: {},
     menuModalContent: { padding: 14, borderTopLeftRadius: 20, borderTopRightRadius: 20 },

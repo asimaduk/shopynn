@@ -27,7 +27,12 @@ import { useGetProductBySlugQuery } from '../../../ECommerceApi';
 import ProductModel from '../../models/ProductModel';
 
 const schema = z.object({
-	name: z.string().nonempty('You must enter a product name').min(5, 'The product name must be at least 5 characters')
+	name: z.string().nonempty('You must enter a product name').min(5, 'The product name must be at least 5 characters'),
+	slug: z
+		.string()
+		.trim()
+		.nonempty('URL slug is required')
+		.regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Use lowercase letters, numbers, and hyphens only')
 });
 
 function Product() {
@@ -126,7 +131,10 @@ function Product() {
 		);
 	}
 
-	if (_.isEmpty(form) || (product && routeParams.slug !== product.slug && routeParams.slug !== 'new')) {
+	const slugMatchesProduct =
+		!product || routeParams.slug === 'new' || routeParams.slug === product.slug;
+
+	if (_.isEmpty(form) || !slugMatchesProduct) {
 		return <FuseLoading />;
 	}
 

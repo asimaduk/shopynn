@@ -40,7 +40,8 @@ import ContactsApi from '../../users/customers/ContactsApi';
 import ECommerceApi, { EcommerceProduct, useGetECommerceProductsWithPaginationQuery } from '../../inventory/ECommerceApi';
 import { useGetWarehousesQuery } from '../../setups/stores/WarehouseApi';
 import { normalizeWarehousePrinterType } from '../../setups/stores/models/WarehouseModel';
-import { allocateNextInvoiceNumber } from '@/utils/invoiceNumbering';
+import { allocateNextInvoiceNumber, loadInvoiceNumberingConfig } from '@/utils/invoiceNumbering';
+import PosShiftBar from './PosShiftBar';
 
 import { store } from 'src/store/store';
 
@@ -119,6 +120,21 @@ function getPosProductMinStock(prod: EcommerceProduct, warehouseId: string | num
 	}
 	const m = Number((prod as any)?.minimum_stock_level);
 	return Number.isFinite(m) && m > 0 ? m : null;
+}
+
+function productAllowsFractional(prod: { allows_fractional_qty?: unknown } | null | undefined): boolean {
+	return prod?.allows_fractional_qty === true || prod?.allows_fractional_qty === 'true';
+}
+
+function productQtyStep(prod: { qty_step?: unknown; allows_fractional_qty?: unknown } | null | undefined): number {
+	const step = Number(prod?.qty_step);
+	if (Number.isFinite(step) && step > 0) return step;
+	return productAllowsFractional(prod) ? 0.1 : 1;
+}
+
+function productUnitLabel(prod: { measurement_unit?: unknown; unit?: unknown } | null | undefined): string {
+	const u = String(prod?.measurement_unit || prod?.unit || '').trim();
+	return u || 'unit';
 }
 
 /**
@@ -469,9 +485,12 @@ function NewSale() {
         const availableQtyRaw = storeQtyMatch?.quantity_available;
         const availableQty = Number(availableQtyRaw);
 
+        const qtyStep = productQtyStep(prod as any);
+        const minQty = Number((prod as any)?.min_order_qty) || qtyStep;
+
         // If store-level quantities exist, enforce them. Otherwise, fall back to general inventory.
         if (storesQuantities.length > 0) {
-            if (!storeQtyMatch || !Number.isFinite(availableQty) || availableQty < 1) {
+            if (!storeQtyMatch || !Number.isFinite(availableQty) || availableQty < minQty - 1e-9) {
                 showStockNotice(
                     `${warehouse?.name || 'Selected store'} is out of stock for ${prod.name || 'this item'}.`
                 );
@@ -479,7 +498,7 @@ function NewSale() {
             }
         } else {
             const inv = Number((prod as any)?.inventory ?? 0);
-            if (!Number.isFinite(inv) || inv < 1) {
+            if (!Number.isFinite(inv) || inv < minQty - 1e-9) {
                 showStockNotice(`${prod.name || 'This item'} is totally out of stock.`);
                 return;
             }
@@ -491,7 +510,7 @@ function NewSale() {
             const x = currentOrder?.map(o=> o);
             x.unshift({
                 ...prod,
-                order_quantity: 1,
+                order_quantity: minQty,
                 // Keep a per-store available quantity for safer increment checks.
                 quantity_available:
                     storesQuantities.length > 0 ? availableQty : Number((prod as any)?.inventory ?? 0)
@@ -500,8 +519,8 @@ function NewSale() {
             return;
         }
 
-        const nextQty = (Number(y.order_quantity) || 0) + 1;
-        if (nextQty > Number(y.quantity_available)) {
+        const nextQty = Math.round(((Number(y.order_quantity) || 0) + qtyStep) * 1000) / 1000;
+        if (nextQty > Number(y.quantity_available) + 1e-9) {
             showStockNotice(
                 `Not enough stock for ${y.name || 'this item'}. Available: ${formatQty(y.quantity_available)}.`
             );
@@ -669,11 +688,13 @@ function NewSale() {
         const isMomoPay = payKind === 'momo' || payKind === 'mobile_money';
         const isCardPay = payKind === 'card';
         const paymentTypeCode = isCardPay ? 3 : isMomoPay ? 2 : 1;
+        const registerCode = loadInvoiceNumberingConfig().registerCode;
         const payload = {
             id,
             total_amount: orderTotal,
             discount_amount: orderDiscount,
             invoice_number: allocateNextInvoiceNumber(),
+            register_code: registerCode,
             current_status:1,
             customer_id: selectedCustomer?.id ?? walkInCustomer?.id ?? null,
             customer: selectedCustomer?.name || customer || walkInCustomer?.name || 'Walk-in',
@@ -922,6 +943,14 @@ function NewSale() {
 					sx={{ bgcolor: 'background.paper' }}
 					data-tour="sales-product-search"
 				>
+					<PosShiftBar
+						warehouseId={resolvedWarehouseId != null ? String(resolvedWarehouseId) : null}
+						warehouseName={
+							warehouseRecordForPrinting?.name ||
+							warehouse?.name ||
+							(user as { warehouse?: { name?: string } })?.warehouse?.name
+						}
+					/>
                     <div className='flex w-full pb-2 flex-col sm:flex-row items-stretch sm:items-center gap-3 justify-between'>
                         <Autocomplete
                             className="min-w-0 flex-1"
@@ -1450,13 +1479,20 @@ function NewSale() {
                                             {product.name}
                                         </Typography>
                                         <Typography variant="caption" color="text.secondary">
-                                            x{product.order_quantity} (GHS{' '}
+                                            x{product.order_quantity}
+                                            {productAllowsFractional(product as any)
+                                                ? ` ${productUnitLabel(product as any)}`
+                                                : ''}{' '}
+                                            (GHS{' '}
                                             {resolveSaleUnitPrice(
                                                 product.order_quantity,
                                                 product.unit_price,
                                                 product.alt_price,
                                                 bulkDiscount
                                             )}
+                                            {productAllowsFractional(product as any)
+                                                ? ` / ${productUnitLabel(product as any)}`
+                                                : ''}
                                             )
                                         </Typography>
                                         <div className='flex flex-1 justify-between items-center gap-2 mt-1'>
@@ -1477,16 +1513,29 @@ function NewSale() {
                                                 value={product.order_quantity}
                                                 inputProps={{
                                                     min: 0,
+                                                    step: productQtyStep(product as any),
                                                     'aria-label': `Quantity for ${product.name}`
                                                 }}
                                                 onChange={(e) => {
                                                     const val = e.target.value;
-                                                    if (val.length >= 9) return;
-                                                    if (val === '' || !/^\d+$/.test(val)) {
+                                                    if (val.length >= 12) return;
+                                                    const fractional = productAllowsFractional(product as any);
+                                                    const qtyPattern = fractional ? /^\d*\.?\d*$/ : /^\d+$/;
+                                                    if (val === '' || !qtyPattern.test(val)) {
                                                         setCurrentOrder(
                                                             currentOrder.map((p) =>
                                                                 p.id == product.id
                                                                     ? { ...p, order_quantity: '' }
+                                                                    : p
+                                                            )
+                                                        );
+                                                        return;
+                                                    }
+                                                    if (val === '.' || val.endsWith('.')) {
+                                                        setCurrentOrder(
+                                                            currentOrder.map((p) =>
+                                                                p.id == product.id
+                                                                    ? { ...p, order_quantity: val as any }
                                                                     : p
                                                             )
                                                         );
@@ -1506,7 +1555,7 @@ function NewSale() {
                                                         )
                                                     );
                                                 }}
-                                                sx={{ width: 72 }}
+                                                sx={{ width: 88 }}
                                             />
                                         </div>
                                     </div>

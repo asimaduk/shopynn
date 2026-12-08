@@ -1,4 +1,4 @@
-import { useEffect, useMemo, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { useParams } from 'next/navigation';
 import TextField from '@mui/material/TextField';
 import Paper from '@mui/material/Paper';
@@ -10,9 +10,13 @@ import Switch from '@mui/material/Switch';
 import { alpha } from '@mui/material/styles';
 import { Controller, useFormContext, useWatch } from 'react-hook-form';
 import FuseSvgIcon from '@fuse/core/FuseSvgIcon';
-import { useGetProductCategoriesQuery } from '../../../../ECommerceApi';
+import {
+	useGetECommerceProductsWithPaginationQuery,
+	useGetProductCategoriesQuery
+} from '../../../../ECommerceApi';
 import { useGetWarehousesQuery } from '../../../../../setups/stores/WarehouseApi';
 import useUser from '@auth/useUser';
+import { createProductSlug } from '@/utils/productSlug';
 
 type SectionCardProps = {
 	title: string;
@@ -73,6 +77,26 @@ function BasicInfoTab() {
 	const methods = useFormContext();
 	const { control, formState, setValue, getValues } = methods;
 	const { errors } = formState;
+	const currentProductId = useWatch({ control, name: 'id' }) as string | undefined;
+	const watchedName = useWatch({ control, name: 'name' }) as string | undefined;
+	const slugTouchedRef = useRef(!isNew);
+
+	useEffect(() => {
+		slugTouchedRef.current = !isNew;
+	}, [isNew, currentProductId]);
+	const { data: catalogProducts } = useGetECommerceProductsWithPaginationQuery(
+		{ pageType: 'inventory' },
+		{ refetchOnMountOrArgChange: true }
+	);
+	const parentProductOptions = useMemo(() => {
+		const list = Array.isArray(catalogProducts) ? catalogProducts : [];
+		return list
+			.filter((p) => p?.id != null && String(p.id) !== String(currentProductId || ''))
+			.map((p) => ({
+				id: String(p.id),
+				label: `${p.name}${p.sku ? ` (${p.sku})` : ''}`
+			}));
+	}, [catalogProducts, currentProductId]);
 	const productType = useWatch({ control, name: 'product_type' });
 	const allowsFractional = useWatch({ control, name: 'allows_fractional_qty' });
 	const warehouseQuantities = useWatch({ control, name: 'warehouse_quantities' }) as
@@ -204,6 +228,47 @@ function BasicInfoTab() {
 								sx={textFieldSx}
 								error={!!errors.name}
 								helperText={errors?.name?.message as string}
+								onChange={(e) => {
+									field.onChange(e);
+									if (isNew && !slugTouchedRef.current) {
+										setValue('slug', createProductSlug(e.target.value), {
+											shouldDirty: true,
+											shouldValidate: true
+										});
+									}
+								}}
+							/>
+						)}
+					/>
+
+					<Controller
+						name="slug"
+						control={control}
+						render={({ field }) => (
+							<TextField
+								{...field}
+								value={field.value ?? ''}
+								required
+								label="URL slug"
+								id="slug"
+								variant="outlined"
+								fullWidth
+								sx={textFieldSx}
+								error={!!errors.slug}
+								helperText={
+									(errors?.slug?.message as string) ||
+									'Used in product links. Lowercase letters, numbers, and hyphens.'
+								}
+								onChange={(e) => {
+									slugTouchedRef.current = true;
+									field.onChange(createProductSlug(e.target.value));
+								}}
+								onBlur={(e) => {
+									slugTouchedRef.current = true;
+									const next = createProductSlug(e.target.value || watchedName || '');
+									field.onChange(next);
+									field.onBlur();
+								}}
 							/>
 						)}
 					/>
@@ -340,6 +405,65 @@ function BasicInfoTab() {
 								sx={textFieldSx}
 								error={!!errors._tags}
 								helperText={errors?._tags?.message as string}
+							/>
+						)}
+					/>
+
+					<Controller
+						name="variant_label"
+						control={control}
+						render={({ field }) => (
+							<TextField
+								{...field}
+								value={field.value ?? ''}
+								label="Variant label"
+								placeholder="e.g. Large / Red"
+								variant="outlined"
+								fullWidth
+								sx={textFieldSx}
+							/>
+						)}
+					/>
+
+					<Controller
+						name="parent_product_id"
+						control={control}
+						render={({ field }) => {
+							const value =
+								parentProductOptions.find((o) => o.id === String(field.value || '')) || null;
+							return (
+								<Autocomplete
+									options={parentProductOptions}
+									value={value}
+									onChange={(_e, opt) => field.onChange(opt?.id || null)}
+									getOptionLabel={(o) => o.label}
+									isOptionEqualToValue={(a, b) => a.id === b.id}
+									renderInput={(params) => (
+										<TextField
+											{...params}
+											label="Parent product (optional)"
+											placeholder="For variants"
+											variant="outlined"
+											sx={textFieldSx}
+										/>
+									)}
+								/>
+							);
+						}}
+					/>
+
+					<Controller
+						name="is_taxable"
+						control={control}
+						render={({ field }) => (
+							<FormControlLabel
+								control={
+									<Switch
+										checked={field.value !== false}
+										onChange={(e) => field.onChange(e.target.checked)}
+									/>
+								}
+								label="Taxable on sales"
 							/>
 						)}
 					/>

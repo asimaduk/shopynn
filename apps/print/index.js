@@ -397,6 +397,21 @@ app.post('/print', requirePairingKey, async (req, res) => {
                         printer.text(footerRow('Discount', `GHS ${formatMoney(discount)}`));
                     }
 
+                    const taxAmount = Number(body.tax_amount) || 0;
+                    if (taxAmount > 0) {
+                        const subExcl = body.subtotal_excl_tax;
+                        if (subExcl != null && Number.isFinite(Number(subExcl))) {
+                            printer.text(footerRow('Excl. tax', `GHS ${formatMoney(subExcl)}`));
+                        }
+                        const nhil = Number(body.nhil_amount) || 0;
+                        const getfund = Number(body.getfund_amount) || 0;
+                        const vat = Number(body.vat_amount) || 0;
+                        if (nhil > 0) printer.text(footerRow('NHIL', `GHS ${formatMoney(nhil)}`));
+                        if (getfund > 0) printer.text(footerRow('GETFund', `GHS ${formatMoney(getfund)}`));
+                        if (vat > 0) printer.text(footerRow('VAT', `GHS ${formatMoney(vat)}`));
+                        printer.text(footerRow('Tax', `GHS ${formatMoney(taxAmount)}`));
+                    }
+
                     printer.text(
                         pad('Items', LINE_WIDTH - AMOUNT_COL, 'left') +
                             pad(String(itemCount), AMOUNT_COL, 'right')

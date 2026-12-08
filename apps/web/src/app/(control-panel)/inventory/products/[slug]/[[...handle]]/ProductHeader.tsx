@@ -33,6 +33,7 @@ import ProductBulkImportDialog from './ProductBulkImportDialog';
 import useUser from '@auth/useUser';
 import { canManageCustomerSignupCodes } from '@auth/permissions';
 import { useGetWarehousesQuery } from '../../../../setups/stores/WarehouseApi';
+import { createProductSlug } from '@/utils/productSlug';
 
 const MARKETING_SITE_URL = (
 	process.env.NEXT_PUBLIC_MARKETING_SITE_URL || 'https://shopynn.app'
@@ -93,9 +94,9 @@ function ProductHeader({ product }: ProductHeaderProps) {
 	const warehousesWithCode = (warehouses || []).filter((w) => String(w.reference_code || '').trim());
 
 	const openShareForCode = (code: string) => {
-		const key = String(product?.slug || product?.id || '').trim();
+		const key = String(product?.slug || '').trim();
 		if (!key) {
-			toast.error('Save the product before sharing a link.');
+			toast.error('Save the product with a URL slug before sharing a link.');
 			return;
 		}
 		const url = storefrontProductUrl(code, key);
@@ -105,9 +106,9 @@ function ProductHeader({ product }: ProductHeaderProps) {
 	};
 
 	const shareWhatsAppProductLink = () => {
-		const key = String(product?.slug || product?.id || '').trim();
+		const key = String(product?.slug || '').trim();
 		if (!key) {
-			toast.error('Save the product before sharing a link.');
+			toast.error('Save the product with a URL slug before sharing a link.');
 			return;
 		}
 		if (!warehousesWithCode.length) {
@@ -253,13 +254,6 @@ export function ProductFormFooter({ updateProcessing, product }: ProductFormFoot
 	const { isValid, dirtyFields } = formState;
 	const navigate = useNavigate();
 
-	function createSlug(slg: string) {
-		if (!slg) return '';
-		let rtn = `${slg}`.toLowerCase();
-		rtn = rtn.split(' ').join('-');
-		return rtn;
-	}
-
 	function base64toBlob(base64Data: string, contentType = '', sliceSize = 512) {
 		const byteCharacters = atob(base64Data);
 		const byteArrays = [];
@@ -344,7 +338,12 @@ export function ProductFormFooter({ updateProcessing, product }: ProductFormFoot
 			delete payload.images;
 		}
 
-		payload.slug = createSlug(payload.name);
+		payload.slug = createProductSlug(payload.slug || payload.name);
+		if (!payload.slug) {
+			toast.error('URL slug is required.');
+			updateProcessing(false);
+			return;
+		}
 
 		saveProduct(payload)
 			.then((res) => {
@@ -391,7 +390,11 @@ export function ProductFormFooter({ updateProcessing, product }: ProductFormFoot
 		if (newProduct._tags) {
 			newProduct.tags = newProduct._tags?.split(',').map((t) => t.trim());
 		}
-		newProduct.slug = createSlug(newProduct.name);
+		newProduct.slug = createProductSlug(newProduct.slug || newProduct.name);
+		if (!newProduct.slug) {
+			toast.error('URL slug is required.');
+			return;
+		}
 
 		const qtyRows = (Array.isArray(newProduct.warehouse_quantities) ? newProduct.warehouse_quantities : [])
 			.filter((row) => row?.warehouse_id)

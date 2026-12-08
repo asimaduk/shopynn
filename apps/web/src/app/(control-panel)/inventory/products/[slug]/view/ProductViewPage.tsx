@@ -215,7 +215,7 @@ function ProductViewPage() {
 	const isLowStock = reorderLevel > 0 && totalQty <= reorderLevel;
 
 	const transactionsTo = product
-		? `/inventory/transactions?product=${encodeURIComponent(product.slug)}&product_id=${encodeURIComponent(product.id)}&name=${encodeURIComponent(product.name)}`
+		? `/inventory/transactions?product=${encodeURIComponent(product.slug)}&name=${encodeURIComponent(product.name)}`
 		: '/inventory/transactions';
 
 	if (!slug) {
@@ -309,7 +309,7 @@ function ProductViewPage() {
 						) : null}
 						<Button
 							component={Link}
-							to={`/inventory/products/${slug}`}
+							to={`/inventory/products/${product.slug || slug}`}
 							variant="contained"
 							color="secondary"
 							startIcon={<FuseSvgIcon size={18}>heroicons-outline:pencil-square</FuseSvgIcon>}

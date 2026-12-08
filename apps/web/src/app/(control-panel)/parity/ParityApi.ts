@@ -10,6 +10,12 @@ const ParityApi = api.injectEndpoints({
 		}),
 		runDataExport: build.query<any, void>({
 			query: () => ({ url: '/api/products/export' })
+		}),
+		getDataBackup: build.query<
+			{ manifest?: Record<string, unknown>; files: { filename: string; content: string }[] },
+			void
+		>({
+			query: () => ({ url: '/api/data-export/backup' })
 		})
 	}),
 	overrideExisting: false
@@ -18,7 +24,8 @@ const ParityApi = api.injectEndpoints({
 export const {
 	useGetReceiptSettingsQuery,
 	useUpdateReceiptSettingsMutation,
-	useLazyRunDataExportQuery
+	useLazyRunDataExportQuery,
+	useLazyGetDataBackupQuery
 } = ParityApi;
 
 export default ParityApi;

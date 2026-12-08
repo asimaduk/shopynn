@@ -153,6 +153,15 @@ const navigationConfig: FuseNavItemType[] = [
 				requiredPermissions: ['purchases.view'],
 				requiredFeatures: ['purchases.view']
 			},
+			{
+				id: 'trading.purchase-orders',
+				title: 'Purchase orders',
+				type: 'item',
+				icon: 'heroicons-outline:clipboard-document-list',
+				url: '/trading/purchase-orders',
+				requiredPermissions: ['purchase_orders.view'],
+				requiredFeatures: ['purchase_orders.view']
+			},
 			// —— Online store ——
 			{
 				id: 'trading.store-orders',
@@ -388,6 +397,14 @@ const navigationConfig: FuseNavItemType[] = [
 				icon: 'heroicons-outline:document-text',
 				url: '/apps/settings/receipt-settings',
 				requiredPermissions: ['receipt_settings.view', 'settings.view']
+			},
+			{
+				id: 'setups.taxSettings',
+				title: 'Tax settings',
+				type: 'item',
+				icon: 'heroicons-outline:receipt-percent',
+				url: '/apps/settings/tax-settings',
+				requiredPermissions: ['settings.view', 'receipt_settings.view']
 			},
 			{
 				id: 'setups.dataExport',

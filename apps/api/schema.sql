@@ -119,7 +119,7 @@ create table products (
     id varchar(40) primary key,
     product_categorization integer,
     name varchar(200),
-    slug varchar(255),
+    slug varchar(255) NOT NULL,
     sku varchar(100) unique,
     unit_price decimal(10,2),
     alt_price decimal(10,2),

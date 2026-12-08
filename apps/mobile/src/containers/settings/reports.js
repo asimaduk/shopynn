@@ -17,9 +17,7 @@ const REPORT_SECTIONS = [
         color: config.THEME_COLOR,
         reports: [
             { id: 'stock-summary', title: 'Stock summary', description: 'Current stock levels by product and category', icon: 'package' },
-            // { id: 'low-stock', title: 'Low stock / Reorder', description: 'Items below reorder point needing restock', icon: 'triangle-alert' },
-            // { id: 'slow-moving', title: 'Slow-moving / Dead stock', description: 'Items with little or no movement', icon: 'trending-down' },
-            // { id: 'expiry-batch', title: 'Expiry & batch', description: 'Items by expiry date or batch number', icon: 'calendar-clock' },
+            { id: 'slow-moving', title: 'Slow-moving / Dead stock', description: 'Items with little or no movement', icon: 'trending-down' },
         ],
     },
     {

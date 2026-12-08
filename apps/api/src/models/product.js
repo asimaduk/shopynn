@@ -4,9 +4,63 @@ import {
     createTransferService as createTransferCore,
 } from "./transfer.js";
 import { deleteS3Objects, keyHasPrefix, tenantImagePrefix } from "../util/s3Delete.js";
-import { normalizeProductRow, toNum } from "../util/productNormalize.js";
+import { normalizeProductRow, slugifyProduct, toNum } from "../util/productNormalize.js";
 import { defaultMinimumStockLevel } from "../util/reorderLevel.js";
 import { normalizeReferenceCode } from "../constants/referenceCode.js";
+
+const slugConflictError = () => {
+    const err = new Error("Another product in your shop already uses this URL slug. Choose a different slug.");
+    err.status = 409;
+    return err;
+};
+
+const slugRequiredError = () => {
+    const err = new Error("A URL slug is required. Use letters, numbers, and hyphens (e.g. voltic-water-1-5l).");
+    err.status = 400;
+    return err;
+};
+
+/**
+ * Resolve a required, unique product slug for create/update.
+ * When `explicit` is false and the base slug is taken, append a short unique suffix.
+ */
+async function resolveUniqueProductSlug({
+    tenantId,
+    slug,
+    name,
+    excludeId = null,
+    explicit = false,
+}) {
+    let base = slugifyProduct(slug);
+    const fromExplicit = Boolean(base);
+    if (!base) base = slugifyProduct(name);
+    if (!base) throw slugRequiredError();
+
+    const taken = async (candidate) => {
+        const params = [tenantId, candidate];
+        let sql = `SELECT id FROM products WHERE tenant_id = $1 AND lower(slug) = lower($2)`;
+        if (excludeId) {
+            params.push(excludeId);
+            sql += ` AND id <> $3`;
+        }
+        sql += ` LIMIT 1`;
+        const { rows } = await pool.query(sql, params);
+        return Boolean(rows[0]);
+    };
+
+    if (!(await taken(base))) return base;
+
+    // Explicit user-provided slug must not be silently rewritten.
+    if (explicit || fromExplicit) throw slugConflictError();
+
+    for (let i = 2; i <= 50; i += 1) {
+        const candidate = slugifyProduct(`${base}-${i}`);
+        if (candidate && !(await taken(candidate))) return candidate;
+    }
+    const fallback = slugifyProduct(`${base}-${uuidv4().slice(0, 8)}`);
+    if (!fallback || (await taken(fallback))) throw slugConflictError();
+    return fallback;
+}
 
 export const getAllProductsCountService = async (user) => {
     const result = await pool.query(`SELECT COUNT(id) FROM products WHERE tenant_id = $1`, [user.tenant_id]);
@@ -171,7 +225,20 @@ export const getAllProductsService = async (user, queryParams) => {
         filters += ` AND inv.warehouse_id = $${params.length}`;
     }
 
-    let query = '';
+    const excludeParents =
+        queryParams.pageType === "pos" ||
+        queryParams.exclude_parents === "1" ||
+        queryParams.exclude_parents === "true" ||
+        queryParams.excludeParents === "1" ||
+        queryParams.excludeParents === "true";
+    if (excludeParents) {
+        filters += ` AND NOT EXISTS (
+            SELECT 1 FROM products c
+            WHERE c.parent_product_id = p.id AND c.tenant_id = p.tenant_id
+        )`;
+    }
+
+    let query = "";
 
     if (queryParams.pageType === 'pos') {
         // console.log('for pos');
@@ -194,6 +261,9 @@ export const getAllProductsService = async (user, queryParams) => {
                 p.picture1, 
                 p.reorder_quantity,
                 p.is_active AS active,
+                COALESCE(p.is_taxable, true) AS is_taxable,
+                p.parent_product_id,
+                p.variant_label,
                 COALESCE(inv.quantity_available, 0) AS quantity_available, inv.minimum_stock_level,
                 inv.id AS inventory_id,
                 inv.warehouse_id,
@@ -226,6 +296,9 @@ export const getAllProductsService = async (user, queryParams) => {
                 p.picture1, 
                 p.reorder_quantity,
                 p.is_active AS active,
+                COALESCE(p.is_taxable, true) AS is_taxable,
+                p.parent_product_id,
+                p.variant_label,
                 COALESCE(inv.quantity_available, 0) AS quantity_available, inv.minimum_stock_level,
                 inv.id AS inventory_id,
                 inv.warehouse_id,
@@ -500,12 +573,24 @@ export const getTransferByIdService = async (user, id) => {
     };
 };
 
+export const getProductVariantsService = async (tenantId, parentId) => {
+    const result = await pool.query(
+        `SELECT id, name, sku, unit_price, alt_price, variant_label, is_active, is_taxable, parent_product_id
+         FROM products
+         WHERE tenant_id = $1 AND parent_product_id = $2
+         ORDER BY variant_label ASC NULLS LAST, name ASC`,
+        [tenantId, parentId]
+    );
+    return result.rows.map(normalizeProductRow);
+};
+
 export const getProductByIdService = async (id) => {
     const productResult = await pool.query(
-        `SELECT id, name, sku, unit_price, actual_cost, unit, bar_code, description, is_active,
+        `SELECT id, tenant_id, name, sku, unit_price, actual_cost, unit, bar_code, description, is_active,
                 categories, slug, reorder_quantity, alt_price, tags,
                 thumbnail, picture1, picture2, picture3, picture4,
-                product_type, measurement_unit, allows_fractional_qty, min_order_qty, qty_step
+                product_type, measurement_unit, allows_fractional_qty, min_order_qty, qty_step,
+                COALESCE(is_taxable, true) AS is_taxable, parent_product_id, variant_label
          FROM products
          WHERE id = $1`,
         [id]
@@ -513,6 +598,7 @@ export const getProductByIdService = async (id) => {
     if (!productResult.rows[0]) return null;
 
     const product = productResult.rows[0];
+    const variants = await getProductVariantsService(product.tenant_id, product.id);
 
     const invResult = await pool.query(
         `SELECT inv.id,
@@ -546,15 +632,17 @@ export const getProductByIdService = async (id) => {
         ...product,
         inventory: totalInventory,
         stores_quantities,
+        variants,
     });
 }
 
 export const getProductBySlugService = async (slug, tenantId) => {
     const result = await pool.query(
-        `SELECT id, name, sku, unit_price, actual_cost, unit, inventory, bar_code, description,
+        `SELECT id, tenant_id, name, sku, unit_price, actual_cost, unit, inventory, bar_code, description, is_active,
                 categories, slug, reorder_quantity, alt_price, tags,
                 thumbnail, picture1, picture2, picture3, picture4,
-                product_type, measurement_unit, allows_fractional_qty, min_order_qty, qty_step
+                product_type, measurement_unit, allows_fractional_qty, min_order_qty, qty_step,
+                COALESCE(is_taxable, true) AS is_taxable, parent_product_id, variant_label
          FROM products
          WHERE (slug = $1 OR id::text = $1) AND tenant_id = $2
          ORDER BY (slug = $1) DESC NULLS LAST
@@ -562,7 +650,9 @@ export const getProductBySlugService = async (slug, tenantId) => {
         [slug, tenantId]
     );
     const row = result.rows[0];
-    return row ? normalizeProductRow(row) : null;
+    if (!row) return null;
+    const variants = await getProductVariantsService(row.tenant_id, row.id);
+    return normalizeProductRow({ ...row, variants });
 }
 
 
@@ -571,11 +661,17 @@ const normalizeSku = (value) => {
     return s ? s : null;
 };
 
-const rethrowDuplicateSku = (error) => {
-    if (error?.code === "23505" && /sku/i.test(String(error?.constraint || error?.detail || ""))) {
-        const err = new Error("Another product in your shop already uses this SKU. Use a different SKU or leave it blank.");
-        err.status = 409;
-        throw err;
+const rethrowDuplicateProductConstraint = (error) => {
+    if (error?.code === "23505") {
+        const hay = String(error?.constraint || error?.detail || "");
+        if (/sku/i.test(hay)) {
+            const err = new Error("Another product in your shop already uses this SKU. Use a different SKU or leave it blank.");
+            err.status = 409;
+            throw err;
+        }
+        if (/slug/i.test(hay)) {
+            throw slugConflictError();
+        }
     }
     throw error;
 };
@@ -611,6 +707,9 @@ export const createProductService = async (payload) => {
         installment_enabled,
         installment_min_initial_percent,
         installment_min_payment_amount,
+        is_taxable,
+        parent_product_id,
+        variant_label,
     } = payload;
     const id = uuidv4();
     const normalizedMeasurementUnit = measurement_unit || unit || 'units';
@@ -620,29 +719,40 @@ export const createProductService = async (payload) => {
     const qtyStepNumber = Number(qty_step);
     const normalizedMinOrderQty = Number.isFinite(minOrderQtyNumber) ? Math.max(1, minOrderQtyNumber) : 1;
     const normalizedQtyStep = Number.isFinite(qtyStepNumber) ? Math.max(1, qtyStepNumber) : 1;
+    const explicitSlug = Boolean(slugifyProduct(slug));
+    const normalizedSlug = await resolveUniqueProductSlug({
+        tenantId: tenant_id,
+        slug,
+        name,
+        explicit: explicitSlug,
+    });
     const result = await pool.query(`
         INSERT INTO products (
             id, name, sku, unit_price, actual_cost, unit, tenant_id, alt_price, bar_code, slug,
             description, creator_id, tags, is_active, categories, reorder_quantity,
             product_type, measurement_unit, allows_fractional_qty, min_order_qty, qty_step,
-            installment_enabled, installment_min_initial_percent, installment_min_payment_amount, created_at
+            installment_enabled, installment_min_initial_percent, installment_min_payment_amount,
+            is_taxable, parent_product_id, variant_label, created_at
         )
         VALUES (
             $1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
             $11, $12, $13, $14, $15, $16,
             $17, $18, $19, $20, $21,
-            $22, $23, $24, $25
+            $22, $23, $24, $25, $26, $27, $28
         ) RETURNING id`,
         [
-            id, name, normalizeSku(sku), unit_price, actual_cost ?? null, normalizedMeasurementUnit, tenant_id, alt_price, bar_code, slug,
+            id, name, normalizeSku(sku), unit_price, actual_cost ?? null, normalizedMeasurementUnit, tenant_id, alt_price, bar_code, normalizedSlug,
             description, creator_id, tags, true, categories, reorder_quantity,
             normalizedProductType, normalizedMeasurementUnit, normalizedAllowsFractionalQty, normalizedMinOrderQty, normalizedQtyStep,
             installment_enabled === true,
             installment_min_initial_percent ?? null,
             installment_min_payment_amount ?? null,
+            is_taxable !== false,
+            parent_product_id || null,
+            variant_label != null ? String(variant_label).slice(0, 120) : null,
             new Date()
         ]
-    ).catch(rethrowDuplicateSku);
+    ).catch(rethrowDuplicateProductConstraint);
 
     // Opening stock: prefer explicit per-warehouse rows; otherwise seed the user's warehouse
     // so the product is sellable/adjustable without a purchase receive first.
@@ -985,6 +1095,25 @@ export const updateProductService = async (payload) => {
     if (Object.prototype.hasOwnProperty.call(payload, "sku")) {
         payload.sku = normalizeSku(payload.sku);
     }
+    if (Object.prototype.hasOwnProperty.call(payload, "slug") || Object.prototype.hasOwnProperty.call(payload, "name")) {
+        const current = (
+            await pool.query(`SELECT tenant_id, slug, name FROM products WHERE id = $1`, [id])
+        ).rows[0];
+        if (!current) return null;
+        const nextSlugRaw = Object.prototype.hasOwnProperty.call(payload, "slug")
+            ? payload.slug
+            : current.slug;
+        const nextName = Object.prototype.hasOwnProperty.call(payload, "name")
+            ? payload.name
+            : current.name;
+        payload.slug = await resolveUniqueProductSlug({
+            tenantId: current.tenant_id,
+            slug: nextSlugRaw,
+            name: nextName,
+            excludeId: id,
+            explicit: Object.prototype.hasOwnProperty.call(payload, "slug"),
+        });
+    }
 
     const columns = [
         "name",
@@ -1007,6 +1136,9 @@ export const updateProductService = async (payload) => {
         "installment_enabled",
         "installment_min_initial_percent",
         "installment_min_payment_amount",
+        "is_taxable",
+        "parent_product_id",
+        "variant_label",
     ];
 
     const sets = [];
@@ -1037,7 +1169,7 @@ export const updateProductService = async (payload) => {
     const result = await pool.query(
         `UPDATE products SET ${sets.join(", ")} WHERE id = $${param} RETURNING id`,
         values
-    ).catch(rethrowDuplicateSku);
+    ).catch(rethrowDuplicateProductConstraint);
 
     if (reorderChanging && result.rows[0]) {
         // Stores still on the old product level (or the old built-in 0/10 defaults) follow the new one;

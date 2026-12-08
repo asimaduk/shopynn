@@ -17,6 +17,16 @@ import AppAlert from '../../utils/appAlert';
 
 const { width, height } = Dimensions.get('screen');
 
+const createProductSlug = (raw) =>
+    String(raw || '')
+        .toLowerCase()
+        .normalize('NFKD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 180)
+        .replace(/-+$/g, '');
+
 const resolveProductImageUri = (ref) => {
     if (ref == null || ref === '') return null;
     const s = String(ref).trim();
@@ -56,6 +66,7 @@ const ProductForm = ({ navigation, route }) => {
     // Form state
     const [formData, setFormData] = useState({
         name: '',
+        slug: '',
         description: '',
         unit_price: '',
         alt_price: '',
@@ -71,9 +82,14 @@ const ProductForm = ({ navigation, route }) => {
         allowsFractionalQty: false,
         minOrderQty: '1',
         qtyStep: '1',
+        isTaxable: true,
+        variantLabel: '',
+        parentProductId: null,
+        parentProductName: '',
     });
 
     const [editMode, setEditMode] = useState(false);
+    const slugTouchedRef = useRef(false);
     
     // UI state
     const [showCategories, setShowCategories] = useState(false);
@@ -91,6 +107,10 @@ const ProductForm = ({ navigation, route }) => {
     const [categories, setCategories] = useState([]);
     const categoryIdsBeforeAddRef = useRef(null);
     const [imageDeleteLoading, setImageDeleteLoading] = useState(false);
+    const [showParentPicker, setShowParentPicker] = useState(false);
+    const [parentSearch, setParentSearch] = useState('');
+    const [parentOptions, setParentOptions] = useState([]);
+    const [parentLoading, setParentLoading] = useState(false);
 
     const UNIT_OPTIONS = ['units', 'piece', 'yard', 'meter', 'kg', 'g', 'ltr', 'ml', 'box', 'pack'];
     const PRODUCT_TYPE_OPTIONS = ['standard', 'fabric', 'service'];
@@ -106,8 +126,10 @@ const ProductForm = ({ navigation, route }) => {
             const product = route.params.product;
             console.log('edit mode product', product);
             setEditMode(true);
+            slugTouchedRef.current = true;
             setFormData({
                 name: product.name || '',
+                slug: product.slug || createProductSlug(product.name || ''),
                 description: product.description || '',
                 unit_price: product.unit_price?.toString() || '',
                 alt_price: product.alt_price?.toString() || '',
@@ -126,6 +148,10 @@ const ProductForm = ({ navigation, route }) => {
                 allowsFractionalQty: Boolean(product.allows_fractional_qty),
                 minOrderQty: product.min_order_qty?.toString() || '1',
                 qtyStep: product.qty_step?.toString() || '1',
+                isTaxable: product.is_taxable !== false,
+                variantLabel: product.variant_label || '',
+                parentProductId: product.parent_product_id || null,
+                parentProductName: product.parent_product_name || '',
             });
             const fromApi = buildServerProductImages(product);
             if (fromApi.length > 0) {
@@ -360,7 +386,17 @@ const ProductForm = ({ navigation, route }) => {
     }
 
     const updateFormData = (field, value) => {
-        setFormData(prev => ({...prev, [field]: value}));
+        setFormData((prev) => {
+            const next = { ...prev, [field]: value };
+            if (field === 'name' && !editMode && !slugTouchedRef.current) {
+                next.slug = createProductSlug(value);
+            }
+            if (field === 'slug') {
+                slugTouchedRef.current = true;
+                next.slug = createProductSlug(value);
+            }
+            return next;
+        });
         // Clear error when user starts typing
         if(errors[field]) {
             setErrors(prev => {
@@ -381,6 +417,12 @@ const ProductForm = ({ navigation, route }) => {
         
         if(!formData.name.trim()) {
             newErrors.name = 'Product name is required';
+        }
+        const slug = createProductSlug(formData.slug || formData.name);
+        if (!slug) {
+            newErrors.slug = 'URL slug is required';
+        } else if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+            newErrors.slug = 'Use lowercase letters, numbers, and hyphens only';
         }
        
         if (!editMode) {
@@ -434,6 +476,7 @@ const ProductForm = ({ navigation, route }) => {
             // Prepare product data
             const productData = {
                 name: formData.name.trim(),
+                slug: createProductSlug(formData.slug || formData.name),
                 description: formData.description.trim(),
                 actual_cost: formData.actual_cost.trim() ? parseFloat(formData.actual_cost) : null,
                 sku: formData.sku.trim(),
@@ -448,6 +491,9 @@ const ProductForm = ({ navigation, route }) => {
                 allows_fractional_qty: Boolean(formData.allowsFractionalQty),
                 min_order_qty: formData.minOrderQty.trim() ? Number(formData.minOrderQty) : 1,
                 qty_step: formData.qtyStep.trim() ? Number(formData.qtyStep) : 1,
+                is_taxable: formData.isTaxable !== false,
+                variant_label: formData.variantLabel.trim() ? formData.variantLabel.trim().slice(0, 120) : null,
+                parent_product_id: formData.parentProductId || null,
                 categories: Object.values(selectedCategories).map(cat => cat.id || cat.name),
             };
 
@@ -508,7 +554,30 @@ const ProductForm = ({ navigation, route }) => {
 
     const handleBarcodeScanned = (barcode) => {
         updateFormData('barcode', barcode);
-    }
+    };
+
+    const openParentPicker = async () => {
+        setShowParentPicker(true);
+        setParentLoading(true);
+        try {
+            const raw = await productsApi.list();
+            const list = normalizeList(raw) || [];
+            const editingId = route.params?.product?.id;
+            setParentOptions(
+                list.filter((p) => p?.id && String(p.id) !== String(editingId) && !p.parent_product_id),
+            );
+        } catch (_) {
+            setParentOptions([]);
+        } finally {
+            setParentLoading(false);
+        }
+    };
+
+    const filteredParentOptions = parentOptions.filter((p) => {
+        const q = parentSearch.trim().toLowerCase();
+        if (!q) return true;
+        return [p.name, p.sku, p.variant_label].filter(Boolean).join(' ').toLowerCase().includes(q);
+    });
 
     return (
         <KeyboardAvoidingView
@@ -615,6 +684,27 @@ const ProductForm = ({ navigation, route }) => {
                                 style={[styles.textInput, { backgroundColor: colors.inputBackground, borderColor: colors.inputBorder, color: colors.text }, errors.name && [styles.inputError, { borderColor: colors.error, backgroundColor: colors.errorLight }]]}
                             />
                             {errors.name && <AppText label={errors.name} color={colors.error} fontSize={12} style={{ marginTop: 4 }} />}
+                        </View>
+
+                        <View style={[styles.viewContainer, { marginTop: 10, backgroundColor: colors.surface }]}>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 5 }}>
+                                <AppText label={'URL slug'} style={{ marginBottom: 0 }} color={colors.text} />
+                                <AppText label={' *'} color={colors.error} />
+                            </View>
+                            <TextInput
+                                placeholder='e.g., bottle-water-500ml'
+                                placeholderTextColor={colors.placeholder}
+                                autoCapitalize='none'
+                                autoCorrect={false}
+                                value={formData.slug}
+                                onChangeText={(text) => updateFormData('slug', text)}
+                                style={[styles.textInput, { backgroundColor: colors.inputBackground, borderColor: colors.inputBorder, color: colors.text }, errors.slug && [styles.inputError, { borderColor: colors.error, backgroundColor: colors.errorLight }]]}
+                            />
+                            {errors.slug ? (
+                                <AppText label={errors.slug} color={colors.error} fontSize={12} style={{ marginTop: 4 }} />
+                            ) : (
+                                <AppText label={'Used in product links. Lowercase letters, numbers, and hyphens.'} color={colors.textTertiary} fontSize={12} style={{ marginTop: 4 }} />
+                            )}
                         </View>
 
                         <View style={[styles.viewContainer, { marginTop: 10, backgroundColor: colors.surface }]}>
@@ -797,6 +887,60 @@ const ProductForm = ({ navigation, route }) => {
                                     <Lucide name={formData.allowsFractionalQty ? 'circle-check' : 'circle'} size={18} color={formData.allowsFractionalQty ? config.THEME_COLOR : colors.textTertiary} />
                                 </TouchableOpacity>
                             </View>
+                        </View>
+
+                        <View style={[styles.viewContainer, { marginTop: 10, backgroundColor: colors.surface }]}>
+                            <AppText label="Tax & variants" variant={1} style={{ marginBottom: 8 }} color={colors.text} />
+                            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+                                <AppText label="Taxable on POS sales" color={colors.text} />
+                                <TouchableOpacity
+                                    activeOpacity={0.8}
+                                    onPress={() => updateFormData('isTaxable', !formData.isTaxable)}
+                                    style={[
+                                        styles.unitSelector,
+                                        {
+                                            paddingHorizontal: 12,
+                                            backgroundColor: colors.inputBackground,
+                                            borderColor: formData.isTaxable ? config.THEME_COLOR : colors.inputBorder,
+                                        },
+                                    ]}
+                                >
+                                    <AppText label={formData.isTaxable ? 'Yes' : 'No'} color={formData.isTaxable ? config.THEME_COLOR : colors.text} />
+                                </TouchableOpacity>
+                            </View>
+                            <AppText label="Variant label" style={{ marginBottom: 5 }} color={colors.text} />
+                            <TextInput
+                                placeholder="e.g. Size L, Red"
+                                placeholderTextColor={colors.placeholder}
+                                value={formData.variantLabel}
+                                onChangeText={(t) => updateFormData('variantLabel', t)}
+                                style={[styles.textInput, { color: colors.text, borderColor: colors.inputBorder, backgroundColor: colors.inputBackground }]}
+                            />
+                            <AppText label="Parent product (optional)" style={{ marginBottom: 5, marginTop: 10 }} color={colors.text} />
+                            <TouchableOpacity
+                                activeOpacity={0.7}
+                                onPress={openParentPicker}
+                                style={[styles.unitSelector, { backgroundColor: colors.inputBackground, borderColor: colors.inputBorder }]}
+                            >
+                                <AppText
+                                    label={formData.parentProductName || (formData.parentProductId ? 'Parent selected' : 'None — standalone product')}
+                                    color={colors.text}
+                                    style={[styles.unitSelectorText, { flex: 1 }]}
+                                    numberOfLines={1}
+                                />
+                                <Lucide name="chevron-down" size={18} color={colors.textTertiary} />
+                            </TouchableOpacity>
+                            {formData.parentProductId ? (
+                                <TouchableOpacity
+                                    onPress={() => {
+                                        updateFormData('parentProductId', null);
+                                        updateFormData('parentProductName', '');
+                                    }}
+                                    style={{ marginTop: 8 }}
+                                >
+                                    <AppText label="Clear parent" fontSize={12} color={config.THEME_COLOR} />
+                                </TouchableOpacity>
+                            ) : null}
                         </View>
 
                         <View style={{ flexDirection: 'row', marginTop: 10 }}>
@@ -1194,6 +1338,59 @@ const ProductForm = ({ navigation, route }) => {
                                 </TouchableOpacity>
                             );
                         })}
+                    </View>
+                </AppModal>
+
+                <AppModal
+                    title="Parent product"
+                    visible={showParentPicker}
+                    handleClose={() => setShowParentPicker(false)}
+                    onRequestClose={() => setShowParentPicker(false)}
+                >
+                    <View style={{ padding: 10 }}>
+                        <TextInput
+                            placeholder="Search products…"
+                            placeholderTextColor={colors.placeholder}
+                            value={parentSearch}
+                            onChangeText={setParentSearch}
+                            style={[styles.textInput, { color: colors.text, borderColor: colors.inputBorder, marginBottom: 8 }]}
+                        />
+                        <TouchableOpacity
+                            onPress={() => {
+                                updateFormData('parentProductId', null);
+                                updateFormData('parentProductName', '');
+                                setShowParentPicker(false);
+                            }}
+                            style={[styles.unitOptionRow, !formData.parentProductId && { borderColor: config.THEME_COLOR }]}
+                        >
+                            <AppText label="No parent (standalone)" color={colors.text} />
+                        </TouchableOpacity>
+                        {parentLoading ? (
+                            <ActivityIndicator color={config.THEME_COLOR} style={{ marginVertical: 16 }} />
+                        ) : (
+                            <FlashList
+                                data={filteredParentOptions}
+                                estimatedItemSize={44}
+                                style={{ maxHeight: height * 0.4 }}
+                                keyExtractor={(item) => String(item.id)}
+                                renderItem={({ item }) => (
+                                    <TouchableOpacity
+                                        onPress={() => {
+                                            updateFormData('parentProductId', item.id);
+                                            updateFormData('parentProductName', item.name || '');
+                                            setShowParentPicker(false);
+                                            setParentSearch('');
+                                        }}
+                                        style={styles.unitOptionRow}
+                                    >
+                                        <AppText label={item.name} color={colors.text} numberOfLines={1} />
+                                        {item.variant_label ? (
+                                            <AppText label={item.variant_label} fontSize={11} color={colors.textTertiary} />
+                                        ) : null}
+                                    </TouchableOpacity>
+                                )}
+                            />
+                        )}
                     </View>
                 </AppModal>
 

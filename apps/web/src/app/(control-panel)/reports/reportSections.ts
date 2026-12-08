@@ -26,6 +26,12 @@ export const REPORT_SECTIONS: ReportSection[] = [
 				title: 'Stock summary',
 				description: 'Current stock levels by product and category',
 				icon: 'heroicons-outline:cube'
+			},
+			{
+				id: 'slow-moving',
+				title: 'Slow-moving / Dead stock',
+				description: 'Items with little or no sales in the selected window',
+				icon: 'heroicons-outline:arrow-trending-down'
 			}
 		]
 	},

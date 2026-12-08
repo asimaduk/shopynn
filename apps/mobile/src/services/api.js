@@ -399,6 +399,8 @@ export const inventories = {
             .get('/inventories/negative-stock', { params, ...options })
             .then((res) => normalizeLowStockList(normalizeList(getData(res)))),
     expiring: (params, options) => axios.get('/inventories/expiring', { params, ...options }).then((res) => getData(res)),
+    slowMoving: (params, options) =>
+        axios.get('/inventories/slow-moving', { params, ...options }).then((res) => getData(res)),
     topSelling: (params) => axios.get('/inventories/top-selling', { params }).then((res) => getData(res)),
     bulkUpdates: (body) => axios.post('/inventories/updates', body).then((res) => res.data),
     setReorderLevel: (inventoryId, level) =>
@@ -516,6 +518,37 @@ export const products = {
     /** Soft hide/show: body `{ id, status: boolean }` → products.is_active */
     toggleStatus: (body) => axios.put('/products/toggle-status', body).then((res) => getData(res)),
     delete: (id) => axios.delete(`/products/${id}`).then((res) => res.data),
+    variants: (id) => axios.get(`/products/${id}/variants`).then((res) => getData(res)),
+};
+
+// —— POS shifts ——
+export const posShifts = {
+    list: (params) => axios.get('/pos/shifts', { params }).then((res) => normalizeList(getData(res))),
+    current: (params) => axios.get('/pos/shifts/current', { params }).then((res) => getData(res)),
+    open: (body) => axios.post('/pos/shifts/open', body).then((res) => getData(res)),
+    close: (id, body) => axios.post(`/pos/shifts/${id}/close`, body).then((res) => getData(res)),
+    zReport: (id) => axios.get(`/pos/shifts/${id}/z-report`).then((res) => getData(res)),
+};
+
+// —— Tax settings ——
+export const taxSettings = {
+    get: () => axios.get('/tax-settings').then((res) => getData(res)),
+    update: (body) => axios.put('/tax-settings', body).then((res) => getData(res)),
+};
+
+// —— Purchase orders ——
+export const purchaseOrders = {
+    list: (params) => axios.get('/purchase-orders', { params }).then((res) => normalizeList(getData(res))),
+    get: (id) => axios.get(`/purchase-orders/${id}`).then((res) => getData(res)),
+    create: (body) => axios.post('/purchase-orders', body).then((res) => getData(res)),
+    update: (id, body) => axios.put(`/purchase-orders/${id}`, body).then((res) => getData(res)),
+    cancel: (id) => axios.post(`/purchase-orders/${id}/cancel`).then((res) => getData(res)),
+    receive: (id, body) => axios.post(`/purchase-orders/${id}/receive`, body).then((res) => getData(res)),
+};
+
+// —— Data export / backup ——
+export const dataExport = {
+    backup: () => axios.get('/data-export/backup').then((res) => getData(res)),
 };
 
 // —— Warehouses ——
@@ -797,4 +830,8 @@ export default {
     auditLogs,
     roles,
     permissions,
+    posShifts,
+    taxSettings,
+    purchaseOrders,
+    dataExport,
 };

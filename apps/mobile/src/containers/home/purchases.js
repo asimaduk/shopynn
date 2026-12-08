@@ -333,13 +333,13 @@ const Purchases = ({ navigation }) => {
                             <Lucide name="calendar" size={20} color={config.THEME_COLOR} />
                         </TouchableOpacity>
 
-                        {/* <TouchableOpacity
+                        <TouchableOpacity
                             activeOpacity={0.7}
                             onPress={() => navigation.navigate('PurchaseOrders')}
                             style={[styles.filterButton, { backgroundColor: config.THEME_COLOR, marginRight: 8 }]}
                         >
                             <Lucide name="file-text" size={20} color="#fff" />
-                        </TouchableOpacity> */}
+                        </TouchableOpacity>
                         {/* <TouchableOpacity
                             activeOpacity={0.7}
                             onPress={() => setShowFilter(true)}

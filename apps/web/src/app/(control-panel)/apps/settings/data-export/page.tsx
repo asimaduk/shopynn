@@ -11,7 +11,7 @@ import { alpha } from '@mui/material/styles';
 import FuseSvgIcon from '@fuse/core/FuseSvgIcon';
 import PermissionGate from '@auth/PermissionGate';
 import FeatureUnavailable from '../../../parity/FeatureUnavailable';
-import { useLazyRunDataExportQuery } from '../../../parity/ParityApi';
+import { useLazyGetDataBackupQuery, useLazyRunDataExportQuery } from '../../../parity/ParityApi';
 
 type ExportRow = {
 	name?: string;
@@ -93,14 +93,21 @@ function unwrapProductRows(payload: unknown): ExportRow[] {
 	return [];
 }
 
-function downloadCsv(filename: string, csv: string) {
-	const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+function downloadBlob(filename: string, blob: Blob) {
 	const url = URL.createObjectURL(blob);
 	const a = document.createElement('a');
 	a.href = url;
 	a.download = filename;
 	a.click();
 	URL.revokeObjectURL(url);
+}
+
+function downloadCsv(filename: string, csv: string) {
+	downloadBlob(filename, new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+}
+
+function downloadTextFile(filename: string, content: string, mime: string) {
+	downloadBlob(filename, new Blob([content], { type: mime }));
 }
 
 type SectionCardProps = {
@@ -156,8 +163,50 @@ function SectionCard({ title, subtitle, icon, children }: SectionCardProps) {
 
 export default function DataExportPage() {
 	const [fetchExport, { isFetching }] = useLazyRunDataExportQuery();
+	const [fetchBackup, { isFetching: backupFetching }] = useLazyGetDataBackupQuery();
 	const [lastCount, setLastCount] = useState<number | null>(null);
+	const [backupFileCount, setBackupFileCount] = useState<number | null>(null);
 	const [status, setStatus] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
+	const [backupStatus, setBackupStatus] = useState<{
+		type: 'success' | 'error' | 'info';
+		text: string;
+	} | null>(null);
+
+	const handleFullBackup = async () => {
+		setBackupStatus(null);
+		try {
+			const result = await fetchBackup().unwrap();
+			const files = Array.isArray(result?.files) ? result.files : [];
+			if (!files.length) {
+				setBackupStatus({ type: 'info', text: 'No backup files were returned.' });
+				return;
+			}
+			for (const file of files) {
+				const name = file.filename || `shopynn-backup-${Date.now()}.json`;
+				const content = file.content ?? '';
+				const isJson = name.endsWith('.json');
+				downloadTextFile(
+					name,
+					content,
+					isJson ? 'application/json;charset=utf-8' : 'text/csv;charset=utf-8'
+				);
+			}
+			setBackupFileCount(files.length);
+			setBackupStatus({
+				type: 'success',
+				text: `Downloaded ${files.length} file${files.length === 1 ? '' : 's'} (products, customers, suppliers, stock, manifest).`
+			});
+		} catch (e: unknown) {
+			const err = e as { data?: { message?: string }; message?: string };
+			setBackupStatus({
+				type: 'error',
+				text:
+					err?.data?.message ||
+					err?.message ||
+					'Could not download backup. Check permissions and connection.'
+			});
+		}
+	};
 
 	const handleExport = async () => {
 		setStatus(null);
@@ -257,6 +306,52 @@ export default function DataExportPage() {
 					) : null}
 				</SectionCard>
 
+				<SectionCard
+					title="Full data backup"
+					subtitle="JSON exports for products, customers, suppliers, stock levels, and a manifest — for your records or migration planning."
+					icon="heroicons-outline:archive-box-arrow-down"
+				>
+					<Typography variant="body2" color="text.secondary" className="mb-4">
+						Each file downloads separately. Import / restore back into Shopynn is not supported yet.
+					</Typography>
+					<Box className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+						<Box>
+							{backupFileCount != null ? (
+								<Typography variant="body2" color="text.secondary">
+									Last backup: <strong>{backupFileCount}</strong> file
+									{backupFileCount === 1 ? '' : 's'}
+								</Typography>
+							) : (
+								<Typography variant="body2" color="text.secondary">
+									Requires data export permission on your plan.
+								</Typography>
+							)}
+						</Box>
+						<Button
+							variant="contained"
+							color="secondary"
+							size="large"
+							disabled={backupFetching}
+							onClick={handleFullBackup}
+							startIcon={
+								<FuseSvgIcon size={20}>
+									{backupFetching
+										? 'heroicons-outline:arrow-path'
+										: 'heroicons-outline:archive-box-arrow-down'}
+								</FuseSvgIcon>
+							}
+							sx={{ minWidth: 200, borderRadius: 2, textTransform: 'none', fontWeight: 600 }}
+						>
+							{backupFetching ? 'Preparing…' : 'Download full backup'}
+						</Button>
+					</Box>
+					{backupStatus ? (
+						<Alert severity={backupStatus.type} className="mt-4" sx={{ borderRadius: 2 }}>
+							{backupStatus.text}
+						</Alert>
+					) : null}
+				</SectionCard>
+
 				<Paper
 					elevation={0}
 					variant="outlined"
@@ -267,8 +362,8 @@ export default function DataExportPage() {
 						heroicons-outline:information-circle
 					</FuseSvgIcon>
 					<Typography variant="body2" color="text.secondary">
-						This exports your product catalog only. Sales, purchases, and a full business restore are not
-						available yet.
+						CSV export is products only. Full backup adds people and stock snapshots. Restoring a backup into
+						Shopynn is not supported.
 					</Typography>
 				</Paper>
 			</Box>

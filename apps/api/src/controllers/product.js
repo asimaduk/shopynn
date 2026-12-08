@@ -1,4 +1,4 @@
-import { createProductService, deleteProductService, getAllProductsService, getProductsByCategoryService, getProductByIdService, getProductBySlugService, updateProductImagesService, updateProductService, toggleProductStatusService, changeProductPriceService, getAllTransfersService, createTransferService, getTransferByIdService, getAllProductsCountService, getProductsForExportService, getCatalogService, getCatalogProductByIdService, importProductRowService } from "../models/product.js";
+import { createProductService, deleteProductService, getAllProductsService, getProductsByCategoryService, getProductByIdService, getProductVariantsService, getProductBySlugService, updateProductImagesService, updateProductService, toggleProductStatusService, changeProductPriceService, getAllTransfersService, createTransferService, getTransferByIdService, getAllProductsCountService, getProductsForExportService, getCatalogService, getCatalogProductByIdService, importProductRowService } from "../models/product.js";
 import { receiveTransferService } from "../models/transfer.js";
 import { createAuditLogService } from "../models/auditLog.js";
 import { handleResponse } from "../util/handleresponse.js";
@@ -13,6 +13,9 @@ export const createProduct = async (req, res, next) => {
         const newProduct = await createProductService(req.body);
         handleResponse(res, 201, "Product creation success.", newProduct);
     } catch (error) {
+        if (error?.status) {
+            return handleResponse(res, error.status, error.message);
+        }
         next(error);
     }
 }
@@ -150,6 +153,16 @@ export const getProductById = async (req, res, next) => {
     }
 }
 
+export const getProductVariants = async (req, res, next) => {
+    try {
+        await assertOwnProduct(req, req.params.id);
+        const variants = await getProductVariantsService(req.user.tenant_id, req.params.id);
+        handleResponse(res, 200, "Product variants.", variants);
+    } catch (error) {
+        next(error);
+    }
+};
+
 export const getProductBySlug = async (req, res, next) => {
     try {
         const product = await getProductBySlugService(req.params.slug, req.user.tenant_id);
@@ -177,6 +190,9 @@ export const updateProduct = async (req, res, next) => {
         if(!updatedProduct) return handleResponse(res, 404, "Not found.")
         handleResponse(res, 201, "Product updated.", updatedProduct);
     } catch (error) {
+        if (error?.status) {
+            return handleResponse(res, error.status, error.message);
+        }
         next(error);
     }
 }

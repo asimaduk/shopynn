@@ -217,7 +217,11 @@ const ProductDetails = ({ navigation, route }) => {
                 );
                 return;
             }
-            const url = storefrontProductUrl(code, product.slug || id);
+            if (!product.slug) {
+                AppAlert.alert('Missing slug', 'This product needs a URL slug before you can share a link.');
+                return;
+            }
+            const url = storefrontProductUrl(code, product.slug);
             const message = storefrontShareMessage({
                 storeName: currentUser?.company?.name || currentUser?.companyName,
                 productName: product.name || 'this product',

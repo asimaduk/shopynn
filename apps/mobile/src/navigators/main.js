@@ -79,6 +79,7 @@ import TransactionDetails from '../containers/home/transaction_details';
 import CustomerForm from '../containers/settings/customer_form';
 import BarcodeScanner from '../containers/home/barcode_scanner';
 import InvoiceReceiptSettings from '../containers/settings/invoice_receipt_settings';
+import TaxSettings from '../containers/settings/tax_settings';
 import PrintAgentSettings from '../containers/settings/print_agent_settings';
 import DataExportBackup from '../containers/settings/data_export_backup';
 import Returns from '../containers/home/returns';
@@ -537,6 +538,7 @@ function MainNavigator({ user, onNavigationStateChange }) {
                 <Stack.Screen name="TransactionDetails" component={TransactionDetails} options={{ headerShown: false }} />
                 <Stack.Screen name="CustomerForm" component={CustomerForm} options={{ headerShown: false }} />
                 <Stack.Screen name="InvoiceReceiptSettings" component={InvoiceReceiptSettings} options={{ headerShown: false }} />
+                <Stack.Screen name="TaxSettings" component={TaxSettings} options={{ headerShown: false }} />
                 <Stack.Screen name="PrintAgentSettings" component={PrintAgentSettings} options={{ headerShown: false }} />
                 <Stack.Screen name="DataExportBackup" component={DataExportBackup} options={{ headerShown: false }} />
                 <Stack.Screen name="Returns" component={Returns} options={{ headerShown: false }} />

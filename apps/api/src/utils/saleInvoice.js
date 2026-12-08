@@ -75,6 +75,8 @@ export function buildInvoiceFromSaleRow(sale, tenant = {}, warehouseName = '') {
         .filter(Boolean)
         .join(', ');
 
+    const taxAmount = Number(sale.tax_amount) || 0;
+
     return {
         invoice_number: sale.invoice_number || sale.id || '—',
         sale_date: sale.created_at || sale.sale_date || new Date().toISOString(),
@@ -96,6 +98,15 @@ export function buildInvoiceFromSaleRow(sale, tenant = {}, warehouseName = '') {
         line_items: lineItems,
         subtotal,
         discount_amount: discount,
+        tax_enabled: sale.tax_enabled === true,
+        subtotal_excl_tax:
+            sale.subtotal_excl_tax != null && sale.subtotal_excl_tax !== ''
+                ? Number(sale.subtotal_excl_tax)
+                : null,
+        vat_amount: Number(sale.vat_amount) || 0,
+        nhil_amount: Number(sale.nhil_amount) || 0,
+        getfund_amount: Number(sale.getfund_amount) || 0,
+        tax_amount: taxAmount,
         total_amount: total,
         amount_tendered:
             sale.amount_tendered != null && sale.amount_tendered !== ''
@@ -137,6 +148,21 @@ export function formatInvoicePlainText(invoice) {
     if (invoice.discount_amount > 0) {
         lines.push(`Subtotal: ${formatMoney(invoice.subtotal, invoice.currency)}`);
         lines.push(`Discount: ${formatMoney(invoice.discount_amount, invoice.currency)}`);
+    }
+    if (Number(invoice.tax_amount) > 0) {
+        if (invoice.subtotal_excl_tax != null && Number.isFinite(Number(invoice.subtotal_excl_tax))) {
+            lines.push(`Subtotal (excl. tax): ${formatMoney(invoice.subtotal_excl_tax, invoice.currency)}`);
+        }
+        if (Number(invoice.nhil_amount) > 0) {
+            lines.push(`NHIL: ${formatMoney(invoice.nhil_amount, invoice.currency)}`);
+        }
+        if (Number(invoice.getfund_amount) > 0) {
+            lines.push(`GETFund: ${formatMoney(invoice.getfund_amount, invoice.currency)}`);
+        }
+        if (Number(invoice.vat_amount) > 0) {
+            lines.push(`VAT: ${formatMoney(invoice.vat_amount, invoice.currency)}`);
+        }
+        lines.push(`Tax total: ${formatMoney(invoice.tax_amount, invoice.currency)}`);
     }
     lines.push(`TOTAL: ${formatMoney(invoice.total_amount, invoice.currency)}`);
     const owed = invoiceBalance(invoice);
@@ -336,6 +362,27 @@ export async function buildSaleInvoicePdfBuffer(invoice) {
                 align: 'right',
             });
             y += 14;
+        }
+
+        if (Number(invoice.tax_amount) > 0) {
+            const taxRows = [];
+            if (invoice.subtotal_excl_tax != null && Number.isFinite(Number(invoice.subtotal_excl_tax))) {
+                taxRows.push(['Subtotal (excl.)', invoice.subtotal_excl_tax]);
+            }
+            if (Number(invoice.nhil_amount) > 0) taxRows.push(['NHIL', invoice.nhil_amount]);
+            if (Number(invoice.getfund_amount) > 0) taxRows.push(['GETFund', invoice.getfund_amount]);
+            if (Number(invoice.vat_amount) > 0) taxRows.push(['VAT', invoice.vat_amount]);
+            taxRows.push(['Tax total', invoice.tax_amount]);
+            doc.fillColor(MUTED).font('Helvetica').fontSize(9);
+            for (const [label, amount] of taxRows) {
+                doc.text(label, totalsX, y, { width: 100 });
+                doc.fillColor(INK).text(formatMoney(amount, invoice.currency), totalsX + 100, y, {
+                    width: 120,
+                    align: 'right',
+                });
+                doc.fillColor(MUTED);
+                y += 14;
+            }
         }
 
         const owed = invoiceBalance(invoice);

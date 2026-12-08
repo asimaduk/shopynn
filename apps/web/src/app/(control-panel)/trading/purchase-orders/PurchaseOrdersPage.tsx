@@ -1,16 +1,36 @@
 'use client';
 
-import FeatureUnavailable from '../../parity/FeatureUnavailable';
+import GlobalStyles from '@mui/material/GlobalStyles';
+import FuseLoading from '@fuse/core/FuseLoading';
+import PlanFeatureGate from '@auth/PlanFeatureGate';
+import PurchaseOrdersHeader from './PurchaseOrdersHeader';
+import PurchaseOrdersTable from './PurchaseOrdersTable';
+import { useListPurchaseOrdersQuery } from './PurchaseOrdersApi';
 
-/**
- * Purchase-order workflow is not shipping yet. Routes stay for deep links /
- * future work; do not reintroduce localStorage or mock CRUD here.
- */
 export default function PurchaseOrdersPage() {
+	const { data, isLoading } = useListPurchaseOrdersQuery(undefined, {
+		refetchOnMountOrArgChange: true
+	});
+	const orders = Array.isArray(data) ? data : [];
+
 	return (
-		<FeatureUnavailable
-			title="Purchase orders"
-			message="Purchase orders are not available yet. Use Purchases for supplier stock receipts."
-		/>
+		<PlanFeatureGate
+			requiredPermissions="purchase_orders.view"
+			requiredFeatures="purchase_orders.view"
+			featureTitle="Purchase orders"
+			backHref="/trading/purchases"
+		>
+			<GlobalStyles
+				styles={() => ({
+					'#root': { maxHeight: '100vh' }
+				})}
+			/>
+			<div className="container flex w-full flex-col">
+				<PurchaseOrdersHeader count={orders.length} isLoading={isLoading} />
+				<div className="flex min-h-0 flex-auto flex-col overflow-hidden">
+					{isLoading ? <FuseLoading /> : <PurchaseOrdersTable orders={orders} />}
+				</div>
+			</div>
+		</PlanFeatureGate>
 	);
 }

@@ -20,6 +20,9 @@ import {
     salePaymentStatusFromAmounts,
 } from "./saleCredit.js";
 import { applyStoreCreditEntry, getCustomerStoreCredit } from "./storeCredit.js";
+import { resolveOpenShiftIdForSale } from "./posShift.js";
+import { loadTenantTaxSettingsForSale } from "./tenantTax.js";
+import { computeSaleTax } from "../utils/computeSaleTax.js";
 
 /**
  * POS sales.customer_id FK → customers.id.
@@ -1244,6 +1247,13 @@ const SALE_BY_ID_SELECT = `
             sales.change_amount,
             sales.amount_paid,
             sales.balance_due,
+            sales.tax_enabled,
+            sales.prices_include_tax,
+            sales.subtotal_excl_tax,
+            sales.vat_amount,
+            sales.nhil_amount,
+            sales.getfund_amount,
+            sales.tax_amount,
             ${SALE_RETURNED_AMOUNT_BY_SALES_SQL}::float AS returned_amount,
             customers.name AS customer,
             customers.phone AS customer_phone,
@@ -1277,7 +1287,9 @@ async function getSalePaymentsForSale(saleId, tenantId = null) {
 async function attachSaleProducts(saleRow, saleId) {
     if (!saleRow) return null;
     const x = await pool.query(
-        `SELECT sd.id, sd.quantity, sd.unit_price, sd.created_at, products.id, products.name, products.sku, products.thumbnail
+        `SELECT sd.id, sd.quantity, sd.unit_price, sd.created_at,
+                sd.is_taxable, sd.tax_amount, sd.vat_amount, sd.nhil_amount, sd.getfund_amount,
+                products.id, products.name, products.sku, products.thumbnail
          FROM saledetails sd
          LEFT JOIN products ON sd.product_id = products.id
          WHERE sd.sale_id = $1`,
@@ -1539,6 +1551,8 @@ export const createSaleService = async (payload) => {
             change_amount,
             amount_paid,
             store_credit_applied,
+            register_code,
+            pos_shift_id: requestedPosShiftId,
         } = payload;
         const saleAt = resolveSaleTimestamp(created_at);
 
@@ -1559,7 +1573,9 @@ export const createSaleService = async (payload) => {
 
         const productIds = [...new Set(products.map((p) => p.id).filter(Boolean))];
         const productRes = await client.query(
-            `SELECT id, name, unit_price, alt_price FROM products WHERE id = ANY($1::varchar[]) AND tenant_id = $2`,
+            `SELECT id, name, unit_price, alt_price, allows_fractional_qty, min_order_qty, qty_step, measurement_unit,
+                    COALESCE(is_taxable, true) AS is_taxable
+             FROM products WHERE id = ANY($1::varchar[]) AND tenant_id = $2`,
             [productIds, tenant_id]
         );
         const productById = new Map(productRes.rows.map((row) => [String(row.id), row]));
@@ -1581,6 +1597,30 @@ export const createSaleService = async (payload) => {
                     `Product not found for this shop${prod.name ? `: ${prod.name}` : ''}.`.trim(),
                     { product_id: prod.id, code: 'PRODUCT_NOT_FOUND' }
                 );
+            }
+            if (!dbProduct.allows_fractional_qty && !Number.isInteger(qty)) {
+                throw priceMismatchError(
+                    `Product "${dbProduct.name}" requires whole-number quantity.`,
+                    { product_id: prod.id, code: 'INVALID_QUANTITY' }
+                );
+            }
+            const minQty = Number(dbProduct.min_order_qty ?? 0) || 0;
+            if (minQty > 0 && qty < minQty) {
+                throw priceMismatchError(
+                    `Minimum quantity for "${dbProduct.name}" is ${minQty}.`,
+                    { product_id: prod.id, code: 'INVALID_QUANTITY' }
+                );
+            }
+            const qtyStep = Number(dbProduct.qty_step ?? 0) || 0;
+            if (qtyStep > 0) {
+                const quotient = qty / qtyStep;
+                const rounded = Math.round(quotient * 1000000) / 1000000;
+                if (Math.abs(rounded - Math.round(rounded)) > 1e-6) {
+                    throw priceMismatchError(
+                        `Quantity for "${dbProduct.name}" must follow step ${qtyStep}.`,
+                        { product_id: prod.id, code: 'INVALID_QUANTITY' }
+                    );
+                }
             }
             const expectedUnit = resolveSaleUnitPrice(
                 qty,
@@ -1626,9 +1666,40 @@ export const createSaleService = async (payload) => {
             );
         }
 
+        const taxSettings = await loadTenantTaxSettingsForSale(client, tenant_id);
+        let saleSubtotalExcl = 0;
+        let saleVat = 0;
+        let saleNhil = 0;
+        let saleGetfund = 0;
+        let saleTax = 0;
+        for (let i = 0; i < pricedProducts.length; i += 1) {
+            const prod = pricedProducts[i];
+            const dbProduct = productById.get(String(prod.id));
+            const lineTotal = Number(prod.quantity) * Number(prod.unit_price);
+            const isTaxable = dbProduct?.is_taxable !== false;
+            const snap = computeSaleTax({ lineTotal, isTaxable, settings: taxSettings });
+            pricedProducts[i] = { ...prod, _tax: snap, _isTaxable: isTaxable };
+            saleSubtotalExcl += snap.subtotal_excl;
+            saleVat += snap.vat;
+            saleNhil += snap.nhil;
+            saleGetfund += snap.getfund;
+            saleTax += snap.tax_amount;
+        }
+        const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+        saleSubtotalExcl = round2(saleSubtotalExcl);
+        saleVat = round2(saleVat);
+        saleNhil = round2(saleNhil);
+        saleGetfund = round2(saleGetfund);
+        saleTax = round2(saleTax);
+
         const id = uuidv4();
         const number_of_items = pricedProducts.reduce((accumulator, currentItem) => accumulator + Number(currentItem.quantity), 0);
-        const total_amount = expectedTotal;
+        let total_amount = expectedTotal;
+        if (taxSettings.enabled && taxSettings.prices_include_tax !== false) {
+            total_amount = expectedTotal;
+        } else if (taxSettings.enabled) {
+            total_amount = round2(expectedTotal + saleTax);
+        }
 
         let resolvedPaymentType = payment_type;
         if (resolvedPaymentType == null && payment_method) {
@@ -1764,14 +1835,26 @@ export const createSaleService = async (payload) => {
 
         const finalInvoiceNumber = await resolveUniqueInvoiceNumber(client, tenant_id, invoice_number);
 
+        let posShiftId = requestedPosShiftId || null;
+        if (!posShiftId) {
+            posShiftId = await resolveOpenShiftIdForSale(
+                client,
+                tenant_id,
+                warehouse_id,
+                register_code
+            );
+        }
+
         const result = await client.query(`
             INSERT INTO sales (
                 id, number_of_items, total_amount, discount_amount, tenant_id, invoice_number, current_status,
                 customer_id, warehouse_id, notes, created_at, creator_id,
                 payment_type, payment_number, payment_reference, payment_status, payment_date,
-                amount_tendered, change_amount, amount_paid, balance_due
+                amount_tendered, change_amount, amount_paid, balance_due, pos_shift_id,
+                tax_enabled, prices_include_tax, subtotal_excl_tax, vat_amount, nhil_amount, getfund_amount, tax_amount
             )
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21) RETURNING id`,
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22,
+                    $23, $24, $25, $26, $27, $28, $29) RETURNING id`,
             [
                 id,
                 number_of_items,
@@ -1794,6 +1877,14 @@ export const createSaleService = async (payload) => {
                 resolvedChange,
                 credit.amountPaid,
                 credit.balanceDue,
+                posShiftId,
+                taxSettings.enabled === true,
+                taxSettings.prices_include_tax !== false,
+                taxSettings.enabled ? saleSubtotalExcl : null,
+                taxSettings.enabled ? saleVat : 0,
+                taxSettings.enabled ? saleNhil : 0,
+                taxSettings.enabled ? saleGetfund : 0,
+                taxSettings.enabled ? saleTax : 0,
             ]
         );
 
@@ -1975,10 +2066,34 @@ export const createSaleService = async (payload) => {
                 warehouseId: warehouse_id,
                 asOfDate: new Date(),
             });
+            const lineTax = prod._tax || computeSaleTax({
+                lineTotal: Number(prod.quantity) * Number(prod.unit_price),
+                isTaxable: prod._isTaxable !== false,
+                settings: taxSettings,
+            });
             const _newId = uuidv4();
             await client.query(
-                "INSERT INTO saledetails (id, sale_id, product_id, quantity, unit_price, unit_cost, warehouse_id, tenant_id, creator_id, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id",
-                [_newId, result.rows[0].id, prod.id, prod.quantity, prod.unit_price, unitCost, warehouse_id, tenant_id, creator_id, saleAt]
+                `INSERT INTO saledetails (
+                    id, sale_id, product_id, quantity, unit_price, unit_cost, warehouse_id, tenant_id, creator_id, created_at,
+                    is_taxable, tax_amount, vat_amount, nhil_amount, getfund_amount
+                 ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING id`,
+                [
+                    _newId,
+                    result.rows[0].id,
+                    prod.id,
+                    prod.quantity,
+                    prod.unit_price,
+                    unitCost,
+                    warehouse_id,
+                    tenant_id,
+                    creator_id,
+                    saleAt,
+                    prod._isTaxable !== false,
+                    taxSettings.enabled ? lineTax.tax_amount : 0,
+                    taxSettings.enabled ? lineTax.vat : 0,
+                    taxSettings.enabled ? lineTax.nhil : 0,
+                    taxSettings.enabled ? lineTax.getfund : 0,
+                ]
             );
         }
 
@@ -2006,6 +2121,14 @@ export const createSaleService = async (payload) => {
             amount_paid: credit.amountPaid,
             balance_due: credit.balanceDue,
             payment_status: credit.paymentStatus,
+            tax_enabled: !!taxSettings.enabled,
+            prices_include_tax: !!taxSettings.prices_include_tax,
+            subtotal_excl_tax: saleSubtotalExcl,
+            vat_amount: saleVat,
+            nhil_amount: saleNhil,
+            getfund_amount: saleGetfund,
+            tax_amount: saleTax,
+            total_amount,
         };
     } catch (error) {
         await client.query('ROLLBACK');

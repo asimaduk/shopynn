@@ -486,6 +486,26 @@ const ReportDetail = ({ navigation, route }) => {
                     console.log('stock summary data', data);
                     setReportData(data);
                 }
+            } else if (reportId === 'slow-moving') {
+                const res = await inventoryApi.slowMoving({ window_days: 30, max_sold: 0 });
+                const items = Array.isArray(res) ? res : [];
+                const totalValue = items.reduce((sum, it) => sum + (Number(it.stock_value) || 0), 0);
+                const zeroSales = items.filter((it) => Number(it.sold_last_window) === 0).length;
+                setReportData({
+                    cards: [
+                        { label: 'Slow-moving items', value: items.length, icon: 'trending-down', color: '#f59e0b' },
+                        { label: 'No sales in window', value: zeroSales, icon: 'calendar', color: '#ef4444' },
+                        { label: 'Stock value', value: formatCurrency(totalValue), icon: 'wallet', color: config.THEME_COLOR },
+                    ],
+                    rows: items.map((it) => ({
+                        product: it.product_name,
+                        sku: it.sku,
+                        qty: it.quantity_available,
+                        sold: it.sold_last_window,
+                        last_sale: it.last_sale_at ? String(it.last_sale_at).slice(0, 10) : 'Never',
+                        value: it.stock_value,
+                    })),
+                });
             } else if (reportId === 'sales-summary') {
                 const res = await salesApi.report(params);
                 if (res) {

@@ -37,7 +37,17 @@ export const assertOwnStockPayload = (req, body = req.body || {}) =>
         productIds: (body.products || body.items || []).map((p) => p?.id ?? p?.product_id),
     });
 
-const SCOPED_TABLES = new Set(["sales", "purchases", "warehouses", "categories", "suppliers", "locations", "expenses", "products"]);
+const SCOPED_TABLES = new Set([
+    "sales",
+    "purchases",
+    "purchase_orders",
+    "warehouses",
+    "categories",
+    "suppliers",
+    "locations",
+    "expenses",
+    "products",
+]);
 
 /** Throws a 404 unless the row `id` in `table` belongs to the caller's shop. */
 export const assertOwnRecord = async (req, table, id) => {

@@ -105,6 +105,29 @@ export function mapStockSummary(data: any): { cards: ReportCard[]; rows: ReportR
 	};
 }
 
+export function mapSlowMoving(data: any): { cards: ReportCard[]; rows: ReportRow[] } {
+	const items = Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items : [];
+	if (!items.length && !data) return { cards: [], rows: [] };
+	const totalValue = items.reduce((sum: number, it: any) => sum + (Number(it.stock_value) || 0), 0);
+	const zeroSales = items.filter((it: any) => Number(it.sold_last_window) === 0).length;
+	return {
+		cards: [
+			{ label: 'Slow-moving items', value: String(items.length), color: '#f59e0b' },
+			{ label: 'No sales in window', value: String(zeroSales), color: '#ef4444' },
+			{ label: 'Stock value', value: formatCurrency(totalValue), color: '#7c3aed' }
+		],
+		rows: items.map((it: any) => ({
+			Product: it.product_name ?? '—',
+			SKU: it.sku || '—',
+			Warehouse: it.warehouse_name ?? '—',
+			Qty: formatQty(it.quantity_available),
+			Sold: formatQty(it.sold_last_window ?? 0),
+			'Last sale': it.last_sale_at ? String(it.last_sale_at).slice(0, 10) : 'Never',
+			Value: formatCurrency(it.stock_value)
+		}))
+	};
+}
+
 export function mapSalesSummary(data: any): { cards: ReportCard[]; rows: ReportRow[] } {
 	if (!data?.overall) return { cards: [], rows: [] };
 	const o = data.overall;

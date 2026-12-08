@@ -384,6 +384,21 @@ const InvoiceReceiptSettings = ({ navigation }) => {
                     />
                 </SectionCard>
 
+                <TouchableOpacity
+                    activeOpacity={0.85}
+                    onPress={() => navigation.navigate('TaxSettings')}
+                    style={[styles.taxLinkCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                >
+                    <View style={[styles.cardIconWrap, { backgroundColor: `${config.THEME_COLOR}18` }]}>
+                        <Lucide name="percent" size={18} color={config.THEME_COLOR} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                        <AppText label="Tax settings" variant={1} fontSize={15} color={colors.text} />
+                        <AppText label="VAT, NHIL, and GETFund rates for POS" fontSize={12} color={colors.textSecondary} style={{ marginTop: 2 }} />
+                    </View>
+                    <Lucide name="chevron-right" size={20} color={colors.textTertiary} />
+                </TouchableOpacity>
+
                 <SectionCard
                     colors={colors}
                     icon="printer"
@@ -618,6 +633,15 @@ const styles = StyleSheet.create({
         height: 50,
         borderRadius: 999,
         marginTop: 4,
+    },
+    taxLinkCard: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        padding: 14,
+        borderRadius: 12,
+        borderWidth: StyleSheet.hairlineWidth,
+        marginBottom: 12,
+        gap: 12,
     },
 });
 

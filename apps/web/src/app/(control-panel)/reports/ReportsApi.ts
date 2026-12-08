@@ -48,6 +48,19 @@ const ReportsApi = api
 		getStockSummary: build.query<any, void>({
 			query: () => ({ url: '/api/inventories/summary' })
 		}),
+		getSlowMoving: build.query<
+			any,
+			{ window_days?: number; max_sold?: number; warehouse_id?: string } | undefined
+		>({
+			query: (arg) => ({
+				url: '/api/inventories/slow-moving',
+				params: {
+					window_days: arg?.window_days ?? 30,
+					max_sold: arg?.max_sold ?? 0,
+					...(arg?.warehouse_id ? { warehouse_id: arg.warehouse_id } : {})
+				}
+			})
+		}),
 		getSalesSummary: build.query<any, ReportDateRangeParams | undefined>({
 			query: (arg) => ({
 				url: '/api/sales/summary',
@@ -130,6 +143,7 @@ export const {
 	useLazyGetCashbookQuery,
 	useCreateCashbookEntryMutation,
 	useGetStockSummaryQuery,
+	useGetSlowMovingQuery,
 	useGetSalesSummaryQuery,
 	useGetTopProductsQuery,
 	useGetCustomersReportQuery,

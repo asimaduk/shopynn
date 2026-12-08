@@ -504,9 +504,7 @@ export const createPurchaseService = async (payload) => {
         }
 
         await client.query('COMMIT');
-        // console.log('committed');
-        // return result.rows[0];
-        return {status : 201}
+        return { status: 201, id: result.rows[0].id };
     } catch (error) {
         await client.query('ROLLBACK');
         throw error;

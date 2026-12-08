@@ -1,0 +1,54 @@
+appId: com.shopynn
+---
+- launchApp:
+    clearState: true
+- runFlow:
+    when:
+      visible: "Skip"
+    commands:
+      - tapOn: "Skip"
+- runFlow:
+    when:
+      visible: "Get Started"
+    commands:
+      - tapOn: "Get Started"
+- extendedWaitUntil:
+    visible: "Welcome back"
+    timeout: 45000
+- tapOn:
+    id: "login-email"
+- eraseText
+- inputText: "test@shopynn.local"
+- pressKey: Enter
+- inputText: "Test1234!"
+- hideKeyboard
+- tapOn: "Sign in"
+- repeat:
+    times: 12
+    commands:
+      - runFlow:
+          when:
+            visible: "Not now"
+          commands:
+            - tapOn: "Not now"
+      - runFlow:
+          when:
+            visible: "Dismiss"
+          commands:
+            - tapOn: "Dismiss"
+      - waitForAnimationToEnd:
+          timeout: 700
+- runFlow:
+    when:
+      visible: "Dashboard"
+    commands:
+      - tapOn: "Dashboard"
+- extendedWaitUntil:
+    visible: "Today"
+    timeout: 90000
+- assertVisible: "This month"
+- assertVisible: "Needs attention"
+- assertVisible: "Sales activity"
+- assertVisible: "Stock analytics"
+- scroll
+- assertVisible: "Orders overview"

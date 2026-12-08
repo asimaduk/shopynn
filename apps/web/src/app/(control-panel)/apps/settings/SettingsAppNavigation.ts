@@ -29,14 +29,23 @@ const SettingsAppNavigation: FuseNavItemType = {
 			subtitle: 'Invoice/receipt details and thermal print agent'
 		},
 		{
+			id: 'apps.settings.tax',
+			icon: 'heroicons-outline:receipt-percent',
+			title: 'Tax settings',
+			type: 'item',
+			url: '/apps/settings/tax-settings',
+			requiredPermissions: ['settings.view', 'receipt_settings.view'],
+			subtitle: 'VAT, NHIL, GETFund and tax-inclusive pricing'
+		},
+		{
 			id: 'apps.settings.export',
 			icon: 'heroicons-outline:arrow-down-tray',
-			title: 'Export products',
+			title: 'Data export',
 			type: 'item',
 			url: '/apps/settings/data-export',
 			requiredPermissions: ['data_export.view'],
 			featureFlag: 'dataExportBackup',
-			subtitle: 'Download your product catalog as CSV'
+			subtitle: 'Product CSV and full backup (restore not supported yet)'
 		}
 	]
 };

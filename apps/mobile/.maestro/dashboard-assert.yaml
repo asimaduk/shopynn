@@ -1,0 +1,14 @@
+appId: com.shopynn
+---
+- assertVisible: "Today"
+- assertVisible: "This month"
+- assertVisible: "Needs attention"
+- assertVisible: "Quick actions"
+- scroll
+- assertVisible:
+    text: "Sales activity"
+    optional: true
+- scroll
+- assertVisible:
+    text: "Stock analytics"
+    optional: true

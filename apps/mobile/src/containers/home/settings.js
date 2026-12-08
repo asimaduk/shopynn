@@ -74,7 +74,8 @@ const SETTINGS_ITEMS = [
     { section: 'Setups', title: 'Stores', subtitle: 'Manage store locations', screen: 'Warehouses', icon: 'store', iconColor: '#10b981' },
     { section: 'Setups', title: 'Suppliers', subtitle: 'Manage supplier information', screen: 'Suppliers', icon: 'truck', iconColor: '#f59e0b' },
     { section: 'Setups', title: 'Invoice & Receipt', subtitle: 'Invoice/receipt details and thermal print agent', screen: 'InvoiceReceiptSettings', icon: 'file-text', iconColor: config.THEME_COLOR },
-    { section: 'Setups', title: 'Export products', subtitle: 'Download your catalog as CSV', screen: 'DataExportBackup', icon: 'file-spreadsheet', iconColor: '#10b981' },
+    { section: 'Setups', title: 'Tax settings', subtitle: 'VAT, NHIL, and GETFund for POS', screen: 'TaxSettings', icon: 'percent', iconColor: '#8b5cf6' },
+    { section: 'Setups', title: 'Export & backup', subtitle: 'CSV catalog and JSON backup', screen: 'DataExportBackup', icon: 'file-spreadsheet', iconColor: '#10b981' },
     { section: 'Admin', title: 'Roles & Permissions', subtitle: 'Create and manage role permission sets', screen: 'Roles', icon: 'shield', iconColor: '#0ea5e9' },
     { section: 'Admin', title: 'Notifications', subtitle: 'Configure notification preferences', screen: 'NotificationsSetup', icon: 'bell', iconColor: '#f59e0b' },
     { section: 'Reports', title: 'Reports', subtitle: 'View business reports and analytics', screen: 'Reports', icon: 'activity', iconColor: config.THEME_COLOR },
@@ -199,8 +200,10 @@ const Settings = ({ navigation, route }) => {
     const reportsAccess = getScreenPlanAccess(user, 'Reports', subscriptionFeatures, subscriptionPlan);
     const canTransactions = canAccessScreen(user, 'ProductTransactions', subscriptionFeatures);
     const invoiceReceiptAccess = getScreenPlanAccess(user, 'InvoiceReceiptSettings', subscriptionFeatures, subscriptionPlan);
+    const taxSettingsAccess = getScreenPlanAccess(user, 'TaxSettings', subscriptionFeatures, subscriptionPlan);
     const dataExportAccess = getScreenPlanAccess(user, 'DataExportBackup', subscriptionFeatures, subscriptionPlan);
     const canInvoiceReceipt = invoiceReceiptAccess.show;
+    const canTaxSettings = taxSettingsAccess.show;
     const canDataExport = dataExportAccess.show;
     const companyProfileAccess = getScreenPlanAccess(user, 'CompanyProfile', subscriptionFeatures, subscriptionPlan);
     const canCompanyProfile = companyProfileAccess.show;
@@ -239,7 +242,7 @@ const Settings = ({ navigation, route }) => {
     const showPeopleSection = canCustomers || canUsers;
     const showExpensesSection = canExpenditures;
     const showSetupsSection =
-        canGoLive || canCompanyProfile || canWarehouses || canSuppliers || canInvoiceReceipt || canDataExport;
+        canGoLive || canCompanyProfile || canWarehouses || canSuppliers || canInvoiceReceipt || canTaxSettings || canDataExport;
     const showAdminSection = canRoles || canNotificationsSetup;
     const showReportsSection = canReports;
     const showPlatformSection =
@@ -1181,6 +1184,41 @@ const Settings = ({ navigation, route }) => {
                                     ),
                                 },
                                 {
+                                    key: 'tax-settings',
+                                    show: canTaxSettings,
+                                    node: (
+                                        <TouchableOpacity
+                                            activeOpacity={0.6}
+                                            onPress={() =>
+                                                navigateToScreenOrUpgrade(
+                                                    navigation,
+                                                    user,
+                                                    'TaxSettings',
+                                                    subscriptionFeatures,
+                                                    undefined,
+                                                    subscriptionPlan,
+                                                )
+                                            }
+                                            style={styles.menuItem}
+                                        >
+                                            <View style={[styles.menuIcon, { backgroundColor: colors.surfaceSecondary }]}>
+                                                <Lucide name="percent" color="#8b5cf6" size={20} />
+                                            </View>
+                                            <View style={styles.menuContent}>
+                                                <AppText label="Tax settings" variant={2} color={colors.text} fontSize={15} />
+                                                <AppText
+                                                    label="Enable VAT, NHIL, and GETFund on POS sales"
+                                                    variant={2}
+                                                    color={colors.textTertiary}
+                                                    fontSize={12}
+                                                    style={{ marginTop: 2 }}
+                                                />
+                                            </View>
+                                            {renderPlanGateTrailing(taxSettingsAccess)}
+                                        </TouchableOpacity>
+                                    ),
+                                },
+                                {
                                     key: 'invoice-receipt',
                                     show: canInvoiceReceipt,
                                     node: (
@@ -1239,8 +1277,8 @@ const Settings = ({ navigation, route }) => {
                                                 <Lucide name="database" color="#10b981" size={20} />
                                             </View>
                                             <View style={styles.menuContent}>
-                                                <AppText label={'Export products'} variant={2} color={colors.text} fontSize={15} />
-                                                <AppText label={'Download your catalog as CSV'} variant={2} color={colors.textTertiary} fontSize={12} style={{ marginTop: 2 }} />
+                                                <AppText label={'Export & backup'} variant={2} color={colors.text} fontSize={15} />
+                                                <AppText label={'CSV catalog and JSON backup pack'} variant={2} color={colors.textTertiary} fontSize={12} style={{ marginTop: 2 }} />
                                             </View>
                                             {renderPlanGateTrailing(dataExportAccess)}
                                         </TouchableOpacity>

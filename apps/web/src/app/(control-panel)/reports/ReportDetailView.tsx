@@ -44,6 +44,7 @@ import {
 	useGetProfitAndLossQuery,
 	useGetPurchasesSuppliersSummaryQuery,
 	useGetSalesSummaryQuery,
+	useGetSlowMovingQuery,
 	useGetStockSummaryQuery,
 	useGetTopProductsQuery,
 	useGetTransfersSummaryQuery,
@@ -61,6 +62,7 @@ import {
 	mapProfitLoss,
 	mapPurchasesSuppliers,
 	mapSalesSummary,
+	mapSlowMoving,
 	mapStaffReport,
 	mapStockSummary,
 	mapTopProducts,
@@ -91,6 +93,7 @@ function useReportRows(
 	const skipPl = reportId !== 'profit-loss';
 	const skipCash = reportId !== 'cashbook';
 	const skipStock = reportId !== 'stock-summary';
+	const skipSlow = reportId !== 'slow-moving';
 	const skipSales = reportId !== 'sales-summary';
 	const skipTop = reportId !== 'top-products';
 	const skipCust = reportId !== 'sales-by-customer';
@@ -124,6 +127,7 @@ function useReportRows(
 		placeholderData: (previousData) => previousData
 	});
 	const stock = useGetStockSummaryQuery(undefined, { skip: skipStock });
+	const slow = useGetSlowMovingQuery({ window_days: 30, max_sold: 0 }, { skip: skipSlow });
 	const sales = useGetSalesSummaryQuery(dateArg, { skip: skipSales });
 	const top = useGetTopProductsQuery(topArg, { skip: skipTop });
 	const cust = useGetCustomersReportQuery(dateArg, { skip: skipCust });
@@ -158,6 +162,13 @@ function useReportRows(
 					...emptyMeta,
 					loading: stock.isLoading || stock.isFetching,
 					isError: stock.isError
+				};
+			case 'slow-moving':
+				return {
+					...mapSlowMoving(slow.data),
+					...emptyMeta,
+					loading: slow.isLoading || slow.isFetching,
+					isError: slow.isError
 				};
 			case 'sales-summary':
 				return {
@@ -232,6 +243,10 @@ function useReportRows(
 		stock.isLoading,
 		stock.isFetching,
 		stock.isError,
+		slow.data,
+		slow.isLoading,
+		slow.isFetching,
+		slow.isError,
 		sales.data,
 		sales.isLoading,
 		sales.isFetching,
@@ -308,7 +323,7 @@ export default function ReportDetailView(props: ReportDetailViewProps) {
 	const canAddCashbook = hasPermissionCodes(user, 'expenses.create');
 
 	const dateArg = useMemo(() => {
-		if (reportId === 'stock-summary') return undefined;
+		if (reportId === 'stock-summary' || reportId === 'slow-moving') return undefined;
 		if (preset === 'custom') {
 			if (!customStart || !customEnd) return undefined;
 			return getApiDateRange('custom', new Date(`${customStart}T00:00`), new Date(`${customEnd}T00:00`));
@@ -372,7 +387,7 @@ export default function ReportDetailView(props: ReportDetailViewProps) {
 	const perm =
 		reportId === 'audit-trail' ? (['audit_logs.view', 'audit.view'] as const) : (['reports.view'] as const);
 
-	const showDateControls = reportId !== 'stock-summary';
+	const showDateControls = reportId !== 'stock-summary' && reportId !== 'slow-moving';
 	const rangeSummary = showDateControls
 		? preset === 'custom' && customStart && customEnd
 			? `${customStart} → ${customEnd}`

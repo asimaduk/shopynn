@@ -21,6 +21,7 @@ import FuseSvgIcon from '@fuse/core/FuseSvgIcon';
 import toast from 'react-hot-toast';
 import { useImportECommerceProductRowMutation } from '../../../ECommerceApi';
 import useNavigate from '@fuse/hooks/useNavigate';
+import { createProductSlug } from '@/utils/productSlug';
 
 export type ImportRow = {
 	name: string;
@@ -34,13 +35,6 @@ export type ImportRow = {
 	/** Store reference code or exact store name; blank = current store */
 	store_code: string;
 };
-
-function createSlug(slg: string) {
-	if (!slg) return '';
-	let rtn = `${slg}`.toLowerCase();
-	rtn = rtn.split(' ').join('-');
-	return rtn;
-}
 
 function parseOpeningQty(raw: unknown): number {
 	if (raw === '' || raw == null) return 0;
@@ -81,7 +75,7 @@ function mapSheetRows(json: Record<string, unknown>[]): ImportRow[] {
 
 function buildImportPayload(row: ImportRow, rowIndex: number): Record<string, unknown> {
 	const name = String(row.name).trim();
-	const slug = createSlug(name) || `import-${Date.now()}-${rowIndex}`;
+	const slug = createProductSlug(name) || `import-${Date.now()}-${rowIndex}`;
 	const unitPrice = parseFloat(String(row.retail_price)) || 0;
 	const wholesaleRaw = row.wholesale_price;
 	const altPrice =

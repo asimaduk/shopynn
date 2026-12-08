@@ -1,5 +1,5 @@
 import express from "express";
-import { createProduct, importProductRow, getAllProducts, getProductsByCategory, updateProduct, updateProductImages, uploadProductImages, changeProductPrice, getProductById, deleteProduct, getProductBySlug, changeProductStatus, getAllTransfers, createTransfer, receiveTransfer, getAllTransferById, getAllProductsCount, getProductsForExport, getCatalog, getCatalogProductById } from "../controllers/product.js";
+import { createProduct, importProductRow, getAllProducts, getProductsByCategory, updateProduct, updateProductImages, uploadProductImages, changeProductPrice, getProductById, getProductVariants, deleteProduct, getProductBySlug, changeProductStatus, getAllTransfers, createTransfer, receiveTransfer, getAllTransferById, getAllProductsCount, getProductsForExport, getCatalog, getCatalogProductById } from "../controllers/product.js";
 import { uploadImages } from "../controllers/image.js";
 import { requireAnyPermission, requirePermission } from "../middleware/requirePermission.js";
 import requireFeature from "../middleware/requireFeature.js";
@@ -27,6 +27,7 @@ router.post(
     receiveTransfer
 );
 router.get("/slug/:slug", requirePermission("products.view"), getProductBySlug);
+router.get("/:id/variants", requirePermission("products.view"), getProductVariants);
 router.get("/:id", requirePermission("products.view"), getProductById);
 router.post("/update-images", requirePermission("products.update_images"), blockDemoSensitive, updateProductImages);
 router.post("/:id/images/upload", requirePermission("products.update_images"), blockDemoSensitive, uploadImages.any(), uploadProductImages);

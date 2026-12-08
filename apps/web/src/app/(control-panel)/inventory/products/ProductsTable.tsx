@@ -155,7 +155,7 @@ function ProductsTable() {
 				Cell: ({ row }) => (
 					<Typography
 						component={Link}
-						to={`/inventory/products/${row.original.slug || row.original.id}/view`}
+						to={`/inventory/products/${row.original.slug}/view`}
 						role="button"
 						sx={{
 							color: 'primary.main',
@@ -289,7 +289,7 @@ function ProductsTable() {
 						key={0}
 						onClick={() => {
 							closeMenu();
-							navigate(`/inventory/products/${row.original.slug || row.original.id}/view`);
+							navigate(`/inventory/products/${row.original.slug}/view`);
 						}}
 					>
 						<ListItemIcon>
@@ -301,7 +301,7 @@ function ProductsTable() {
 						key={1}
 						onClick={() => {
 							closeMenu();
-							navigate(`/inventory/products/${row.original.slug || row.original.id}`);
+							navigate(`/inventory/products/${row.original.slug}`);
 						}}
 					>
 						<ListItemIcon>
@@ -351,7 +351,7 @@ function ProductsTable() {
 						key={3}
 						onClick={() => {
 							closeMenu();
-							navigate(`/inventory/transactions?product=${row.original.slug}&product_id=${row.original.id}&name=${row.original.name}`);
+							navigate(`/inventory/transactions?product=${encodeURIComponent(row.original.slug)}&name=${encodeURIComponent(row.original.name)}`);
 						}}
 					>
 						<ListItemIcon>

@@ -2,6 +2,7 @@
 
 const VALID_REPORT_IDS = new Set([
 	'stock-summary',
+	'slow-moving',
 	'sales-summary',
 	'top-products',
 	'sales-by-customer',

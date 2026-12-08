@@ -9,6 +9,7 @@ const ProductModel = (data: PartialDeep<EcommerceProduct>) =>
 	_.defaults(data || {}, {
 		id: '', //_.uniqueId('product-'),
 		name: '',
+		slug: '',
 		handle: '',
 		description: '',
 		categories: [],
@@ -41,6 +42,9 @@ const ProductModel = (data: PartialDeep<EcommerceProduct>) =>
 		extraShippingFee: 0,
 		price: '',
 		active: true,
+		is_taxable: true,
+		variant_label: '',
+		parent_product_id: null as string | null,
 		image: '',
 		total: ''
 	});
