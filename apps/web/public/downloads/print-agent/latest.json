@@ -1,16 +1,16 @@
 {
   "schema_version": 1,
   "name": "Shopynn Print",
-  "version": "1.0.0",
-  "published_at": "2026-12-04T22:59:59.646Z",
+  "version": "1.0.1",
+  "published_at": "2026-12-08T21:33:56.746Z",
   "zadig_url": "https://zadig.akeo.ie/",
   "notes": "Install on the checkout PC with the USB thermal printer, then pair from Settings → Invoice & Receipt.",
   "platforms": {
     "macos": {
-      "filename": "ShopynnPrint-1.0.0.pkg",
+      "filename": "ShopynnPrint-1.0.1.pkg",
       "url": "https://api.shopynn.app/api/public/print-agent/download/macos",
-      "sha256": "ac882cc97565cd888d4dd313846e51ac42ad96045184f5cd7ac6ca236a588d94",
-      "size": 46650923
+      "sha256": "c56cb8539b0975c0538f88a58da07ad84398e83463c415833db954610e639ad1",
+      "size": 46658512
     }
   }
 }
