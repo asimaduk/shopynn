@@ -14,6 +14,12 @@ import {
 import { SUPER_ADMIN_EXCLUDED_PERMISSION_CODES } from "../constants/permissionCodes.js";
 import { getUserPermissionsService } from "./userRole.js";
 import { projectTenantSettings } from "../utils/bulkDiscount.js";
+import { getPlatformVasAccessSettingsService } from "./platformSettings.js";
+import {
+    applyPlatformVasGate,
+    applyVasFeatureGate,
+    getVasTenantAccessFromSettings,
+} from "../utils/vasTenantAccess.js";
 import { maskEmail } from "../util/devOtp.js";
 import { generatePassword } from "../util/secureRandom.js";
 
@@ -214,11 +220,19 @@ export const getUserByIdService = async (id) => {
                     );
                     if (subRes.rowCount) {
                         const subRow = subRes.rows[0];
-                        const entitlementFeatures = await resolveSubscriptionFeatureCodesService({
+                        const planFeatures = await resolveSubscriptionFeatureCodesService({
                             subscriptionId: subRow.id,
                             subscriptionName: subRow.name,
                             fallbackFeatures: subRow.features,
                         });
+                        const platformVas = await getPlatformVasAccessSettingsService();
+                        const entitlementFeatures = applyVasFeatureGate(
+                            planFeatures,
+                            applyPlatformVasGate(
+                                getVasTenantAccessFromSettings(tenantRes.rows[0].settings),
+                                platformVas
+                            )
+                        );
                         subscription = {
                             id: subRow.id,
                             name: subRow.name,

@@ -25,11 +25,17 @@ export const isTelecelMomoProvider = (provider = '') => {
     return key === 'vod' || key === 'vodafone' || key === 'telecel';
 };
 
-/** Normalize to local Ghana MSISDN 0XXXXXXXXX. */
+/** Digits only, max 10 — safe for controlled inputs while typing/backspacing. */
+export const ghanaPhoneDigitsOnly = (raw) => String(raw || '').replace(/\D/g, '').slice(0, 10);
+
+/** Normalize to local Ghana MSISDN 0XXXXXXXXX (use on blur / submit, not every keystroke). */
 export const normalizeGhanaMomoNumber = (raw) => {
     let digits = String(raw || '').replace(/\D/g, '');
-    if (digits.startsWith('233') && digits.length >= 12) digits = `0${digits.slice(3)}`;
-    else if (digits.length === 9) digits = `0${digits}`;
+    if (digits.startsWith('233') && digits.length >= 12) {
+        digits = `0${digits.slice(3)}`;
+    } else if (digits.length === 9 && !digits.startsWith('0')) {
+        digits = `0${digits}`;
+    }
     return digits.slice(0, 10);
 };
 

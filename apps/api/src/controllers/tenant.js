@@ -4,6 +4,7 @@ import {
     updateTenantService,
     listTenantsDirectoryService,
     getTenantDirectoryDetailService,
+    updateTenantVasAccessService,
 } from "../models/tenant.js";
 import { assignServingMerchantService } from "../models/merchant.js";
 import { getPrinterSetupEntitlementForTenantService } from "../models/onboardingQuote.js";
@@ -138,6 +139,19 @@ export const getTenantDirectoryDetail = async (req, res, next) => {
         if (!data) return handleResponse(res, 404, "Tenant not found.", null);
         handleResponse(res, 200, "Tenant detail.", data);
     } catch (error) {
+        next(error);
+    }
+};
+
+/** PUT /tenants/admin/:id/vas-access — platform enable/disable Quick Vend + services */
+export const updateTenantVasAccess = async (req, res, next) => {
+    try {
+        const result = await updateTenantVasAccessService(req.params.id, req.body || {});
+        handleResponse(res, 200, "VAS access updated.", result);
+    } catch (error) {
+        if (error.message?.includes("not found")) {
+            return handleResponse(res, 404, error.message, null);
+        }
         next(error);
     }
 };

@@ -1,5 +1,10 @@
 import pool from "../config/db.js";
 import { resolveSubscriptionFeatureCodesService } from "../models/subscription.js";
+import { getPlatformVasAccessSettingsService } from "../models/platformSettings.js";
+import {
+    applyPlatformVasGate,
+    getVasTenantAccessFromSettings,
+} from "../utils/vasTenantAccess.js";
 
 /**
  * Middleware that requires the authenticated user's tenant to have an active subscription.
@@ -15,7 +20,7 @@ const requireActiveSubscription = async (req, res, next) => {
 
     try {
         const result = await pool.query(
-            `SELECT s.id, s.name, s.status, s.start_at, s.end_at, s.features
+            `SELECT s.id, s.name, s.status, s.start_at, s.end_at, s.features, t.settings AS tenant_settings
              FROM tenants t
              INNER JOIN subscriptions s ON t.subscription_id = s.id
              WHERE t.id = $1`,
@@ -53,20 +58,27 @@ const requireActiveSubscription = async (req, res, next) => {
             });
         }
 
-        const features = await resolveSubscriptionFeatureCodesService({
+        const planFeatures = await resolveSubscriptionFeatureCodesService({
             subscriptionId: sub.id,
             subscriptionName: sub.name,
             fallbackFeatures: sub.features,
         });
-
+        const platformVas = await getPlatformVasAccessSettingsService();
+        const vasAccess = applyPlatformVasGate(
+            getVasTenantAccessFromSettings(sub.tenant_settings),
+            platformVas
+        );
+        // Keep plan features intact for requireFeature (plan entitlement).
+        // Platform/shop Quick Vend gate is enforced via requireVasAccess + UI session strip.
         req.subscription = {
             id: sub.id,
             name: sub.name,
             status: sub.status,
             start_at: sub.start_at,
             end_at: sub.end_at,
-            features,
+            features: planFeatures,
         };
+        req.vasAccess = vasAccess;
         next();
     } catch (err) {
         console.error("requireActiveSubscription:", err);

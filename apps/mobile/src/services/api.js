@@ -521,6 +521,22 @@ export const products = {
     variants: (id) => axios.get(`/products/${id}/variants`).then((res) => getData(res)),
 };
 
+// —— Hubtel VAS / Quick Vend ——
+export const vas = {
+    catalog: () => axios.get('/vas/catalog').then((res) => getData(res)),
+    inquire: (params) => axios.get('/vas/inquire', { params }).then((res) => getData(res)),
+    bundles: (params) => axios.get('/vas/bundles', { params }).then((res) => getData(res)),
+    vend: (body) => axios.post('/vas/vend', body).then((res) => getData(res)),
+    transactions: (params) => axios.get('/vas/transactions', { params }).then((res) => normalizeList(getData(res))),
+    transaction: (id) => axios.get(`/vas/transactions/${id}`).then((res) => getData(res)),
+    status: (id) => axios.get(`/vas/transactions/${id}/status`).then((res) => getData(res)),
+    wallet: () => axios.get('/vas/wallet').then((res) => getData(res)),
+    ledger: (params) => axios.get('/vas/wallet/ledger', { params }).then((res) => normalizeList(getData(res))),
+    createDepositRequest: (body) => axios.post('/vas/wallet/deposit-requests', body).then((res) => getData(res)),
+    depositRequests: (params) =>
+        axios.get('/vas/wallet/deposit-requests', { params }).then((res) => normalizeList(getData(res))),
+};
+
 // —— POS shifts ——
 export const posShifts = {
     list: (params) => axios.get('/pos/shifts', { params }).then((res) => normalizeList(getData(res))),
@@ -831,6 +847,7 @@ export default {
     roles,
     permissions,
     posShifts,
+    vas,
     taxSettings,
     purchaseOrders,
     dataExport,

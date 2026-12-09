@@ -60,6 +60,15 @@ const navigationConfig: FuseNavItemType[] = [
 				requiredFeatures: ['sales.create']
 			},
 			{
+				id: 'trading.quick-vend',
+				title: 'Quick Vend',
+				type: 'item',
+				icon: 'heroicons-outline:bolt',
+				url: '/trading/quick-vend',
+				requiredPermissions: ['vas.vend'],
+				requiredFeatures: ['vas.vend']
+			},
+			{
 				id: 'trading.local-sales',
 				title: 'Pending sales',
 				type: 'item',
@@ -76,6 +85,24 @@ const navigationConfig: FuseNavItemType[] = [
 				url: '/trading/pos-momo-payments',
 				requiredPermissions: ['sales.create'],
 				requiredFeatures: ['sales.create']
+			},
+			{
+				id: 'trading.vas-wallet',
+				title: 'VAS float',
+				type: 'item',
+				icon: 'heroicons-outline:wallet',
+				url: '/trading/vas-wallet',
+				requiredPermissions: ['vas.wallet.view'],
+				requiredFeatures: ['vas.wallet.view']
+			},
+			{
+				id: 'trading.vas-transactions',
+				title: 'VAS transactions',
+				type: 'item',
+				icon: 'heroicons-outline:queue-list',
+				url: '/trading/vas-transactions',
+				requiredPermissions: ['vas.wallet.view'],
+				requiredFeatures: ['vas.wallet.view']
 			},
 			{
 				id: 'trading.sales-list',
@@ -506,6 +533,24 @@ const navigationConfig: FuseNavItemType[] = [
 				icon: 'heroicons-outline:calculator',
 				url: '/tenants-directory/payment-charge',
 				requiredPermissions: ['tenants.directory.view'],
+				requiredFeatures: ['tenants.directory.view']
+			},
+			{
+				id: 'platform.vasAccess',
+				title: 'Quick Vend',
+				type: 'item',
+				icon: 'heroicons-outline:bolt',
+				url: '/tenants-directory/vas-access',
+				requiredPermissions: ['tenants.directory.view'],
+				requiredFeatures: ['tenants.directory.view']
+			},
+			{
+				id: 'platform.vasOps',
+				title: 'VAS ops',
+				type: 'item',
+				icon: 'heroicons-outline:banknotes',
+				url: '/tenants-directory/vas-ops',
+				requiredPermissions: ['tenants.directory.view', 'vas.wallet.credit'],
 				requiredFeatures: ['tenants.directory.view']
 			},
 			{

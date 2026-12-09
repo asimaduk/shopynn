@@ -163,7 +163,7 @@ const GetStarted = ({ navigation }) => {
                     backgroundColor={config.THEME_COLOR}
                 />
             ) : null}
-            <SafeAreaView style={styles.safeArea} edges={['top']}>
+            <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
                 <View style={styles.skipRow}>
                     <TouchableOpacity activeOpacity={0.8} onPress={skip} style={styles.skipBtn}>
                         <AppText label="Skip" fontSize={15} color={colors.textSecondary} />
@@ -332,8 +332,9 @@ const styles = StyleSheet.create({
     },
     footer: {
         paddingHorizontal: 24,
-        paddingBottom: 32,
         paddingTop: 16,
+        // SafeAreaView edges include bottom; keep a little breathing room above the inset
+        paddingBottom: Platform.OS === 'android' ? 16 : 24,
     },
     dotsRow: {
         flexDirection: 'row',

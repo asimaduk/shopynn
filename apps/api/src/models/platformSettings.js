@@ -10,6 +10,14 @@ import {
     SIGNUP_NOTIFICATION_EMAILS_KEY,
     normalizeSignupNotificationEmails,
 } from "../utils/platformSignupNotify.js";
+import {
+    PLATFORM_VAS_ACCESS_KEY,
+    normalizePlatformVasAccess,
+} from "../utils/platformVasAccess.js";
+
+/** Short TTL so login/subscription checks stay cheap after admin toggles. */
+let platformVasCache = { at: 0, value: null };
+const PLATFORM_VAS_CACHE_MS = 10_000;
 
 export async function getPlatformSettingService(key) {
     const res = await pool.query(
@@ -85,5 +93,35 @@ export async function updateSignupNotificationEmailsService(patch, updatedBy = n
     }
     const next = normalizeSignupNotificationEmails(raw);
     await upsertPlatformSettingService(SIGNUP_NOTIFICATION_EMAILS_KEY, next, updatedBy);
+    return next;
+}
+
+export async function getPlatformVasAccessSettingsService({ bypassCache = false } = {}) {
+    const now = Date.now();
+    if (
+        !bypassCache &&
+        platformVasCache.value &&
+        now - platformVasCache.at < PLATFORM_VAS_CACHE_MS
+    ) {
+        return platformVasCache.value;
+    }
+    const row = await getPlatformSettingService(PLATFORM_VAS_ACCESS_KEY);
+    const next = normalizePlatformVasAccess(row?.value);
+    platformVasCache = { at: now, value: next };
+    return next;
+}
+
+export async function updatePlatformVasAccessSettingsService(patch, updatedBy = null) {
+    const current = await getPlatformVasAccessSettingsService({ bypassCache: true });
+    const next = normalizePlatformVasAccess({
+        ...current,
+        ...(patch && typeof patch === "object" ? patch : {}),
+        enabled:
+            patch && typeof patch === "object" && Object.prototype.hasOwnProperty.call(patch, "enabled")
+                ? Boolean(patch.enabled)
+                : current.enabled,
+    });
+    await upsertPlatformSettingService(PLATFORM_VAS_ACCESS_KEY, next, updatedBy);
+    platformVasCache = { at: Date.now(), value: next };
     return next;
 }

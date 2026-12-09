@@ -172,11 +172,18 @@ export function evaluateFeatureAccess(
 	const permissionOk = hasPermissionCodes(user, requiredCodes);
 	const entitled = getUserEntitledFeatures(user);
 	const missingFeatures = featuresToCheck.filter((f) => !entitled.includes(f));
+	const isVasFeature = (code: string) => String(code || '').toLowerCase().startsWith('vas.');
+	const vasOnly =
+		featuresToCheck.length > 0 && featuresToCheck.every((f) => isVasFeature(f));
 	// Prefer DB entitlements; fall back to canonical tier map so incomplete
 	// subscription_tier_features (common after restores) still unlock Premium.
+	// Quick Vend (vas.*) is also gated by platform/shop switches that strip session
+	// features — never re-open those via tier fallback.
 	const planOk =
 		featuresToCheck.length === 0 ||
-		featuresToCheck.some((f) => entitled.includes(f) || userMeetsFeatureTier(user, f));
+		featuresToCheck.some((f) =>
+			entitled.includes(f) || (!isVasFeature(f) && userMeetsFeatureTier(user, f))
+		);
 
 	if (!permissionOk) {
 		return { allowed: false, deniedBy: 'permission', missingFeatures };
@@ -188,16 +195,18 @@ export function evaluateFeatureAccess(
 		if (featuresToCheck.some((f) => isPlatformFeatureCode(f))) {
 			return { allowed: true, missingFeatures: [] };
 		}
-		// Platform operators with the role permission skip tenant upgrade locks
-		// (e.g. Online Orders) — staff are not sold plan upgrades.
-		if (hasPermissionCodes(user, 'tenants.directory.view')) {
+		// Platform operators skip tenant upgrade locks (e.g. Online Orders), but not
+		// Quick Vend — that is intentionally platform/shop gated in session features.
+		if (!vasOnly && hasPermissionCodes(user, 'tenants.directory.view')) {
 			return { allowed: true, missingFeatures: [] };
 		}
 		return {
 			allowed: false,
 			deniedBy: 'plan',
 			missingFeatures,
-			requiredPlanName: getMinimumTierDisplayForFeatures(featuresToCheck)
+			requiredPlanName: vasOnly
+				? undefined
+				: getMinimumTierDisplayForFeatures(featuresToCheck)
 		};
 	}
 	return { allowed: true, missingFeatures: [] };
@@ -260,6 +269,10 @@ export function resolveNavItemAccess(
 	if (access.deniedBy === 'plan') {
 		// Merchants / tenants / marketing admin etc. are not subscription upsells.
 		if (isPlatformNavItem(features)) {
+			return { visible: false, locked: false };
+		}
+		// Quick Vend platform/shop gate strips session features — hide, don't lock to upgrade.
+		if (features.length > 0 && features.every((f) => String(f).startsWith('vas.'))) {
 			return { visible: false, locked: false };
 		}
 		return {

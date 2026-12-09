@@ -50,7 +50,8 @@ const subscriptionTagTypes = [
 	'posPendingMomo',
 	'GoLiveNav',
 	'appVersions',
-	'signupNotificationEmails'
+	'signupNotificationEmails',
+	'platformVasAccess'
 ] as const;
 
 const SubscriptionApi = api.enhanceEndpoints({ addTagTypes: subscriptionTagTypes }).injectEndpoints({
@@ -181,6 +182,18 @@ const SubscriptionApi = api.enhanceEndpoints({ addTagTypes: subscriptionTagTypes
 			}),
 			invalidatesTags: ['signupNotificationEmails']
 		}),
+		getPlatformVasAccess: build.query<{ enabled: boolean }, void>({
+			query: () => ({ url: '/api/platform-settings/vas-access' }),
+			providesTags: ['platformVasAccess']
+		}),
+		updatePlatformVasAccess: build.mutation<{ enabled: boolean }, { enabled: boolean }>({
+			query: (body) => ({
+				url: '/api/platform-settings/vas-access',
+				method: 'PUT',
+				body
+			}),
+			invalidatesTags: ['platformVasAccess']
+		}),
 		getMySettlementSummary: build.query<
 			{
 				/** Net of MoMo refunds paid back through Paystack. */
@@ -254,6 +267,8 @@ export const {
 	useUpdateMomoPaymentChargeMutation,
 	useGetSignupNotificationEmailsQuery,
 	useUpdateSignupNotificationEmailsMutation,
+	useGetPlatformVasAccessQuery,
+	useUpdatePlatformVasAccessMutation,
 	useGetAppVersionsQuery,
 	useCreateAppVersionMutation,
 	useUpdateAppVersionMutation,

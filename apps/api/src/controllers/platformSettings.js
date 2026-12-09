@@ -1,9 +1,11 @@
 import { handleResponse } from "../util/handleresponse.js";
 import {
     getMomoPaymentChargeSettingsService,
+    getPlatformVasAccessSettingsService,
     getSignupNotificationEmailsService,
     getTenantMomoFeePayerService,
     updateMomoPaymentChargeSettingsService,
+    updatePlatformVasAccessSettingsService,
     updateSignupNotificationEmailsService,
 } from "../models/platformSettings.js";
 
@@ -42,6 +44,25 @@ export const updateSignupNotificationEmails = async (req, res, next) => {
     try {
         const settings = await updateSignupNotificationEmailsService(req.body || {}, req.user?.id);
         handleResponse(res, 200, "Signup notification emails updated.", settings);
+    } catch (error) {
+        next(error);
+    }
+};
+
+/** Platform super admin — global Quick Vend kill switch. */
+export const getPlatformVasAccess = async (req, res, next) => {
+    try {
+        const settings = await getPlatformVasAccessSettingsService({ bypassCache: true });
+        handleResponse(res, 200, "Platform VAS access.", settings);
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const updatePlatformVasAccess = async (req, res, next) => {
+    try {
+        const settings = await updatePlatformVasAccessSettingsService(req.body || {}, req.user?.id);
+        handleResponse(res, 200, "Platform VAS access updated.", settings);
     } catch (error) {
         next(error);
     }

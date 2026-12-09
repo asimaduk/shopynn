@@ -50,6 +50,8 @@ import posShiftRoutes from "./posShiftRoutes.js";
 import taxSettingsRoutes from "./taxSettingsRoutes.js";
 import purchaseOrderRoutes from "./purchaseOrderRoutes.js";
 import dataExportRoutes from "./dataExportRoutes.js";
+import vasRoutes from "./vasRoutes.js";
+import { vasWebhook } from "../controllers/vas.js";
 
 router.use('/users', userroutes);
 router.use("/demo", demoRoutes);
@@ -85,6 +87,8 @@ router.use("/orders", auth, requireActiveSubscription, orderroutes);
 router.use("/customer-profiles", auth, requireActiveSubscription, customerprofileroutes);
 router.use("/store-orders", auth, requireActiveSubscription, storeorderroutes);
 router.post("/payments/webhook", express.raw({ type: "application/json" }), paymentWebhook);
+router.post("/webhooks/hubtel/vas", vasWebhook);
+router.use("/vas", auth, requireActiveSubscription, vasRoutes);
 router.use("/payments", auth, paymentroutes); //requireActiveSubscription
 router.use("/notifications", auth, requireActiveSubscription, notificationroutes);
 router.use("/subscriptions", auth, subscriptionroutes);

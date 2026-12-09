@@ -1,6 +1,12 @@
 import pool from "../config/db.js";
 import { v4 as uuidv4 } from "uuid";
 import { resolveSubscriptionTypeConfigService } from "./billingCatalog.js";
+import { getPlatformVasAccessSettingsService } from "./platformSettings.js";
+import {
+    applyPlatformVasGate,
+    applyVasFeatureGate,
+    getVasTenantAccessFromSettings,
+} from "../utils/vasTenantAccess.js";
 
 const KNOWN_SUBSCRIPTION_TYPES = new Set([1, 2, 3, 4, 5]);
 
@@ -404,7 +410,8 @@ export const getCurrentSubscriptionWithPaymentsService = async (user, options = 
     const paymentsLimit = Math.min(Math.max(Number(options.paymentsLimit) || 4, 1), 200);
 
     const subResult = await pool.query(
-        `SELECT s.id, s.name, s.description, s.amount, s.billing_interval, s.status, s.start_at, s.end_at, s.features, s.created_at, s.updated_at
+        `SELECT s.id, s.name, s.description, s.amount, s.billing_interval, s.status, s.start_at, s.end_at, s.features, s.created_at, s.updated_at,
+                t.settings AS tenant_settings
          FROM tenants t
          INNER JOIN subscriptions s ON t.subscription_id = s.id
          WHERE t.id = $1`,
@@ -416,11 +423,16 @@ export const getCurrentSubscriptionWithPaymentsService = async (user, options = 
     }
 
     const sub = subResult.rows[0];
-    const features = await resolveSubscriptionFeatureCodesService({
+    const planFeatures = await resolveSubscriptionFeatureCodesService({
         subscriptionId: sub.id,
         subscriptionName: sub.name,
         fallbackFeatures: sub.features,
     });
+    const platformVas = await getPlatformVasAccessSettingsService();
+    const features = applyVasFeatureGate(
+        planFeatures,
+        applyPlatformVasGate(getVasTenantAccessFromSettings(sub.tenant_settings), platformVas)
+    );
 
     const usage = await getTenantSubscriptionUsageService(tenant_id);
 

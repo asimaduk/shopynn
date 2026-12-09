@@ -10,6 +10,7 @@ import {
 	Input,
 	Paper,
 	Skeleton,
+	Stack,
 	Tab,
 	Tabs,
 	TextField,
@@ -42,7 +43,6 @@ import { useGetWarehousesQuery } from '../../setups/stores/WarehouseApi';
 import { normalizeWarehousePrinterType } from '../../setups/stores/models/WarehouseModel';
 import { allocateNextInvoiceNumber, loadInvoiceNumberingConfig } from '@/utils/invoiceNumbering';
 import PosShiftBar from './PosShiftBar';
-
 import { store } from 'src/store/store';
 
 import { useAppDispatch, useAppSelector } from 'src/store/hooks';

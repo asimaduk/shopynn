@@ -21,6 +21,7 @@ export const ROUTE_GUARD_ALLOWLIST = {
     "POST /users/shop-owner-signup/verify-email-otp": PUBLIC("Shop owner sign-up."),
     "POST /tenants/setup": PUBLIC("Shop sign-up; requires a verified owner email token."),
     "POST /payments/webhook": PUBLIC("Paystack webhook; verified by HMAC signature."),
+    "POST /webhooks/hubtel/vas": PUBLIC("Hubtel Commission Services callback; matched by ClientReference."),
     "GET /images/": PUBLIC("Image bytes for <img> tags and the storefront."),
     "GET /app-versions/check": PUBLIC("App update check."),
     "POST /public/newsletter/subscribe": PUBLIC("Marketing site form."),

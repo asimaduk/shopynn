@@ -58,6 +58,8 @@ import NewAdjustments from '../containers/home/new_adjustments';
 import PendingSales from '../containers/home/pending_sales';
 import GoLiveWizard from '../containers/settings/go_live_wizard';
 import PendingMomoPayments from '../containers/home/pending_momo_payments';
+import VasTransactions from '../containers/home/vas_transactions';
+import QuickVend from '../containers/home/quick_vend';
 import CategoryForm from '../containers/settings/category_form';
 import ProductsByCategory from '../containers/home/products_by_category';
 import CreateWarehouse from '../containers/settings/create_warehouse';
@@ -509,6 +511,7 @@ function MainNavigator({ user, onNavigationStateChange }) {
                 <Stack.Screen name="Search" component={Search} options={{ headerShown: false }} />
                 <Stack.Screen name="BarcodeScanner" component={BarcodeScanner} options={{ headerShown: false }} />
                 <Stack.Screen name="NewSale" component={NewSale} options={{ headerShown: false }} />
+                <Stack.Screen name="QuickVend" component={QuickVend} options={{ headerShown: false }} />
                 <Stack.Screen name="NewPurchase" component={NewPurchase} options={{ headerShown: false }} />
                 <Stack.Screen name="ProductTransfers" component={ProductTransfers} options={{ headerShown: false }} />
                 <Stack.Screen name="AdjustedQuantities" component={AdjustedQuantities} options={{ headerShown: false }} />
@@ -518,6 +521,7 @@ function MainNavigator({ user, onNavigationStateChange }) {
                 <Stack.Screen name="PendingSales" component={PendingSales} options={{ headerShown: false }} />
                 <Stack.Screen name="GoLiveWizard" component={GoLiveWizard} options={{ headerShown: false }} />
                 <Stack.Screen name="PendingMomoPayments" component={PendingMomoPayments} options={{ headerShown: false }} />
+                <Stack.Screen name="VasTransactions" component={VasTransactions} options={{ headerShown: false }} />
                 <Stack.Screen name="CategoryForm" component={CategoryForm} options={{ headerShown: false }} />
                 <Stack.Screen name="ProductsByCategory" component={ProductsByCategory} options={{ headerShown: false }} />
                 <Stack.Screen name="CreateWarehouse" component={CreateWarehouse} options={{ headerShown: false }} />

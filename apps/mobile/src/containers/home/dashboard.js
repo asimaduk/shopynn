@@ -54,6 +54,7 @@ const Dashboard = ({ navigation, route }) => {
     const [itemsToReorder, setItemsToReorder] = useState([]);
     const [expiringSoon, setExpiringSoon] = useState([]);
     const canNewSale = canAccessScreen(user, 'NewSale', subscriptionFeatures);
+    const canQuickVend = canAccessScreen(user, 'QuickVend', subscriptionFeatures);
     const canNewPurchase = canAccessScreen(user, 'NewPurchase', subscriptionFeatures);
     const canTransfers = canAccessScreen(user, 'ProductTransfers', subscriptionFeatures);
     const canAdjustments = canAccessScreen(user, 'AdjustedQuantities', subscriptionFeatures);
@@ -331,10 +332,23 @@ const Dashboard = ({ navigation, route }) => {
                             {canNewSale && (
                                 <TouchableOpacity
                                     activeOpacity={0.7}
+                                    accessibilityRole="button"
+                                    accessibilityLabel="New Sale"
                                     onPress={() => navigation.navigate('NewSale')}
                                     style={[styles.quickActionBtn, { backgroundColor: '#10b98118' }]}>
                                     <Lucide name="shopping-cart" size={22} color="#10b981" />
-                                    <AppText label="New Sale" fontSize={12} color="#10b981" style={{ marginTop: 6 }} />
+                                    <AppText label="New Sale" accessibilityLabel="New Sale" fontSize={12} color="#10b981" style={{ marginTop: 6 }} />
+                                </TouchableOpacity>
+                            )}
+                            {canQuickVend && (
+                                <TouchableOpacity
+                                    activeOpacity={0.7}
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Quick Vend"
+                                    onPress={() => navigation.navigate('QuickVend')}
+                                    style={[styles.quickActionBtn, { backgroundColor: '#0ea5e918' }]}>
+                                    <Lucide name="zap" size={22} color="#0ea5e9" />
+                                    <AppText label="Quick Vend" accessibilityLabel="Quick Vend" fontSize={12} color="#0ea5e9" style={{ marginTop: 6 }} />
                                 </TouchableOpacity>
                             )}
                             {canNewPurchase && (

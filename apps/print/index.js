@@ -285,11 +285,109 @@ app.post('/pair', async (_req, res) => {
     }
 });
 
+function formatVasTokenGrouped(token) {
+    const digits = String(token || '').replace(/\D/g, '');
+    if (!digits) return '';
+    return digits.match(/.{1,4}/g).join('-');
+}
+
 app.post('/print', requirePairingKey, async (req, res) => {
     try {
         if (!ensureDevice(res)) return;
 
         const body = req.body || {};
+        const receiptType = String(body.receipt_type || body.receiptType || '').toLowerCase();
+
+        if (receiptType === 'vas') {
+            const companyName = body?.company?.name || body?.company_name || body?.business_name || 'Shopynn';
+            const serviceLabel = body.service_label || body.serviceLabel || body.service_code || 'VAS';
+            const destination = body.destination || '—';
+            const customerName = body.customer_name || body.customerName || '';
+            const amount = Number(body.amount) || 0;
+            const commission = Number(body.commission_amount ?? body.commissionAmount) || 0;
+            const tokenFormatted =
+                body.token_formatted || body.tokenFormatted || formatVasTokenGrouped(body.token);
+            const clientRef = body.client_reference || body.clientReference || '';
+            const saleDate = body.sale_date || body.created_at || new Date().toISOString();
+            const status = body.status || 'SUCCESS';
+
+            const options = { encoding: 'GB18030' };
+            const printer = new escpos.Printer(device, options);
+
+            await new Promise((resolve, reject) => {
+                device.open(function (err) {
+                    if (err) {
+                        device = null;
+                        reject(err);
+                        return;
+                    }
+                    try {
+                        const metaRow = (label, value) => {
+                            const left = 14;
+                            const right = LINE_WIDTH - left;
+                            return (
+                                pad(truncate(label, left), left, 'left') +
+                                pad(truncate(String(value ?? ''), right), right, 'right')
+                            );
+                        };
+
+                        printer
+                            .font('a')
+                            .align('ct')
+                            .style('b')
+                            .size(1, 1)
+                            .encode('utf8')
+                            .text(truncate(companyName, 24))
+                            .style('NORMAL')
+                            .size(0, 0)
+                            .text('Quick Vend')
+                            .text(DIVIDER)
+                            .align('lt')
+                            .text(metaRow('Service', serviceLabel))
+                            .text(metaRow('To', destination));
+
+                        if (customerName) printer.text(metaRow('Customer', customerName));
+                        printer
+                            .text(metaRow('Amount', `GHS ${formatMoney(amount)}`))
+                            .text(metaRow('Commission', `GHS ${formatMoney(commission)}`))
+                            .text(metaRow('Status', status))
+                            .text(metaRow('Date', formatDateTime(saleDate)));
+
+                        if (clientRef) printer.text(metaRow('Ref', clientRef));
+
+                        if (tokenFormatted) {
+                            printer
+                                .text(DIVIDER)
+                                .align('ct')
+                                .text('ECG TOKEN')
+                                .style('b')
+                                .size(1, 1)
+                                .text(tokenFormatted)
+                                .size(0, 0)
+                                .style('NORMAL')
+                                .text('(enter on meter)')
+                                .align('lt');
+                        }
+
+                        printer
+                            .text(DIVIDER)
+                            .align('ct')
+                            .text('Thank you')
+                            .text('Powered by Shopynn')
+                            .text('\n')
+                            .cut()
+                            .close();
+                        resolve();
+                    } catch (printErr) {
+                        reject(printErr);
+                    }
+                });
+            });
+
+            console.log('VAS print done!');
+            return res.status(200).send({ status: 200, message: 'Print successful' });
+        }
+
         const invoice_number = body.invoice_number || body.invoiceNumber || '—';
         const customer = body.customer || body.customer_name || 'Walk-in';
         const sale_date = body.sale_date || body.created_at || new Date().toISOString();

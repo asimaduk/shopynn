@@ -7,6 +7,7 @@ import { seedDefaultStaffRolesService } from "./role.js";
 import { seedDefaultExpenseCategories } from "./expenseCategory.js";
 import { assertShopOwnerEmailVerified } from "./emailVerification.js";
 import { mergeTenantSettings, projectTenantSettings } from "../utils/bulkDiscount.js";
+import { listVasServiceOptions } from "../utils/vasTenantAccess.js";
 import { sendEmailService } from "./mail.js";
 import { buildNewShopSignupNotifyEmail, buildWelcomeEmail } from "../services/accountEmails.js";
 import { getSignupNotificationEmailsService } from "./platformSettings.js";
@@ -565,11 +566,38 @@ export const getTenantDirectoryDetailService = async (tenantId) => {
           }
         : null;
 
+    tenant.settings = projectTenantSettings(tenant.settings);
+
     return {
         tenant,
         subscription,
         recentPayments,
         serving_merchant,
         assignment_history: assignRes.rows,
+        vas_service_options: listVasServiceOptions(),
+    };
+};
+
+/** Platform admin: enable/disable whole VAS and individual services for a tenant. */
+export const updateTenantVasAccessService = async (tenantId, payload = {}) => {
+    const current = await pool.query(`SELECT id, settings FROM tenants WHERE id = $1`, [tenantId]);
+    if (!current.rows[0]) throw new Error("Tenant not found.");
+    const merged = mergeTenantSettings(current.rows[0].settings, {
+        vas: {
+            enabled: payload.enabled,
+            services: payload.services,
+        },
+    });
+    const updated = await pool.query(
+        `UPDATE tenants SET settings = $2, updated_at = now() WHERE id = $1
+         RETURNING id, name, settings`,
+        [tenantId, JSON.stringify(merged)]
+    );
+    const row = updated.rows[0];
+    return {
+        tenant_id: row.id,
+        name: row.name,
+        vas: projectTenantSettings(row.settings).vas,
+        vas_service_options: listVasServiceOptions(),
     };
 };

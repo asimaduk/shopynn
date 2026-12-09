@@ -16,6 +16,13 @@ const SUBSCRIPTION_GATE_CODES = new Set([
 	'SUBSCRIPTION_FEATURES_UNKNOWN'
 ]);
 
+/** Quick Vend platform/shop gates — toast only, never send users to /subscription. */
+const VAS_ACCESS_GATE_CODES = new Set([
+	'VAS_DISABLED',
+	'VAS_PLATFORM_DISABLED',
+	'VAS_SERVICE_DISABLED'
+]);
+
 const rawBaseQuery = fetchBaseQuery({
 	baseUrl: API_BASE_URL,
 	// Bypass browser HTTP/disk cache. RTK forceRefetch only skips the Redux cache;
@@ -87,7 +94,21 @@ const baseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError, o
 		const code = String(
 			data?.code || data?.error?.code || data?.data?.code || ''
 		).toUpperCase();
-		if (SUBSCRIPTION_GATE_CODES.has(code)) {
+		if (VAS_ACCESS_GATE_CODES.has(code)) {
+			api.dispatch({
+				type: 'fuseMessage/showMessage',
+				payload: {
+					variant: 'warning',
+					autoHideDuration: 5000,
+					message:
+						code === 'VAS_PLATFORM_DISABLED'
+							? 'Quick Vend is temporarily unavailable.'
+							: code === 'VAS_SERVICE_DISABLED'
+								? 'That Quick Vend service is not enabled for your shop.'
+								: 'Quick Vend is not enabled for your shop.'
+				}
+			});
+		} else if (SUBSCRIPTION_GATE_CODES.has(code)) {
 			api.dispatch(
 				{
 					type: 'fuseMessage/showMessage',

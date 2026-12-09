@@ -81,8 +81,24 @@ export type TenantDirectoryDetailPayment = {
 	created_at: string | null;
 };
 
+export type VasTenantAccess = {
+	enabled: boolean;
+	services: Record<string, boolean>;
+};
+
+export type VasServiceOption = {
+	code: string;
+	label: string;
+	category: string;
+};
+
 export type TenantDirectoryDetail = {
-	tenant: TenantDirectoryRow & Record<string, unknown>;
+	tenant: TenantDirectoryRow & Record<string, unknown> & {
+		settings?: {
+			vas?: VasTenantAccess;
+			[key: string]: unknown;
+		};
+	};
 	subscription: {
 		id: string;
 		name: string | null;
@@ -97,6 +113,7 @@ export type TenantDirectoryDetail = {
 		updated_at: string | null;
 	} | null;
 	recentPayments: TenantDirectoryDetailPayment[];
+	vas_service_options?: VasServiceOption[];
 	serving_merchant?: {
 		id: string;
 		first_name?: string | null;
@@ -320,6 +337,22 @@ const TenantsDirectoryApi = api
 					body
 				}),
 				invalidatesTags: ['tenantsDirectory']
+			}),
+			updateTenantVasAccess: build.mutation<
+				{
+					tenant_id: string;
+					name: string;
+					vas: VasTenantAccess;
+					vas_service_options: VasServiceOption[];
+				},
+				{ tenantId: string; enabled: boolean; services?: Record<string, boolean> }
+			>({
+				query: ({ tenantId, ...body }) => ({
+					url: `/api/tenants/admin/${tenantId}/vas-access`,
+					method: 'PUT',
+					body
+				}),
+				invalidatesTags: ['tenantsDirectory']
 			})
 		}),
 		overrideExisting: false
@@ -344,6 +377,7 @@ export const {
 	useRejectAdminSettlementMutation,
 	useAssignTenantServingMerchantMutation,
 	useUpdateAdminCompanyInfoMutation,
+	useUpdateTenantVasAccessMutation,
 	useSendAdminTenantEmailOtpMutation,
 	useVerifyAdminTenantEmailOtpMutation,
 	useSendAdminTenantPhoneOtpMutation,

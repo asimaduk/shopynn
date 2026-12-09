@@ -26,6 +26,7 @@ export const PLATFORM_PERMISSION_CODES = [
     "merchants.manage_team",
     "merchants.payouts.approve",
     "tenants.directory.view",
+    "vas.wallet.credit",
     "newsletter.subscribers.view",
     "newsletter.campaigns.view",
     "newsletter.campaigns.send",

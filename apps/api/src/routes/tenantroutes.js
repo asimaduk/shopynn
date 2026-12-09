@@ -16,6 +16,7 @@ import {
     getMyGoLiveNav,
     listTenantsDirectory,
     getTenantDirectoryDetail,
+    updateTenantVasAccess,
     assignTenantServingMerchant,
 } from "../controllers/tenant.js";
 import {
@@ -186,6 +187,14 @@ router.get(
     requireFeature("tenants.directory.view"),
     requirePermission("tenants.directory.view"),
     getTenantDirectoryDetail
+);
+router.put(
+    "/admin/:id/vas-access",
+    auth,
+    requireActiveSubscription,
+    requireFeature("tenants.directory.view"),
+    requirePermission("tenants.directory.view"),
+    updateTenantVasAccess
 );
 router.post(
     "/admin/:id/company-contact/email/send-otp",

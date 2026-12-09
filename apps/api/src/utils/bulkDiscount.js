@@ -1,4 +1,5 @@
 import { getMomoFeePayerFromSettings, normalizeFeePayer } from "./platformMomoCharge.js";
+import { getVasTenantAccessFromSettings, normalizeVasTenantAccess } from "./vasTenantAccess.js";
 
 /**
  * Per-tenant bulk / wholesale discount preferences.
@@ -56,6 +57,21 @@ export function mergeTenantSettings(existing, patch) {
     if (patch.demo !== undefined) {
         next.demo = Boolean(patch.demo);
     }
+    if (patch.vas !== undefined) {
+        const currentVas = normalizeVasTenantAccess(base.vas);
+        const patchVas =
+            patch.vas && typeof patch.vas === "object" && !Array.isArray(patch.vas) ? patch.vas : {};
+        next.vas = normalizeVasTenantAccess({
+            enabled:
+                patchVas.enabled !== undefined ? Boolean(patchVas.enabled) : currentVas.enabled,
+            services: {
+                ...currentVas.services,
+                ...(patchVas.services && typeof patchVas.services === "object"
+                    ? patchVas.services
+                    : {}),
+            },
+        });
+    }
     return next;
 }
 
@@ -68,6 +84,7 @@ export function projectTenantSettings(settings) {
         bulk_discount: getBulkDiscountFromSettings(settings),
         momo_fee_payer: getMomoFeePayerFromSettings(settings),
         demo: Boolean(settings?.demo),
+        vas: getVasTenantAccessFromSettings(settings),
     };
 }
 

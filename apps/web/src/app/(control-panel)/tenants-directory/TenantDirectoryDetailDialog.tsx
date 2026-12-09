@@ -9,7 +9,11 @@ import Box from '@mui/material/Box';
 import Chip from '@mui/material/Chip';
 import TextField from '@mui/material/TextField';
 import IconButton from '@mui/material/IconButton';
+import Switch from '@mui/material/Switch';
+import FormControlLabel from '@mui/material/FormControlLabel';
+import Alert from '@mui/material/Alert';
 import Table from '@mui/material/Table';
+import Link from '@mui/material/Link';
 import TableHead from '@mui/material/TableHead';
 import TableBody from '@mui/material/TableBody';
 import TableRow from '@mui/material/TableRow';
@@ -23,13 +27,17 @@ import {
 	useSendAdminTenantEmailOtpMutation,
 	useSendAdminTenantPhoneOtpMutation,
 	useUpdateAdminCompanyInfoMutation,
+	useUpdateTenantVasAccessMutation,
 	useVerifyAdminTenantEmailOtpMutation,
 	useVerifyAdminTenantPhoneOtpMutation,
-	type TenantDirectoryDetail
+	type TenantDirectoryDetail,
+	type VasServiceOption,
+	type VasTenantAccess
 } from './TenantsDirectoryApi';
 import { formatDate, formatDateShort } from '../merchants/merchantFormatters';
 import { formatGhsCurrency } from '../dashboards/analytics/daily-sales/formatGhsCurrency';
 import AdminTenantSettlementsPanel from './AdminTenantSettlementsPanel';
+import { useGetPlatformVasAccessQuery } from '../billing/SubscriptionApi';
 
 type TenantDirectoryDetailDialogProps = {
 	open: boolean;
@@ -122,13 +130,18 @@ export default function TenantDirectoryDetailDialog({
 	const { data, isFetching, isError, refetch } = useGetTenantDirectoryDetailQuery(tenantId!, {
 		skip: !open || !tenantId
 	});
+	const { data: platformVas } = useGetPlatformVasAccessQuery(undefined, { skip: !open });
+	const platformVasEnabled = platformVas?.enabled !== false;
 	const [updateCompanyInfo, { isLoading: saving }] = useUpdateAdminCompanyInfoMutation();
+	const [updateTenantVasAccess, { isLoading: savingVas }] = useUpdateTenantVasAccessMutation();
 	const [sendEmailOtp, { isLoading: sendingEmailOtp }] = useSendAdminTenantEmailOtpMutation();
 	const [verifyEmailOtp, { isLoading: verifyingEmailOtp }] = useVerifyAdminTenantEmailOtpMutation();
 	const [sendPhoneOtp, { isLoading: sendingPhoneOtp }] = useSendAdminTenantPhoneOtpMutation();
 	const [verifyPhoneOtp, { isLoading: verifyingPhoneOtp }] = useVerifyAdminTenantPhoneOtpMutation();
 
 	const [editing, setEditing] = useState(false);
+	const [vasEnabled, setVasEnabled] = useState(false);
+	const [vasServices, setVasServices] = useState<Record<string, boolean>>({});
 	const [name, setName] = useState('');
 	const [organization, setOrganization] = useState('');
 	const [phone, setPhone] = useState('');
@@ -146,6 +159,7 @@ export default function TenantDirectoryDetailDialog({
 	const subscription = data?.subscription ?? null;
 	const payments = data?.recentPayments ?? [];
 	const serving = data?.serving_merchant;
+	const vasOptions: VasServiceOption[] = data?.vas_service_options ?? [];
 
 	useEffect(() => {
 		if (!open) {
@@ -165,7 +179,15 @@ export default function TenantDirectoryDetailDialog({
 		setPhoneToken('');
 		setEmailCodeSent(false);
 		setPhoneCodeSent(false);
-	}, [open, tenant]);
+		const vas = (tenant.settings?.vas || {}) as Partial<VasTenantAccess>;
+		setVasEnabled(Boolean(vas.enabled));
+		const nextServices: Record<string, boolean> = {};
+		const options = data?.vas_service_options ?? [];
+		for (const opt of options) {
+			nextServices[opt.code] = vas.services?.[opt.code] !== false;
+		}
+		setVasServices(nextServices);
+	}, [open, tenant, data?.vas_service_options]);
 
 	const resetForm = () => {
 		if (!tenant) return;
@@ -229,6 +251,25 @@ export default function TenantDirectoryDetailDialog({
 			toast.success('Phone number verified.');
 		} catch (err: unknown) {
 			toast.error(mutationMessage(err, 'Could not verify the phone code.'));
+		}
+	};
+
+	const handleSaveVasAccess = async () => {
+		if (!tenantId) return;
+		try {
+			await updateTenantVasAccess({
+				tenantId,
+				enabled: vasEnabled,
+				services: vasServices
+			}).unwrap();
+			toast.success(
+				vasEnabled
+					? 'Quick Vend enabled for this shop.'
+					: 'Quick Vend disabled for this shop.'
+			);
+			refetch();
+		} catch (err: unknown) {
+			toast.error(mutationMessage(err, 'Could not update VAS access.'));
 		}
 	};
 
@@ -607,6 +648,87 @@ export default function TenantDirectoryDetailDialog({
 								{serving.email && servingName ? ` · ${serving.email}` : ''}
 							</Typography>
 						) : null}
+
+						<Box className="rounded-xl border border-divider p-4">
+							<Box className="mb-3 flex flex-wrap items-start justify-between gap-2">
+								<Box>
+									<Typography variant="subtitle2" fontWeight={700}>
+										Quick Vend (VAS)
+									</Typography>
+									<Typography variant="caption" color="text.secondary">
+										Per-shop control — master switch hides Quick Vend in the shop UI
+									</Typography>
+								</Box>
+								<FormControlLabel
+									control={
+										<Switch
+											checked={vasEnabled}
+											onChange={(e) => setVasEnabled(e.target.checked)}
+											color="secondary"
+										/>
+									}
+									label={vasEnabled ? 'Enabled' : 'Disabled'}
+								/>
+							</Box>
+							{!platformVasEnabled ? (
+								<Alert severity="warning" className="mb-3">
+									Quick Vend is off platform-wide.{' '}
+									<Link href="/tenants-directory/vas-access" underline="hover">
+										Turn it on
+									</Link>{' '}
+									before shops can use it.
+								</Alert>
+							) : null}
+							{vasEnabled ? (
+								<Box className="mb-3 grid grid-cols-1 gap-1 sm:grid-cols-2">
+									{vasOptions.map((opt) => (
+										<FormControlLabel
+											key={opt.code}
+											control={
+												<Switch
+													size="small"
+													checked={vasServices[opt.code] !== false}
+													onChange={(e) =>
+														setVasServices((prev) => ({
+															...prev,
+															[opt.code]: e.target.checked
+														}))
+													}
+												/>
+											}
+											label={
+												<Typography variant="body2">
+													{opt.label}
+													<Typography
+														component="span"
+														variant="caption"
+														color="text.secondary"
+														className="ml-1"
+													>
+														· {opt.category}
+													</Typography>
+												</Typography>
+											}
+										/>
+									))}
+								</Box>
+							) : (
+								<Typography variant="body2" color="text.secondary" className="mb-3">
+									Turn on the master switch to choose individual services (airtime, data, ECG,
+									etc.).
+								</Typography>
+							)}
+							<Button
+								variant="contained"
+								color="secondary"
+								size="small"
+								disabled={savingVas}
+								onClick={() => void handleSaveVasAccess()}
+								sx={{ textTransform: 'none', fontWeight: 600 }}
+							>
+								{savingVas ? 'Saving…' : 'Save VAS access'}
+							</Button>
+						</Box>
 
 						<Box>
 							<Typography variant="subtitle2" fontWeight={700} className="mb-2">

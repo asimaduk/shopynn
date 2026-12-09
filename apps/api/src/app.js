@@ -12,6 +12,7 @@ import { startSubscriptionExpiryNudgeJob } from "./jobs/subscriptionExpiryNudgeJ
 import { startDailySalesSummaryNotificationJob } from "./jobs/dailySalesSummaryNotificationJob.js";
 import { startAgentPayoutJob } from "./jobs/agentPayoutJob.js";
 import { startDemoStoreResetJob } from "./jobs/demoStoreResetJob.js";
+import { startVasPendingReconcileJob } from "./jobs/vasPendingReconcileJob.js";
 import { ensureBillingCatalogSeededService } from "./models/billingCatalog.js";
 import { backfillOrderSalesService } from "./models/orderSale.js";
 
@@ -79,6 +80,7 @@ startSubscriptionExpiryNudgeJob();
 startDailySalesSummaryNotificationJob();
 startAgentPayoutJob();
 startDemoStoreResetJob();
+startVasPendingReconcileJob();
 // Self-heal empty billing catalog after data restores (migrations already applied).
 ensureBillingCatalogSeededService().catch((err) => {
     console.error("startup billing catalog ensure failed:", err?.message || err);

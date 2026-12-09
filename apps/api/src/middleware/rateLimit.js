@@ -80,3 +80,11 @@ export const demoEnterLimit = limiter({
     limit: 20,
     message: "Too many demo sign-ins. Try again in a few minutes.",
 });
+
+/** VAS commission → float / withdrawal requests, keyed by shop. */
+export const vasCommissionMoneyLimit = limiter({
+    windowMs: 15 * MINUTE,
+    limit: 20,
+    message: "Too many commission transfers. Wait a few minutes and try again.",
+    keyGenerator: (req) => `vas-commission-money:${req.user?.tenant_id ?? req.user?.id ?? req.ip}`,
+});

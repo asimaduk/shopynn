@@ -370,7 +370,7 @@ const NewSale = ({ navigation, route }) => {
 
         if (availableQty !== null && availableQty < 1) {
             AppAlert.alert('No system quantity', NO_SYSTEM_QTY_MSG);
-            return;
+                return;
         }
 
         setSelectedProduct(product);
@@ -702,12 +702,12 @@ const NewSale = ({ navigation, route }) => {
         }
 
         if (availableQty !== null && qty > availableQty) {
-            const storeName = selectedStore?.name || 'selected store';
+                    const storeName = selectedStore?.name || 'selected store';
             AppAlert.alert(
-                'Not enough stock',
-                `Available quantity in ${storeName} is ${availableQty}.`
-            );
-            return;
+                        'Not enough stock',
+                        `Available quantity in ${storeName} is ${availableQty}.`
+                    );
+                    return;
         }
 
         setOrders((prev) => {
@@ -768,7 +768,7 @@ const NewSale = ({ navigation, route }) => {
                 const availableQty = getAvailableQtyForStore(rec, warehouseId);
                 if (availableQty !== null && availableQty < 1) {
                     blockedZeroStock = true;
-                    return;
+                        return;
                 }
 
                 next.push({ ...rec, order_quantity: Math.max(1, parseInt(String(rec.order_quantity), 10) || 1) });
@@ -2758,8 +2758,8 @@ const NewSale = ({ navigation, route }) => {
                                     />
                                 ) : null}
                                 <View style={{ flexDirection: 'row', gap: 8, marginTop: 14, flexWrap: 'wrap' }}>
-                                    <TouchableOpacity
-                                        activeOpacity={0.7}
+                                <TouchableOpacity
+                                    activeOpacity={0.7}
                                         disabled={!selectedPaymentOption.checkoutUrl}
                                         onPress={copyCardLink}
                                         style={[styles.momoActionChip, { borderColor: colors.border }]}
@@ -2799,7 +2799,7 @@ const NewSale = ({ navigation, route }) => {
                                 </View>
                             </View>
                         ) : (
-                        <View>
+                                    <View>
                         {selectedPaymentOption.method === 'momo' || selectedPaymentOption.method === 'card' ? (
                             <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
                                 {[
@@ -2829,7 +2829,7 @@ const NewSale = ({ navigation, route }) => {
                                         />
                                     </TouchableOpacity>
                                 ))}
-                            </View>
+                                    </View>
                         ) : null}
                         <View style={styles.paymentSummaryRow}>
                             <AppText label={`Sale ${momoFaceBase.toFixed(2)}`} color={colors.text} />
@@ -2852,7 +2852,7 @@ const NewSale = ({ navigation, route }) => {
                                     color={colors.textTertiary}
                                 />
                             )}
-                        </View>
+                                    </View>
                         {selectedPaymentOption.method === 'card' ? (
                             <TouchableOpacity
                                 activeOpacity={0.8}
@@ -2868,7 +2868,7 @@ const NewSale = ({ navigation, route }) => {
                                 ) : (
                                     <AppText label="Create payment link" color={colors.textInverse} variant={1} />
                                 )}
-                            </TouchableOpacity>
+                                </TouchableOpacity>
                         ) : null}
                         </View>
                         )}
@@ -2898,8 +2898,8 @@ const NewSale = ({ navigation, route }) => {
                                             },
                                         ]}
                                     />
-                                    <TouchableOpacity
-                                        activeOpacity={0.7}
+                                <TouchableOpacity
+                                    activeOpacity={0.7}
                                         onPress={() =>
                                             setStoreCreditInput(
                                                 Math.min(availableStoreCredit, momoFaceBase).toFixed(2),
@@ -2914,7 +2914,7 @@ const NewSale = ({ navigation, route }) => {
                                     >
                                         <AppText label="Use max" fontSize={13} color={config.THEME_COLOR} />
                                     </TouchableOpacity>
-                                </View>
+                                    </View>
                                 {storeCreditApplied > 0.001 ? (
                                     <AppText
                                         label={`Applying ${storeCreditApplied.toFixed(2)} · due ${momoFace.toFixed(2)}`}
@@ -2923,7 +2923,7 @@ const NewSale = ({ navigation, route }) => {
                                         style={{ marginTop: 6 }}
                                     />
                                 ) : null}
-                            </View>
+                                    </View>
                         ) : null}
 
                         {!momoChargeOpen && !cardChargeOpen && selectedPaymentOption.method !== 'card' ? (
@@ -3160,8 +3160,8 @@ const NewSale = ({ navigation, route }) => {
                                             ]}
                                         />
                                         {selectedPaymentOption.transactionRef && !selectedPaymentOption.paid ? (
-                                            <TouchableOpacity
-                                                activeOpacity={0.8}
+                                <TouchableOpacity
+                                    activeOpacity={0.8}
                                                 style={[
                                                     styles.continuePaymentBtn,
                                                     {
@@ -3177,9 +3177,9 @@ const NewSale = ({ navigation, route }) => {
                                                     color={colors.textInverse}
                                                     variant={1}
                                                 />
-                                            </TouchableOpacity>
+                                </TouchableOpacity>
                                         ) : null}
-                                    </View>
+                            </View>
                                 ) : null}
 
                                 {!selectedPaymentOption.transactionRef ? (
@@ -3218,9 +3218,9 @@ const NewSale = ({ navigation, route }) => {
                                                     color={colors.textTertiary}
                                                     style={{ marginBottom: 8 }}
                                                 />
-                                                <TextInput
+                                <TextInput
                                                     placeholder="Enter OTP"
-                                                    placeholderTextColor={colors.placeholder}
+                                    placeholderTextColor={colors.placeholder}
                                                     value={momoOtp}
                                                     onChangeText={setMomoOtp}
                                                     keyboardType="number-pad"
@@ -3228,9 +3228,9 @@ const NewSale = ({ navigation, route }) => {
                                                         styles.paymentInput,
                                                         { borderColor: colors.inputBorder, color: colors.text },
                                                     ]}
-                                                />
-                                                <TouchableOpacity
-                                                    activeOpacity={0.8}
+                                />
+                                <TouchableOpacity
+                                    activeOpacity={0.8}
                                                     style={[
                                                         styles.continuePaymentBtn,
                                                         {
@@ -3246,13 +3246,13 @@ const NewSale = ({ navigation, route }) => {
                                                         color={colors.textInverse}
                                                         variant={1}
                                                     />
-                                                </TouchableOpacity>
+                                </TouchableOpacity>
                                             </View>
                                         ) : null}
 
                                         <View style={styles.momoActionRow}>
-                                            <TouchableOpacity
-                                                activeOpacity={0.7}
+                                <TouchableOpacity
+                                    activeOpacity={0.7}
                                                 style={[styles.momoActionChip, { borderColor: colors.border }]}
                                                 disabled={momoSending || momoChecking}
                                                 onPress={handleCheckMomoStatus}
@@ -3293,8 +3293,8 @@ const NewSale = ({ navigation, route }) => {
                                                 onPress={handleCancelMomoAndSendAgain}
                                             >
                                                 <AppText label="Send again" color={colors.textSecondary} fontSize={13} />
-                                            </TouchableOpacity>
-                                        </View>
+                                </TouchableOpacity>
+                            </View>
                                     </View>
                                 ) : null}
 
@@ -3335,7 +3335,7 @@ const NewSale = ({ navigation, route }) => {
                                 onPress={handlePaymentOptionsClose}
                                 style={styles.cancelPaymentBtn}
                             >
-                                <AppText label="Cancel" color={colors.textSecondary} />
+                            <AppText label="Cancel" color={colors.textSecondary} />
                             </TouchableOpacity>
                         ) : null}
                     </ScrollView>
@@ -3406,7 +3406,7 @@ const NewSale = ({ navigation, route }) => {
                         ) : (
                             <AppText label="Close shift" variant={1} color="#fff" />
                         )}
-                    </TouchableOpacity>
+                        </TouchableOpacity>
                     </View>
                 </AppModal>
 

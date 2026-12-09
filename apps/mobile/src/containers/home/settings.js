@@ -58,6 +58,8 @@ const SETTINGS_ITEMS = [
     { section: 'Account', title: 'Profile', subtitle: 'Manage your personal information', screen: 'Profile', icon: 'user', iconColor: config.THEME_COLOR },
     { section: 'Trading', title: 'Pending Sales', subtitle: 'Review and approve sales', screen: 'PendingSales', icon: 'clipboard-list', iconColor: '#f00' },
     { section: 'Trading', title: 'Pending MoMo', subtitle: 'Parked POS MoMo — check status & complete', screen: 'PendingMomoPayments', icon: 'smartphone', iconColor: '#d97706' },
+    { section: 'Trading', title: 'Quick Vend', subtitle: 'Airtime, data, ECG and utility top-ups', screen: 'QuickVend', icon: 'zap', iconColor: '#0ea5e9' },
+    { section: 'Trading', title: 'VAS transactions', subtitle: 'Quick Vend history with filters', screen: 'VasTransactions', icon: 'receipt', iconColor: '#0284c7' },
     { section: 'Trading', title: 'POS MoMo payments', subtitle: 'MoMo charges for counter sales', screen: 'PosSalePayments', icon: 'banknote', iconColor: '#7c3aed' },
     { section: 'Trading', title: 'Online Orders', subtitle: 'Process incoming customer orders', screen: 'Orders', icon: 'shopping-basket', iconColor: '#8b5cf6' },
     { section: 'Trading', title: 'Order Payments', subtitle: 'Admin view for order payment records', screen: 'OrderPayments', icon: 'banknote', iconColor: '#16a34a' },
@@ -185,6 +187,8 @@ const Settings = ({ navigation, route }) => {
 
     const canPendingSales = canAccessScreen(user, 'PendingSales', subscriptionFeatures);
     const canPendingMomo = canAccessScreen(user, 'PendingMomoPayments', subscriptionFeatures);
+    const canQuickVend = canAccessScreen(user, 'QuickVend', subscriptionFeatures);
+    const canVasTransactions = canAccessScreen(user, 'VasTransactions', subscriptionFeatures);
     const canPosSalePayments = canAccessScreen(user, 'PosSalePayments', subscriptionFeatures);
     const warehousesAccess = getScreenPlanAccess(user, 'Warehouses', subscriptionFeatures, subscriptionPlan);
     const transfersAccess = getScreenPlanAccess(user, 'ProductTransfers', subscriptionFeatures, subscriptionPlan);
@@ -236,7 +240,14 @@ const Settings = ({ navigation, route }) => {
     const canTenantsDirectory = tenantsDirectoryAccess.show;
     const canBillingCatalog = billingCatalogAccess.show;
     const showTradingSection =
-        canPendingSales || canPendingMomo || canPosSalePayments || canOrders || canOrderPayments || canOrderSettlements;
+        canPendingSales ||
+        canPendingMomo ||
+        canQuickVend ||
+        canVasTransactions ||
+        canPosSalePayments ||
+        canOrders ||
+        canOrderPayments ||
+        canOrderSettlements;
     const showInventorySection =
         canCategories || canTransfers || canAdjustments || canStockCount || canTransactions;
     const showPeopleSection = canCustomers || canUsers;
@@ -686,6 +697,58 @@ const Settings = ({ navigation, route }) => {
                                                 <AppText label={'Pending MoMo'} variant={2} color={colors.text} fontSize={15} />
                                                 <AppText
                                                     label={'Parked POS MoMo — check status & complete'}
+                                                    variant={2}
+                                                    color={colors.textTertiary}
+                                                    fontSize={12}
+                                                    style={{ marginTop: 2 }}
+                                                />
+                                            </View>
+                                            <Lucide name="chevron-right" color={colors.border} size={18} />
+                                        </TouchableOpacity>
+                                    ),
+                                },
+                                {
+                                    key: 'quick-vend',
+                                    show: canQuickVend,
+                                    node: (
+                                        <TouchableOpacity
+                                            activeOpacity={0.6}
+                                            onPress={() => navigation.navigate('QuickVend')}
+                                            style={styles.menuItem}
+                                        >
+                                            <View style={[styles.menuIcon, { backgroundColor: colors.surfaceSecondary }]}>
+                                                <Lucide name="zap" color="#0ea5e9" size={20} />
+                                            </View>
+                                            <View style={styles.menuContent}>
+                                                <AppText label={'Quick Vend'} variant={2} color={colors.text} fontSize={15} />
+                                                <AppText
+                                                    label={'Airtime, data, ECG and utility top-ups'}
+                                                    variant={2}
+                                                    color={colors.textTertiary}
+                                                    fontSize={12}
+                                                    style={{ marginTop: 2 }}
+                                                />
+                                            </View>
+                                            <Lucide name="chevron-right" color={colors.border} size={18} />
+                                        </TouchableOpacity>
+                                    ),
+                                },
+                                {
+                                    key: 'vas-transactions',
+                                    show: canVasTransactions,
+                                    node: (
+                                        <TouchableOpacity
+                                            activeOpacity={0.6}
+                                            onPress={() => navigation.navigate('VasTransactions')}
+                                            style={styles.menuItem}
+                                        >
+                                            <View style={[styles.menuIcon, { backgroundColor: colors.surfaceSecondary }]}>
+                                                <Lucide name="receipt" color="#0284c7" size={20} />
+                                            </View>
+                                            <View style={styles.menuContent}>
+                                                <AppText label={'VAS transactions'} variant={2} color={colors.text} fontSize={15} />
+                                                <AppText
+                                                    label={'Quick Vend history with filters'}
                                                     variant={2}
                                                     color={colors.textTertiary}
                                                     fontSize={12}

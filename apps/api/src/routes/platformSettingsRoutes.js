@@ -3,8 +3,10 @@ import auth from "../middleware/auth.js";
 import { requirePermission } from "../middleware/requirePermission.js";
 import {
     getMomoPaymentCharge,
+    getPlatformVasAccess,
     getSignupNotificationEmails,
     updateMomoPaymentCharge,
+    updatePlatformVasAccess,
     updateSignupNotificationEmails,
 } from "../controllers/platformSettings.js";
 
@@ -29,6 +31,19 @@ router.put(
     auth,
     requirePermission("tenants.directory.view"),
     updateSignupNotificationEmails
+);
+
+router.get(
+    "/vas-access",
+    auth,
+    requirePermission("tenants.directory.view"),
+    getPlatformVasAccess
+);
+router.put(
+    "/vas-access",
+    auth,
+    requirePermission("tenants.directory.view"),
+    updatePlatformVasAccess
 );
 
 export default router;
