@@ -19,6 +19,7 @@ import {
 import FuseSvgIcon from '@fuse/core/FuseSvgIcon';
 import { hasPermissionCodes } from '@auth/permissions';
 import useUser from '@auth/useUser';
+import VasStatusPill from 'src/components/VasStatusPill';
 import { getPrintAgentPrintUrl, loadPrintAgentConfig, printAgentHeaders } from '@/utils/printAgent';
 import { formatVasServiceLabel, getVasCategoryMeta, getVasServiceBrand } from '@/utils/vasBrands';
 
@@ -96,14 +97,6 @@ function formatTxTimestamp(iso?: string | null) {
 		minute: '2-digit',
 		second: '2-digit'
 	});
-}
-
-function statusTone(status?: string) {
-	if (status === 'SUCCESS') return 'success.main';
-	if (status === 'PENDING') return 'warning.main';
-	if (status === 'FAILED') return 'error.main';
-	if (status === 'REFUNDED') return 'info.main';
-	return 'text.secondary';
 }
 
 function tokenCopyValue(tx?: VasTransaction | null) {
@@ -781,13 +774,7 @@ export default function QuickVendPanel({ companyName, canThermalPrint }: Props) 
 											<Typography variant="body2" className="truncate text-[13px] font-semibold">
 												{brand.short}
 											</Typography>
-											<Typography
-												variant="caption"
-												className="shrink-0 font-semibold"
-												sx={{ color: statusTone(tx.status) }}
-											>
-												{tx.status}
-											</Typography>
+											<VasStatusPill status={tx.status} />
 										</Box>
 										<Typography
 											variant="caption"
@@ -1584,13 +1571,7 @@ export default function QuickVendPanel({ companyName, canThermalPrint }: Props) 
 										{getVasServiceBrand(detailTx.service_code).short}
 									</Typography>
 								</Box>
-								<Typography
-									variant="caption"
-									className="font-semibold"
-									sx={{ color: statusTone(detailTx.status) }}
-								>
-									{detailTx.status}
-								</Typography>
+								<VasStatusPill status={detailTx.status} />
 							</Box>
 
 							{(

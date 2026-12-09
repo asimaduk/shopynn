@@ -7,7 +7,6 @@ import {
 	Alert,
 	Box,
 	Button,
-	Chip,
 	CircularProgress,
 	Dialog,
 	DialogActions,
@@ -31,6 +30,7 @@ import {
 import FuseLoading from '@fuse/core/FuseLoading';
 import FuseSvgIcon from '@fuse/core/FuseSvgIcon';
 import PageBreadcrumb from 'src/components/PageBreadcrumb';
+import VasStatusPill from 'src/components/VasStatusPill';
 import { hasPermissionCodes } from '@auth/permissions';
 import useUser from '@auth/useUser';
 import { formatVasServiceLabel, getVasCategoryMeta, getVasServiceBrand } from '@/utils/vasBrands';
@@ -69,14 +69,6 @@ function formatWhen(iso?: string | null) {
 	} catch {
 		return iso;
 	}
-}
-
-function statusColor(status?: string): 'success' | 'warning' | 'error' | 'default' | 'info' {
-	if (status === 'SUCCESS') return 'success';
-	if (status === 'PENDING') return 'warning';
-	if (status === 'FAILED') return 'error';
-	if (status === 'REFUNDED') return 'info';
-	return 'default';
 }
 
 function formatVasDestination(tx?: VasTransaction | null) {
@@ -486,12 +478,7 @@ export default function VasTransactionsPage() {
 											</TableCell>
 											<TableCell align="right">GHS {money(tx.amount)}</TableCell>
 											<TableCell>
-												<Chip
-													size="small"
-													label={tx.status}
-													color={statusColor(tx.status)}
-													variant="outlined"
-												/>
+												<VasStatusPill status={tx.status} />
 											</TableCell>
 											<TableCell>
 												<Typography
@@ -546,11 +533,7 @@ export default function VasTransactionsPage() {
 										{getVasServiceBrand(detailTx.service_code).short}
 									</Typography>
 								</Box>
-								<Chip
-									size="small"
-									label={detailTx.status}
-									color={statusColor(detailTx.status)}
-								/>
+								<VasStatusPill status={detailTx.status} />
 							</Box>
 							{[
 								['Destination', formatVasDestination(detailTx)],
