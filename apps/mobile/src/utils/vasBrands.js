@@ -144,3 +144,58 @@ export function getVasCategoryMeta(code) {
         }
     );
 }
+
+export function formatVasServiceLabel(serviceCode) {
+    const key = String(serviceCode || '')
+        .trim()
+        .toUpperCase();
+    if (!key) return '—';
+    const brand = VAS_SERVICE_BRAND[key];
+    if (brand?.short) {
+        const rest = key
+            .replace(/^(MTN|TELECEL|AT|DSTV|GOTV|STARTIMES|GHANA)_?/, '')
+            .split(/[_-]+/)
+            .filter(Boolean)
+            .map((part) => part.charAt(0) + part.slice(1).toLowerCase())
+            .join(' ');
+        if (key === 'ECG') return 'ECG Prepaid & PostPaid';
+        if (key === 'GHANA_WATER') return 'Ghana Water';
+        if (key === 'DSTV') return 'DStv';
+        if (key === 'GOTV') return 'GOtv';
+        return rest ? `${brand.short} ${rest}` : brand.short;
+    }
+    return key
+        .split(/[_-]+/)
+        .filter(Boolean)
+        .map((part) => {
+            if (part === 'MTN' || part === 'AT' || part === 'ECG') return part;
+            if (part === 'DSTV') return 'DStv';
+            if (part === 'GOTV') return 'GOtv';
+            return part.charAt(0) + part.slice(1).toLowerCase();
+        })
+        .join(' ');
+}
+
+const VAS_LEDGER_TYPE_LABELS = {
+    DEPOSIT: 'Deposit',
+    VEND_DEBIT: 'Vend debit',
+    REFUND: 'Refund',
+    ADJUSTMENT: 'Adjustment',
+    COMMISSION_ACCRUAL: 'Commission earned',
+    COMMISSION_TO_FLOAT: 'Commission to float',
+    COMMISSION_WITHDRAW: 'Commission withdrawal',
+    COMMISSION_CLAWBACK: 'Commission clawback',
+};
+
+export function formatVasLedgerType(entryType) {
+    const key = String(entryType || '')
+        .trim()
+        .toUpperCase();
+    if (!key) return '—';
+    if (VAS_LEDGER_TYPE_LABELS[key]) return VAS_LEDGER_TYPE_LABELS[key];
+    return key
+        .split(/[_-]+/)
+        .filter(Boolean)
+        .map((part) => part.charAt(0) + part.slice(1).toLowerCase())
+        .join(' ');
+}

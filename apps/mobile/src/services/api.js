@@ -521,7 +521,7 @@ export const products = {
     variants: (id) => axios.get(`/products/${id}/variants`).then((res) => getData(res)),
 };
 
-// —— Hubtel VAS / Quick Vend ——
+// —— VAS / Quick Vend ——
 export const vas = {
     catalog: () => axios.get('/vas/catalog').then((res) => getData(res)),
     inquire: (params) => axios.get('/vas/inquire', { params }).then((res) => getData(res)),
@@ -531,10 +531,19 @@ export const vas = {
     transaction: (id) => axios.get(`/vas/transactions/${id}`).then((res) => getData(res)),
     status: (id) => axios.get(`/vas/transactions/${id}/status`).then((res) => getData(res)),
     wallet: () => axios.get('/vas/wallet').then((res) => getData(res)),
-    ledger: (params) => axios.get('/vas/wallet/ledger', { params }).then((res) => normalizeList(getData(res))),
+    ledger: (params) =>
+        axios.get('/vas/wallet/ledger', { params }).then((res) => normalizePagedList(getData(res))),
     createDepositRequest: (body) => axios.post('/vas/wallet/deposit-requests', body).then((res) => getData(res)),
     depositRequests: (params) =>
-        axios.get('/vas/wallet/deposit-requests', { params }).then((res) => normalizeList(getData(res))),
+        axios.get('/vas/wallet/deposit-requests', { params }).then((res) => normalizePagedList(getData(res))),
+    commissionSummary: () => axios.get('/vas/commissions/summary').then((res) => getData(res)),
+    commissionEarnings: (params) =>
+        axios.get('/vas/commissions/earnings', { params }).then((res) => normalizePagedList(getData(res))),
+    commissionToFloat: (body) => axios.post('/vas/commissions/to-float', body).then((res) => getData(res)),
+    createCommissionWithdrawal: (body) =>
+        axios.post('/vas/commissions/withdrawals', body).then((res) => getData(res)),
+    commissionWithdrawals: (params) =>
+        axios.get('/vas/commissions/withdrawals', { params }).then((res) => normalizePagedList(getData(res))),
 };
 
 // —— POS shifts ——

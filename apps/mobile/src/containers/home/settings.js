@@ -59,6 +59,7 @@ const SETTINGS_ITEMS = [
     { section: 'Trading', title: 'Pending Sales', subtitle: 'Review and approve sales', screen: 'PendingSales', icon: 'clipboard-list', iconColor: '#f00' },
     { section: 'Trading', title: 'Pending MoMo', subtitle: 'Parked POS MoMo — check status & complete', screen: 'PendingMomoPayments', icon: 'smartphone', iconColor: '#d97706' },
     { section: 'Trading', title: 'Quick Vend', subtitle: 'Airtime, data, ECG and utility top-ups', screen: 'QuickVend', icon: 'zap', iconColor: '#0ea5e9' },
+    { section: 'Trading', title: 'VAS float', subtitle: 'Float balance, commissions, top-ups', screen: 'VasWallet', icon: 'wallet', iconColor: '#0F766E' },
     { section: 'Trading', title: 'VAS transactions', subtitle: 'Quick Vend history with filters', screen: 'VasTransactions', icon: 'receipt', iconColor: '#0284c7' },
     { section: 'Trading', title: 'POS MoMo payments', subtitle: 'MoMo charges for counter sales', screen: 'PosSalePayments', icon: 'banknote', iconColor: '#7c3aed' },
     { section: 'Trading', title: 'Online Orders', subtitle: 'Process incoming customer orders', screen: 'Orders', icon: 'shopping-basket', iconColor: '#8b5cf6' },
@@ -188,6 +189,7 @@ const Settings = ({ navigation, route }) => {
     const canPendingSales = canAccessScreen(user, 'PendingSales', subscriptionFeatures);
     const canPendingMomo = canAccessScreen(user, 'PendingMomoPayments', subscriptionFeatures);
     const canQuickVend = canAccessScreen(user, 'QuickVend', subscriptionFeatures);
+    const canVasWallet = canAccessScreen(user, 'VasWallet', subscriptionFeatures);
     const canVasTransactions = canAccessScreen(user, 'VasTransactions', subscriptionFeatures);
     const canPosSalePayments = canAccessScreen(user, 'PosSalePayments', subscriptionFeatures);
     const warehousesAccess = getScreenPlanAccess(user, 'Warehouses', subscriptionFeatures, subscriptionPlan);
@@ -243,6 +245,7 @@ const Settings = ({ navigation, route }) => {
         canPendingSales ||
         canPendingMomo ||
         canQuickVend ||
+        canVasWallet ||
         canVasTransactions ||
         canPosSalePayments ||
         canOrders ||
@@ -723,6 +726,32 @@ const Settings = ({ navigation, route }) => {
                                                 <AppText label={'Quick Vend'} variant={2} color={colors.text} fontSize={15} />
                                                 <AppText
                                                     label={'Airtime, data, ECG and utility top-ups'}
+                                                    variant={2}
+                                                    color={colors.textTertiary}
+                                                    fontSize={12}
+                                                    style={{ marginTop: 2 }}
+                                                />
+                                            </View>
+                                            <Lucide name="chevron-right" color={colors.border} size={18} />
+                                        </TouchableOpacity>
+                                    ),
+                                },
+                                {
+                                    key: 'vas-wallet',
+                                    show: canVasWallet,
+                                    node: (
+                                        <TouchableOpacity
+                                            activeOpacity={0.6}
+                                            onPress={() => navigation.navigate('VasWallet')}
+                                            style={styles.menuItem}
+                                        >
+                                            <View style={[styles.menuIcon, { backgroundColor: colors.surfaceSecondary }]}>
+                                                <Lucide name="wallet" color="#0F766E" size={20} />
+                                            </View>
+                                            <View style={styles.menuContent}>
+                                                <AppText label={'VAS float'} variant={2} color={colors.text} fontSize={15} />
+                                                <AppText
+                                                    label={'Float balance, commissions, top-ups'}
                                                     variant={2}
                                                     color={colors.textTertiary}
                                                     fontSize={12}

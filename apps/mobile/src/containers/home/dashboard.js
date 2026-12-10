@@ -36,6 +36,7 @@ const Dashboard = ({ navigation, route }) => {
     const [data, setData] = useState([]);
     const [isLoading, setIsLoading] = useState(false);
     const [refreshing, setRefreshing] = useState(false);
+    const [selectedBar, setSelectedBar] = useState(null);
     const [metrics, setMetrics] = useState({
         totalSales: 0,
         totalPurchases: 0,
@@ -586,29 +587,55 @@ const Dashboard = ({ navigation, route }) => {
                                 />
                             </View>
                             <View style={styles.activityBars}>
-                                {barData.map((bar) => {
-                                    const fillH = Math.max(8, Math.round((bar.value / barMax) * 140));
+                                {barData.map((bar, index) => {
+                                    const fillH =
+                                        bar.value <= 0
+                                            ? 0
+                                            : Math.max(2, Math.round((bar.value / barMax) * 140));
+                                    const selected = selectedBar === index;
                                     return (
-                                        <View key={String(bar.label)} style={styles.activityBarCol}>
+                                        <TouchableOpacity
+                                            key={`${bar.label}-${index}`}
+                                            activeOpacity={0.75}
+                                            accessibilityRole="button"
+                                            accessibilityLabel={`${bar.label}, ${formatCurrency(bar.value)}`}
+                                            onPress={() => setSelectedBar(selected ? null : index)}
+                                            style={styles.activityBarCol}
+                                        >
+                                            <View style={styles.activityBarValue}>
+                                                {selected ? (
+                                                    <AppText
+                                                        label={formatCurrency(bar.value)}
+                                                        fontSize={9}
+                                                        variant={1}
+                                                        color={dashColors.coral}
+                                                        numberOfLines={1}
+                                                    />
+                                                ) : null}
+                                            </View>
                                             <View style={styles.activityBarTrack}>
-                                                <View
-                                                    style={[
-                                                        styles.activityBarFill,
-                                                        {
-                                                            height: fillH,
-                                                            backgroundColor: dashColors.coral,
-                                                        },
-                                                    ]}
-                                                />
+                                                {fillH > 0 ? (
+                                                    <View
+                                                        style={[
+                                                            styles.activityBarFill,
+                                                            {
+                                                                height: fillH,
+                                                                backgroundColor: dashColors.coral,
+                                                                opacity: selectedBar == null || selected ? 1 : 0.45,
+                                                            },
+                                                        ]}
+                                                    />
+                                                ) : null}
                                             </View>
                                             <AppText
                                                 label={bar.label}
                                                 fontSize={10}
-                                                color={colors.textSecondary}
+                                                variant={selected ? 1 : undefined}
+                                                color={selected ? dashColors.coral : colors.textSecondary}
                                                 style={{ marginTop: 8 }}
                                                 numberOfLines={1}
                                             />
-                                        </View>
+                                        </TouchableOpacity>
                                     );
                                 })}
                             </View>
@@ -980,14 +1007,20 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'flex-end',
         justifyContent: 'space-between',
-        height: 180,
-        paddingTop: 8,
+        height: 198,
+        paddingTop: 4,
         paddingHorizontal: 4,
     },
     activityBarCol: {
         flex: 1,
         alignItems: 'center',
         marginHorizontal: 3,
+    },
+    activityBarValue: {
+        height: 16,
+        justifyContent: 'flex-end',
+        alignItems: 'center',
+        marginBottom: 4,
     },
     activityBarTrack: {
         width: '70%',

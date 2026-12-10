@@ -13,12 +13,13 @@ import Clipboard from '@react-native-clipboard/clipboard';
 import { Lucide } from '@react-native-vector-icons/lucide';
 import AppModal from '../../components/app_modal';
 import AppText from '../../components/text';
+import VasStatusPill from '../../components/VasStatusPill';
 import config from '../../config';
 import useTheme from '../../hooks/useTheme';
 import { vas as vasApi, normalizePagedList } from '../../services/api';
 import { getPrintAgentPrintUrl, printAgentHeaders, readPrintAgentResponse } from '../../utils/printAgent';
 import { normalizeWarehousePrinterType } from '../../utils/warehousePrinter';
-import { getVasCategoryMeta, getVasServiceBrand } from '../../utils/vasBrands';
+import { formatVasServiceLabel, getVasCategoryMeta, getVasServiceBrand } from '../../utils/vasBrands';
 import { ghanaPhoneDigitsOnly, normalizeGhanaMomoNumber } from '../../utils/momoNetworks';
 
 function money(n) {
@@ -57,13 +58,6 @@ function formatTxTimestamp(iso) {
         minute: '2-digit',
         second: '2-digit',
     });
-}
-
-function statusColor(status, fallback = '#64748b') {
-    if (status === 'SUCCESS') return '#059669';
-    if (status === 'PENDING') return '#c2410c';
-    if (status === 'FAILED') return '#dc2626';
-    return fallback;
 }
 
 function tokenCopyValue(tx) {
@@ -134,6 +128,7 @@ export default function QuickVendPanel({
     const { colors } = useTheme();
     const [catalog, setCatalog] = useState(null);
     const [wallet, setWallet] = useState(null);
+    const [commissionSummary, setCommissionSummary] = useState(null);
     const [loading, setLoading] = useState(true);
     const [busy, setBusy] = useState(false);
     const [category, setCategory] = useState('airtime');
@@ -171,13 +166,15 @@ export default function QuickVendPanel({
     const refresh = useCallback(async () => {
         setLoading(true);
         try {
-            const [cat, wal, txs] = await Promise.all([
+            const [cat, wal, sum, txs] = await Promise.all([
                 vasApi.catalog(),
                 vasApi.wallet().catch(() => null),
+                vasApi.commissionSummary().catch(() => null),
                 vasApi.transactions({ limit: 8 }).catch(() => ({ items: [] })),
             ]);
             setCatalog(cat);
             setWallet(wal);
+            setCommissionSummary(sum);
             setRecent(normalizePagedList(txs).items);
             const firstCat = cat?.categories?.[0]?.code || 'airtime';
             setCategory((c) => c || firstCat);
@@ -488,15 +485,22 @@ export default function QuickVendPanel({
         const vendBundleDisplay = selectedService.needsBundles
             ? bundle?.display
             : selectedService.vendUsesInquiryBundle
-              ? bundle?.display
+              ? bundle?.value || bundle?.display
               : undefined;
+        const meterValue = selectedService.vendUsesInquiryBundle
+            ? vendBundleCode || destination.trim()
+            : undefined;
 
         setVendConfirm({
             serviceLabel: selectedService.label,
             destination: vendDestination,
+            destinationLabel: selectedService.vendDestinationIsMobile
+                ? 'Customer mobile'
+                : selectedService.destinationLabel || 'Destination',
             amount: amt,
             customerName: customerName || undefined,
-            bundleDisplay: vendBundleDisplay || undefined,
+            meter: meterValue || undefined,
+            bundleDisplay: selectedService.needsBundles ? vendBundleDisplay || undefined : undefined,
             payload: {
                 service_code: selectedService.code,
                 destination: vendDestination,
@@ -518,9 +522,13 @@ export default function QuickVendPanel({
             const result = await vasApi.vend(pending.payload);
             setVendConfirm(null);
             const tx = result?.transaction;
-            const wal = await vasApi.wallet().catch(() => null);
+            const [wal, sum, txs] = await Promise.all([
+                vasApi.wallet().catch(() => null),
+                vasApi.commissionSummary().catch(() => null),
+                vasApi.transactions({ limit: 8 }).catch(() => ({ items: [] })),
+            ]);
             setWallet(wal);
-            const txs = await vasApi.transactions({ limit: 8 }).catch(() => ({ items: [] }));
+            setCommissionSummary(sum);
             setRecent(normalizePagedList(txs).items);
             if (tx?.status === 'SUCCESS') {
                 clearVendInputs();
@@ -638,7 +646,11 @@ export default function QuickVendPanel({
                 amount: amt,
                 note: depositNote || undefined,
             });
-            Toast.show({ type: 'success', text1: 'Deposit request submitted' });
+            Toast.show({
+                type: 'success',
+                text1: 'Deposit request submitted',
+                text2: 'Float credits after platform approval.',
+            });
             closeDepositModal();
         } catch (err) {
             Toast.show({
@@ -675,10 +687,22 @@ export default function QuickVendPanel({
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
         >
-            {/* Float hero */}
-            <View style={[styles.floatHero, { backgroundColor: selectedBrand.soft, borderColor: `${accent}33` }]}>
+            {/* Float hero — neutral; not tied to selected provider brand */}
+            <View
+                style={[
+                    styles.floatHero,
+                    { backgroundColor: colors.surface, borderColor: colors.border },
+                ]}
+            >
                 <View style={styles.floatHeroLeft}>
-                    <BrandMark brand={selectedBrand} size={32} />
+                    <View
+                        style={[
+                            styles.floatWalletIcon,
+                            { backgroundColor: `${config.THEME_COLOR}14` },
+                        ]}
+                    >
+                        <Lucide name="wallet" size={18} color={config.THEME_COLOR} />
+                    </View>
                     <View style={{ marginLeft: 10, flex: 1 }}>
                         <AppText label="Available float" fontSize={11} color={colors.textSecondary} />
                         <AppText
@@ -687,6 +711,22 @@ export default function QuickVendPanel({
                             variant={1}
                             color={colors.text}
                         />
+                        {commissionSummary != null || wallet?.commission_balance != null ? (
+                            <TouchableOpacity
+                                onPress={() => navigation?.navigate?.('VasWallet')}
+                                disabled={!navigation}
+                                hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+                            >
+                                <AppText
+                                    label={`Commission GHS ${money(
+                                        commissionSummary?.available ?? wallet?.commission_balance
+                                    )} · Float & commissions`}
+                                    fontSize={11}
+                                    color={config.THEME_COLOR}
+                                    style={{ marginTop: 2 }}
+                                />
+                            </TouchableOpacity>
+                        ) : null}
                     </View>
                 </View>
                 {canDeposit ? (
@@ -698,14 +738,14 @@ export default function QuickVendPanel({
                             setDepositNote('');
                             setShowDeposit(true);
                         }}
-                        style={[styles.topUpChip, { backgroundColor: accent }]}
+                        style={[styles.topUpChip, { backgroundColor: config.THEME_COLOR }]}
                     >
-                        <Lucide name="plus" size={13} color={selectedBrand.text || '#fff'} />
+                        <Lucide name="plus" size={13} color="#fff" />
                         <AppText
                             label="Top up"
                             fontSize={11}
                             variant={1}
-                            color={selectedBrand.text || '#fff'}
+                            color="#fff"
                             style={{ marginLeft: 3 }}
                         />
                     </TouchableOpacity>
@@ -766,8 +806,13 @@ export default function QuickVendPanel({
                 </TouchableOpacity>
             ) : null}
 
-            {/* Categories — compact horizontal chips, single-line labels */}
-            <AppText label="Category" fontSize={11} variant={1} color={colors.textSecondary} style={styles.sectionLabel} />
+            {/* Step 1 — Category */}
+            <View style={styles.stepHeader}>
+                <View style={[styles.stepBadge, { backgroundColor: getVasCategoryMeta(category).color }]}>
+                    <AppText label="1" fontSize={11} variant={1} color="#fff" />
+                </View>
+                <AppText label="Category" fontSize={13} variant={1} color={colors.text} />
+            </View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.catRow}>
                 {(catalog?.categories || []).map((c) => {
                     const meta = getVasCategoryMeta(c.code);
@@ -805,8 +850,13 @@ export default function QuickVendPanel({
                 })}
             </ScrollView>
 
-            {/* Providers as brand cards */}
-            <AppText label="Provider" fontSize={11} variant={1} color={colors.textSecondary} style={styles.sectionLabel} />
+            {/* Step 2 — Provider */}
+            <View style={styles.stepHeader}>
+                <View style={[styles.stepBadge, { backgroundColor: accent }]}>
+                    <AppText label="2" fontSize={11} variant={1} color="#fff" />
+                </View>
+                <AppText label="Provider" fontSize={13} variant={1} color={colors.text} />
+            </View>
             <View style={styles.providerGrid}>
                 {services.map((s) => {
                     const brand = getVasServiceBrand(s.code);
@@ -853,16 +903,21 @@ export default function QuickVendPanel({
             >
                 <View style={[styles.formAccentBar, { backgroundColor: accent }]} />
                 <View style={styles.formInner}>
-                    <View style={styles.formHeader}>
-                        <BrandMark brand={selectedBrand} size={24} />
-                        <AppText
-                            label={selectedService?.label || 'Service'}
-                            variant={1}
-                            fontSize={14}
-                            color={colors.text}
-                            numberOfLines={1}
-                            style={{ marginLeft: 8, flex: 1 }}
-                        />
+                    <View style={styles.stepHeader}>
+                        <View style={[styles.stepBadge, { backgroundColor: accent }]}>
+                            <AppText label="3" fontSize={11} variant={1} color="#fff" />
+                        </View>
+                        <AppText label="Details" fontSize={13} variant={1} color={colors.text} />
+                        {selectedService ? (
+                            <AppText
+                                label={selectedService.label}
+                                fontSize={11}
+                                variant={1}
+                                color={accent}
+                                numberOfLines={1}
+                                style={{ marginLeft: 'auto', flexShrink: 1, maxWidth: '50%' }}
+                            />
+                        ) : null}
                     </View>
 
                     <AppText
@@ -1225,11 +1280,13 @@ export default function QuickVendPanel({
                     <View style={[styles.confirmCard, { borderColor: colors.border }]}>
                         {[
                             ['Service', vendConfirm?.serviceLabel],
-                            ['Destination', vendConfirm?.destination],
+                            vendConfirm?.meter ? ['Meter / account', vendConfirm.meter] : null,
+                            [
+                                vendConfirm?.destinationLabel || 'Destination',
+                                vendConfirm?.destination,
+                            ],
                             vendConfirm?.customerName ? ['Customer', vendConfirm.customerName] : null,
-                            vendConfirm?.bundleDisplay
-                                ? ['Bundle / meter', vendConfirm.bundleDisplay]
-                                : null,
+                            vendConfirm?.bundleDisplay ? ['Bundle', vendConfirm.bundleDisplay] : null,
                             [
                                 'Amount',
                                 vendConfirm ? `GHS ${money(vendConfirm.amount)}` : null,
@@ -1335,16 +1392,16 @@ export default function QuickVendPanel({
                             style={inputStyle}
                         />
                         <TouchableOpacity
-                            style={[styles.primaryBtn, { backgroundColor: accent }]}
+                            style={[styles.primaryBtn, { backgroundColor: config.THEME_COLOR }]}
                             onPress={() => void handleDeposit()}
                             disabled={busy}
                         >
                             {busy ? (
-                                <ActivityIndicator color={selectedBrand.text || '#fff'} />
+                                <ActivityIndicator color="#fff" />
                             ) : (
                                 <AppText
                                     label="Submit request"
-                                    color={selectedBrand.text || '#fff'}
+                                    color="#fff"
                                     variant={1}
                                     fontSize={14}
                                 />
@@ -1377,7 +1434,6 @@ export default function QuickVendPanel({
                     </View>
                     {recent.map((tx) => {
                         const brand = getVasServiceBrand(tx.service_code);
-                        const tone = statusColor(tx.status, colors.textSecondary);
                         return (
                             <TouchableOpacity
                                 key={tx.id}
@@ -1399,9 +1455,7 @@ export default function QuickVendPanel({
                                             numberOfLines={1}
                                             style={{ flexShrink: 1 }}
                                         />
-                                        <View style={[styles.statusPill, { backgroundColor: `${tone}18` }]}>
-                                            <AppText label={tx.status} fontSize={10} variant={1} color={tone} />
-                                        </View>
+                                        <VasStatusPill status={tx.status} />
                                     </View>
                                     <AppText
                                         label={formatVasDestination(tx)}
@@ -1447,30 +1501,18 @@ export default function QuickVendPanel({
                             <BrandMark brand={getVasServiceBrand(detailTx.service_code)} size={40} />
                             <View style={{ flex: 1, marginLeft: 12 }}>
                                 <AppText
-                                    label={getVasServiceBrand(detailTx.service_code).short}
+                                    label={formatVasServiceLabel(detailTx.service_code)}
                                     fontSize={16}
                                     variant={1}
                                     color={colors.text}
                                 />
                                 <AppText
-                                    label={detailTx.service_code}
+                                    label={getVasServiceBrand(detailTx.service_code).short}
                                     fontSize={11}
                                     color={colors.textSecondary}
                                 />
                             </View>
-                            <View
-                                style={[
-                                    styles.statusPill,
-                                    { backgroundColor: `${statusColor(detailTx.status)}18` },
-                                ]}
-                            >
-                                <AppText
-                                    label={detailTx.status}
-                                    fontSize={11}
-                                    variant={1}
-                                    color={statusColor(detailTx.status)}
-                                />
-                            </View>
+                            <VasStatusPill status={detailTx.status} />
                         </View>
 
                         {[
@@ -1489,6 +1531,12 @@ export default function QuickVendPanel({
                             ['Net debit', `GHS ${money(detailTx.net_debit)}`],
                             ['Reference', detailTx.client_reference],
                             ['Created', formatTxTimestamp(detailTx.created_at)],
+                            ...(detailTx.status === 'REFUNDED'
+                                ? [
+                                      ['Refunded', formatTxTimestamp(detailTx.refunded_at)],
+                                      ['Refund note', detailTx.refund_note || '—'],
+                                  ]
+                                : []),
                         ]
                             .filter((row) => {
                                 const code = String(detailTx.service_code || '').toUpperCase();
@@ -1534,7 +1582,20 @@ export default function QuickVendPanel({
                             </TouchableOpacity>
                         ) : null}
 
-                        {detailTx.failure_message ? (
+                        {detailTx.status === 'REFUNDED' ? (
+                            <AppText
+                                label={
+                                    detailTx.refund_note
+                                        ? `This vend was refunded by Shopynn support: ${detailTx.refund_note}`
+                                        : 'This vend was refunded by Shopynn support.'
+                                }
+                                fontSize={12}
+                                color="#1D4ED8"
+                                style={{ marginTop: 8 }}
+                            />
+                        ) : null}
+
+                        {detailTx.failure_message && detailTx.status !== 'REFUNDED' ? (
                             <AppText
                                 label={detailTx.failure_message}
                                 fontSize={12}
@@ -1748,6 +1809,13 @@ const styles = StyleSheet.create({
         marginBottom: 8,
     },
     floatHeroLeft: { flexDirection: 'row', alignItems: 'center', flex: 1 },
+    floatWalletIcon: {
+        width: 32,
+        height: 32,
+        borderRadius: 10,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
     topUpChip: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -1772,6 +1840,20 @@ const styles = StyleSheet.create({
     },
     alertRow: { flexDirection: 'row', alignItems: 'center' },
     miniBtn: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 },
+    stepHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        marginTop: 14,
+        marginBottom: 8,
+    },
+    stepBadge: {
+        width: 20,
+        height: 20,
+        borderRadius: 10,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
     sectionLabel: {
         marginBottom: 6,
         marginTop: 2,

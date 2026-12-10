@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { View, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator, ScrollView, Text, Dimensions, StatusBar, Image, Animated, Keyboard } from 'react-native';
+import { View, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator, ScrollView, Text, Dimensions, StatusBar, Image, Keyboard } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { useDispatch } from 'react-redux';
@@ -75,6 +75,7 @@ const Login = ({ navigation, route }) => {
     const [loading, setLoading] = useState(false);
     const [loginError, setLoginError] = useState('');
     const [showPassword, setShowPassword] = useState(false);
+    const [step, setStep] = useState('role'); // 'role' | 'form'
     const [authMode, setAuthMode] = useState('email'); // 'email' | 'phone'
     const [phone, setPhone] = useState('');
     const [phoneOtp, setPhoneOtp] = useState('');
@@ -84,8 +85,6 @@ const Login = ({ navigation, route }) => {
     const [codeSentNotice, setCodeSentNotice] = useState(null);
     const phoneOtpInputRef = useRef(null);
     const passwordInputRef = useRef(null);
-    const [tabWidth, setTabWidth] = useState(0);
-    const tabUnderlineX = useRef(new Animated.Value(0)).current;
     const [biometricAvailable, setBiometricAvailable] = useState(false);
     const [biometricEnabled, setBiometricEnabled] = useState(false);
     const [biometricLabel, setBiometricLabel] = useState('Biometrics');
@@ -107,42 +106,46 @@ const Login = ({ navigation, route }) => {
 
     useEffect(() => {
         const prefillEmail = route?.params?.prefillEmail;
+        const mode = route?.params?.authMode;
+        const prefillPhone = route?.params?.prefillPhone;
+        let nextMode = null;
         if (typeof prefillEmail === 'string' && prefillEmail.trim()) {
             setEmail(prefillEmail.trim().toLowerCase());
-            setAuthMode('email');
+            nextMode = 'email';
         }
-        const mode = route?.params?.authMode;
         if (mode === 'phone' || mode === 'email') {
-            setAuthMode(mode);
+            nextMode = mode;
         }
-        const prefillPhone = route?.params?.prefillPhone;
         if (typeof prefillPhone === 'string' && prefillPhone.trim()) {
             let n = prefillPhone.replace(/\D/g, '');
             if (n.startsWith('233') && n.length >= 12) n = `0${n.slice(3)}`;
             setPhone(n.slice(0, 10));
-            setAuthMode('phone');
+            nextMode = 'phone';
+        }
+        if (nextMode) {
+            setAuthMode(nextMode);
+            setStep('form');
         }
     }, [route?.params?.prefillEmail, route?.params?.authMode, route?.params?.prefillPhone]);
 
-    useEffect(() => {
-        if (!tabWidth) return;
-        const index = authMode === 'phone' ? 1 : 0;
-        Animated.spring(tabUnderlineX, {
-            toValue: index * tabWidth,
-            useNativeDriver: true,
-            friction: 9,
-            tension: 120,
-        }).start();
-    }, [authMode, tabWidth, tabUnderlineX]);
-
-    const switchAuthMode = (mode) => {
-        if (mode === authMode) return;
-        setAuthMode(mode);
-        setLoginError('');
+    const clearPhoneOtp = () => {
         setPhoneOtpSent(false);
         setPhoneOtp('');
         setPhoneResendCooldownSec(0);
         setPhoneResendAttempts(0);
+    };
+
+    const selectRole = (mode) => {
+        setAuthMode(mode);
+        setStep('form');
+        setLoginError('');
+        clearPhoneOtp();
+    };
+
+    const backToRoles = () => {
+        setStep('role');
+        setLoginError('');
+        clearPhoneOtp();
     };
 
     useEffect(() => {
@@ -578,71 +581,108 @@ const Login = ({ navigation, route }) => {
                                 <Image source={require('../../assets/images/logo/ims-logo.png')} style={styles.brandLogoImage} resizeMode="contain" />
                             </View>
                             <AppText label="Shopynn" variant={1} fontSize={26} color="#fff" style={styles.brandTitle} />
-                            <AppText label="Inventory · Orders · Sales · Reports" fontSize={13} color="rgba(255,255,255,0.85)" />
+                            <AppText
+                                label={
+                                    step === 'form' && authMode === 'phone'
+                                        ? 'Orders · Account · Shop'
+                                        : step === 'form'
+                                            ? 'Inventory · Orders · Sales · Reports'
+                                            : 'Shop team and customers'
+                                }
+                                fontSize={13}
+                                color="rgba(255,255,255,0.85)"
+                            />
                         </View>
                     </View>
 
                     {/* Form area — no card, full width */}
                     <View style={[styles.formSection, { backgroundColor: colors.background }]}>
+                        {step === 'role' ? (
+                            <>
+                                <AppText
+                                    label="How are you signing in?"
+                                    variant={1}
+                                    fontSize={20}
+                                    color={colors.text}
+                                    style={styles.formTitle}
+                                />
+                                <AppText
+                                    label="Shop team and customers sign in differently."
+                                    fontSize={14}
+                                    color={colors.textSecondary}
+                                    style={styles.formSubtitle}
+                                />
+                                <TouchableOpacity
+                                    activeOpacity={0.85}
+                                    onPress={() => selectRole('email')}
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Shop team. Owners and staff. Email and password."
+                                    style={[styles.roleCard, { borderColor: colors.border, backgroundColor: colors.surface }]}
+                                >
+                                    <View style={[styles.roleIcon, { backgroundColor: `${config.THEME_COLOR}18` }]}>
+                                        <Lucide name="store" size={20} color={config.THEME_COLOR} />
+                                    </View>
+                                    <View style={styles.roleText}>
+                                        <AppText label="Shop team" variant={1} fontSize={16} color={colors.text} />
+                                        <AppText
+                                            label="Owners and staff. Email and password."
+                                            fontSize={13}
+                                            color={colors.textSecondary}
+                                            style={{ marginTop: 2 }}
+                                        />
+                                    </View>
+                                    <Lucide name="chevron-right" size={18} color={colors.textTertiary} />
+                                </TouchableOpacity>
+                                <TouchableOpacity
+                                    activeOpacity={0.85}
+                                    onPress={() => selectRole('phone')}
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Customer. Orders and account. Phone code."
+                                    style={[styles.roleCard, { borderColor: colors.border, backgroundColor: colors.surface }]}
+                                >
+                                    <View style={[styles.roleIcon, { backgroundColor: `${config.THEME_COLOR}18` }]}>
+                                        <Lucide name="user" size={20} color={config.THEME_COLOR} />
+                                    </View>
+                                    <View style={styles.roleText}>
+                                        <AppText label="Customer" variant={1} fontSize={16} color={colors.text} />
+                                        <AppText
+                                            label="Orders and account. Phone code."
+                                            fontSize={13}
+                                            color={colors.textSecondary}
+                                            style={{ marginTop: 2 }}
+                                        />
+                                    </View>
+                                    <Lucide name="chevron-right" size={18} color={colors.textTertiary} />
+                                </TouchableOpacity>
+                            </>
+                        ) : (
+                            <>
+                        <TouchableOpacity
+                            onPress={backToRoles}
+                            accessibilityRole="button"
+                            accessibilityLabel="Switch role"
+                            hitSlop={{ top: 8, bottom: 8, left: 4, right: 8 }}
+                            style={styles.switchRole}
+                        >
+                            <Lucide name="arrow-left" size={14} color={config.THEME_COLOR} />
+                            <AppText
+                                label="Switch role"
+                                fontSize={13}
+                                color={config.THEME_COLOR}
+                                style={{ marginLeft: 6 }}
+                            />
+                        </TouchableOpacity>
                         <AppText label="Welcome back" variant={1} fontSize={20} color={colors.text} style={styles.formTitle} />
                         <AppText
-                            label="Choose how you signed up"
+                            label={
+                                authMode === 'phone'
+                                    ? "We'll text you a code"
+                                    : 'Sign in with your work email'
+                            }
                             fontSize={14}
                             color={colors.textSecondary}
                             style={styles.formSubtitle}
                         />
-
-                        <View
-                            style={[styles.modeTabs, { borderBottomColor: colors.border }]}
-                            onLayout={(e) => {
-                                const w = e.nativeEvent.layout.width;
-                                if (w > 0) setTabWidth(w / 2);
-                            }}
-                        >
-                            {[
-                                { id: 'email', label: 'Email', hint: 'Staff & Owners' },
-                                { id: 'phone', label: 'Phone', hint: 'Customers' },
-                            ].map((m) => {
-                                const active = authMode === m.id;
-                                return (
-                                    <TouchableOpacity
-                                        key={m.id}
-                                        activeOpacity={0.7}
-                                        onPress={() => switchAuthMode(m.id)}
-                                        style={styles.modeTab}
-                                        accessibilityRole="tab"
-                                        accessibilityState={{ selected: active }}
-                                        accessibilityLabel={`${m.label}, ${m.hint}`}
-                                    >
-                                        <AppText
-                                            label={m.label}
-                                            variant={1}
-                                            fontSize={15}
-                                            color={active ? config.THEME_COLOR : colors.textTertiary}
-                                        />
-                                        <AppText
-                                            label={m.hint}
-                                            fontSize={11}
-                                            color={active ? config.THEME_COLOR : colors.textTertiary}
-                                            style={styles.modeTabHint}
-                                        />
-                                    </TouchableOpacity>
-                                );
-                            })}
-                            {tabWidth > 0 ? (
-                                <Animated.View
-                                    pointerEvents="none"
-                                    style={[
-                                        styles.modeUnderline,
-                                        {
-                                            width: tabWidth,
-                                            backgroundColor: config.THEME_COLOR,
-                                            transform: [{ translateX: tabUnderlineX }],
-                                        },
-                                    ]}
-                                />
-                            ) : null}
-                        </View>
 
                         {authMode === 'email' ? (
                             <>
@@ -884,16 +924,10 @@ const Login = ({ navigation, route }) => {
                                         </View>
                                     </>
                                 )}
-                                {/* <AppText
-                                    label="Staff can keep using the Email tab."
-                                    fontSize={12}
-                                    color={colors.textTertiary}
-                                    style={{ marginTop: 10 }}
-                                /> */}
                             </>
                         )}
 
-                        {biometricAvailable && biometricEnabled && (
+                        {authMode === 'email' && biometricAvailable && biometricEnabled && (
                             <>
                                 <View style={styles.dividerRow}>
                                     <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
@@ -943,6 +977,8 @@ const Login = ({ navigation, route }) => {
                                     </View>
                                     <Lucide name="chevron-right" size={20} color={config.THEME_COLOR} />
                                 </TouchableOpacity>
+                            </>
+                        )}
                             </>
                         )}
                     </View>
@@ -1008,30 +1044,30 @@ const styles = StyleSheet.create({
     },
     formTitle: { marginBottom: 4 },
     formSubtitle: { marginBottom: 16 },
-    modeTabs: {
+    switchRole: {
         flexDirection: 'row',
-        position: 'relative',
-        marginBottom: 22,
-        borderBottomWidth: StyleSheet.hairlineWidth,
+        alignItems: 'center',
+        alignSelf: 'flex-start',
+        marginBottom: 14,
     },
-    modeTab: {
-        flex: 1,
+    roleCard: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        borderWidth: StyleSheet.hairlineWidth,
+        borderRadius: 16,
+        paddingVertical: 14,
+        paddingHorizontal: 14,
+        marginBottom: 12,
+    },
+    roleIcon: {
+        width: 42,
+        height: 42,
+        borderRadius: 12,
         alignItems: 'center',
         justifyContent: 'center',
-        paddingTop: 10,
-        paddingBottom: 12,
+        marginRight: 12,
     },
-    modeTabHint: {
-        marginTop: 2,
-        textAlign: 'center',
-    },
-    modeUnderline: {
-        position: 'absolute',
-        left: 0,
-        bottom: -StyleSheet.hairlineWidth,
-        height: 2.5,
-        borderRadius: 2,
-    },
+    roleText: { flex: 1, paddingRight: 8 },
     fieldGroup: { marginBottom: 20 },
     fieldLabel: { marginLeft: 2 },
     phoneLabelRow: {

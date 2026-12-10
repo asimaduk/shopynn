@@ -766,7 +766,7 @@ const styles = StyleSheet.create({
         borderRadius: 45,
         justifyContent: 'center',
         alignItems: 'center',
-        // marginRight: 10,
+        marginRight: 10,
     },
     filterButton: {
         width: 45,

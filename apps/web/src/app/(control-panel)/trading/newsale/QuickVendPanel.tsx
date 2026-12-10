@@ -937,7 +937,7 @@ export default function QuickVendPanel({ companyName, canThermalPrint }: Props) 
 											className="flex flex-col items-center rounded-xl border px-2 py-2.5 text-center transition-colors"
 											style={{
 												backgroundColor: on ? brand.soft : 'transparent',
-												borderColor: on ? brand.color : 'var(--mui-palette-divider)',
+												borderColor: on ? brand.color : 'rgba(0, 0, 0, 0.23)',
 												borderWidth: on ? 2 : 1
 											}}
 										>
@@ -1115,36 +1115,50 @@ export default function QuickVendPanel({ companyName, canThermalPrint }: Props) 
 													</Typography>
 												) : null}
 												{(inquiry.options || []).length ? (
-													<Box className="space-y-1.5 pt-1">
+													<Box className="pt-1">
 														<Typography variant="caption" color="text.secondary">
 															Select meter / account
 														</Typography>
-														{(inquiry.options || []).map((opt) => {
-															const on = selectedOption?.value === opt.value;
-															return (
-																<button
-																	key={opt.value}
-																	type="button"
-																	onClick={() => setSelectedOption(opt)}
-																	className="flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left"
-																	style={{
-																		backgroundColor: on
-																			? 'var(--mui-palette-background-paper)'
-																			: undefined,
-																		borderColor: on
-																			? accent
-																			: 'var(--mui-palette-divider)'
-																	}}
-																>
-																	<span className="text-sm font-medium">
-																		{opt.label}
-																	</span>
-																	<span className="text-xs opacity-70">
-																		{opt.value}
-																	</span>
-																</button>
-															);
-														})}
+														<Box
+															className="-mx-1 mt-1.5 flex gap-2 overflow-x-auto px-1 pb-1"
+															sx={{ scrollSnapType: 'x mandatory' }}
+														>
+															{(inquiry.options || []).map((opt) => {
+																const on = selectedOption?.value === opt.value;
+																return (
+																	<button
+																		key={opt.value}
+																		type="button"
+																		onClick={() => setSelectedOption(opt)}
+																		className="flex w-44 shrink-0 flex-col rounded-xl border px-3 py-2.5 text-left"
+																		style={{
+																			scrollSnapAlign: 'start',
+																			backgroundColor:
+																				'var(--mui-palette-background-paper)',
+																			borderColor: on
+																				? accent
+																				: 'rgba(0, 0, 0, 0.23)',
+																			boxShadow: on
+																				? `inset 0 0 0 1px ${accent}`
+																				: undefined
+																		}}
+																	>
+																		<span className="text-sm font-semibold leading-snug">
+																			{opt.label}
+																		</span>
+																		<span
+																			className="mt-1.5 text-xs font-medium"
+																			style={{
+																				color: on ? accent : undefined,
+																				opacity: on ? 1 : 0.65
+																			}}
+																		>
+																			{opt.value}
+																		</span>
+																	</button>
+																);
+															})}
+														</Box>
 													</Box>
 												) : null}
 												<Button
@@ -1280,7 +1294,7 @@ export default function QuickVendPanel({ companyName, canThermalPrint }: Props) 
 											sx={{ flex: 1, minWidth: 0 }}
 											inputProps={{ min: minAmount ?? 0, step: '0.01' }}
 										/>
-										<Box className="flex gap-1.5 sm:pt-0.5">
+										<Box className="flex items-center gap-1.5">
 											{[5, 10, 20, 50]
 												.filter((n) => minAmount == null || n + 0.001 >= minAmount)
 												.map((n) => {
@@ -1290,15 +1304,11 @@ export default function QuickVendPanel({ companyName, canThermalPrint }: Props) 
 															key={n}
 															type="button"
 															onClick={() => setAmount(String(n))}
-															className="min-w-[3rem] flex-1 rounded-lg border py-2 text-sm font-bold sm:flex-none sm:px-3"
+															className="box-border h-8 min-w-12 flex-1 rounded border bg-transparent px-3 text-sm font-semibold sm:flex-none"
 															style={{
-																backgroundColor: on
-																	? selectedBrand.soft
-																	: undefined,
-																borderColor: on
-																	? accent
-																	: 'var(--mui-palette-divider)',
-																color: on ? accent : undefined
+																backgroundColor: on ? selectedBrand.soft : 'transparent',
+																borderColor: on ? accent : 'rgba(0, 0, 0, 0.23)',
+																color: on ? accent : 'inherit'
 															}}
 														>
 															{n}

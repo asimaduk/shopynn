@@ -1,0 +1,78 @@
+appId: com.shopynn
+---
+- launchApp:
+    clearState: false
+- runFlow:
+    when:
+      visible: "Skip"
+    commands:
+      - tapOn: "Skip"
+- runFlow:
+    when:
+      visible: "Get Started"
+    commands:
+      - tapOn: "Get Started"
+- runFlow:
+    when:
+      visible: "How are you signing in?"
+    commands:
+      - tapOn: "Shop team"
+- runFlow:
+    when:
+      visible: "Welcome back"
+    commands:
+      - tapOn:
+          id: "login-email"
+      - eraseText
+      - inputText: "test@shopynn.local"
+      - pressKey: Enter
+      - inputText: "Test1234!"
+      - pressKey: Enter
+      - waitForAnimationToEnd:
+          timeout: 3000
+- repeat:
+    times: 5
+    commands:
+      - runFlow:
+          when:
+            visible: "Not now"
+          commands:
+            - tapOn: "Not now"
+      - runFlow:
+          when:
+            visible: "Dismiss"
+          commands:
+            - tapOn: "Dismiss"
+      - waitForAnimationToEnd:
+          timeout: 800
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    text: "New Sale"
+    optional: true
+- tapOn:
+    point: "18%,20%"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 4000
+- tapOn:
+    text: "Quick Vend"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: vas-after-toggle
+- runFlow:
+    when:
+      visible: "Vend now"
+    commands:
+      - tapOn: "Phone number"
+      - eraseText
+      - inputText: "0244111222"
+      - tapOn: "Amount (GHS)"
+      - eraseText
+      - inputText: "2"
+      - tapOn: "Vend now"
+      - waitForAnimationToEnd:
+          timeout: 6000
+      - takeScreenshot: vas-after-vend
+      - assertVisible: "Vend now"

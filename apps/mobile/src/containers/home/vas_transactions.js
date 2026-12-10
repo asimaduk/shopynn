@@ -17,10 +17,11 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import ScreenHeader from '../../components/screen_header';
 import AppText from '../../components/text';
 import AppModal from '../../components/app_modal';
+import VasStatusPill from '../../components/VasStatusPill';
 import config from '../../config';
 import useTheme from '../../hooks/useTheme';
 import { vas as vasApi, normalizePagedList } from '../../services/api';
-import { getVasCategoryMeta, getVasServiceBrand } from '../../utils/vasBrands';
+import { formatVasServiceLabel, getVasCategoryMeta, getVasServiceBrand } from '../../utils/vasBrands';
 
 const PAGE_SIZE = 30;
 
@@ -29,6 +30,7 @@ const STATUS_FILTERS = [
     { id: 'SUCCESS', label: 'Success' },
     { id: 'PENDING', label: 'Pending' },
     { id: 'FAILED', label: 'Failed' },
+    { id: 'REFUNDED', label: 'Refunded' },
 ];
 
 const DATE_PRESETS = [
@@ -43,13 +45,6 @@ const DATE_PRESETS = [
 function money(n) {
     const v = Number(n);
     return Number.isFinite(v) ? v.toFixed(2) : '0.00';
-}
-
-function statusColor(status, fallback = '#64748b') {
-    if (status === 'SUCCESS') return '#059669';
-    if (status === 'PENDING') return '#c2410c';
-    if (status === 'FAILED') return '#dc2626';
-    return fallback;
 }
 
 function formatTxTimestamp(iso) {
@@ -327,7 +322,6 @@ export default function VasTransactions({ navigation }) {
 
     const renderItem = ({ item: tx }) => {
         const brand = getVasServiceBrand(tx.service_code);
-        const tone = statusColor(tx.status, colors.textSecondary);
         return (
             <TouchableOpacity
                 activeOpacity={0.7}
@@ -345,9 +339,7 @@ export default function VasTransactions({ navigation }) {
                             numberOfLines={1}
                             style={{ flexShrink: 1 }}
                         />
-                        <View style={[styles.statusPill, { backgroundColor: `${tone}18` }]}>
-                            <AppText label={tx.status} fontSize={10} variant={1} color={tone} />
-                        </View>
+                        <VasStatusPill status={tx.status} />
                     </View>
                     <AppText
                         label={formatVasDestination(tx)}
@@ -672,26 +664,18 @@ export default function VasTransactions({ navigation }) {
                             <BrandMark brand={getVasServiceBrand(detailTx.service_code)} size={40} />
                             <View style={{ flex: 1, marginLeft: 10 }}>
                                 <AppText
-                                    label={getVasServiceBrand(detailTx.service_code).short}
+                                    label={formatVasServiceLabel(detailTx.service_code)}
                                     variant={1}
                                     fontSize={15}
                                     color={colors.text}
                                 />
-                                <AppText label={detailTx.service_code} fontSize={11} color={colors.textSecondary} />
-                            </View>
-                            <View
-                                style={[
-                                    styles.statusPill,
-                                    { backgroundColor: `${statusColor(detailTx.status)}18` },
-                                ]}
-                            >
                                 <AppText
-                                    label={detailTx.status}
-                                    fontSize={10}
-                                    variant={1}
-                                    color={statusColor(detailTx.status)}
+                                    label={getVasServiceBrand(detailTx.service_code).short}
+                                    fontSize={11}
+                                    color={colors.textSecondary}
                                 />
                             </View>
+                            <VasStatusPill status={detailTx.status} />
                         </View>
 
                         {[
@@ -705,7 +689,24 @@ export default function VasTransactions({ navigation }) {
                             ['Net debit', `GHS ${money(detailTx.net_debit)}`],
                             ['Reference', detailTx.client_reference],
                             ['Created', formatTxTimestamp(detailTx.created_at)],
-                        ].map(([label, value]) => (
+                            ...(detailTx.status === 'REFUNDED'
+                                ? [
+                                      ['Refunded', formatTxTimestamp(detailTx.refunded_at)],
+                                      ['Refund note', detailTx.refund_note || '—'],
+                                  ]
+                                : []),
+                        ]
+                            .filter((row) => {
+                                const code = String(detailTx.service_code || '').toUpperCase();
+                                if (
+                                    row[0] === 'Bundle' &&
+                                    (code === 'ECG' || code === 'GHANA_WATER')
+                                ) {
+                                    return false;
+                                }
+                                return true;
+                            })
+                            .map(([label, value]) => (
                             <View key={label} style={[styles.detailRow, { borderBottomColor: colors.border }]}>
                                 <AppText label={label} fontSize={12} color={colors.textSecondary} />
                                 <AppText
@@ -735,7 +736,20 @@ export default function VasTransactions({ navigation }) {
                             </TouchableOpacity>
                         ) : null}
 
-                        {detailTx.failure_message ? (
+                        {detailTx.status === 'REFUNDED' ? (
+                            <AppText
+                                label={
+                                    detailTx.refund_note
+                                        ? `This vend was refunded by Shopynn support: ${detailTx.refund_note}`
+                                        : 'This vend was refunded by Shopynn support.'
+                                }
+                                fontSize={12}
+                                color="#1D4ED8"
+                                style={{ marginTop: 8 }}
+                            />
+                        ) : null}
+
+                        {detailTx.failure_message && detailTx.status !== 'REFUNDED' ? (
                             <AppText
                                 label={detailTx.failure_message}
                                 fontSize={12}

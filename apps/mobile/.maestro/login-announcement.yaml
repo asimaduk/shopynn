@@ -13,6 +13,11 @@ appId: com.shopynn
       - tapOn: "Get Started"
 - runFlow:
     when:
+      visible: "How are you signing in?"
+    commands:
+      - tapOn: "Shop team"
+- runFlow:
+    when:
       visible: "Welcome back"
     commands:
       - tapOn:

@@ -13,8 +13,12 @@ appId: com.shopynn
     commands:
       - tapOn: "Get Started"
 - extendedWaitUntil:
-    visible: "Welcome back"
+    visible: "How are you signing in?"
     timeout: 45000
+- tapOn: "Shop team"
+- extendedWaitUntil:
+    visible: "Welcome back"
+    timeout: 10000
 - tapOn:
     id: "login-email"
 - eraseText

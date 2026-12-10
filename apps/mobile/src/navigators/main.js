@@ -59,6 +59,7 @@ import PendingSales from '../containers/home/pending_sales';
 import GoLiveWizard from '../containers/settings/go_live_wizard';
 import PendingMomoPayments from '../containers/home/pending_momo_payments';
 import VasTransactions from '../containers/home/vas_transactions';
+import VasWallet from '../containers/home/vas_wallet';
 import QuickVend from '../containers/home/quick_vend';
 import CategoryForm from '../containers/settings/category_form';
 import ProductsByCategory from '../containers/home/products_by_category';
@@ -522,6 +523,7 @@ function MainNavigator({ user, onNavigationStateChange }) {
                 <Stack.Screen name="GoLiveWizard" component={GoLiveWizard} options={{ headerShown: false }} />
                 <Stack.Screen name="PendingMomoPayments" component={PendingMomoPayments} options={{ headerShown: false }} />
                 <Stack.Screen name="VasTransactions" component={VasTransactions} options={{ headerShown: false }} />
+                <Stack.Screen name="VasWallet" component={VasWallet} options={{ headerShown: false }} />
                 <Stack.Screen name="CategoryForm" component={CategoryForm} options={{ headerShown: false }} />
                 <Stack.Screen name="ProductsByCategory" component={ProductsByCategory} options={{ headerShown: false }} />
                 <Stack.Screen name="CreateWarehouse" component={CreateWarehouse} options={{ headerShown: false }} />
