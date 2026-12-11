@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, ScrollView, TouchableOpacity, Image, ActivityIndicator, Linking, StyleSheet } from 'react-native';
+import { View, ScrollView, TouchableOpacity, Image, ActivityIndicator, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import ScreenHeader from '../../components/screen_header';
 import AppText from '../../components/text';
@@ -8,8 +8,11 @@ import config from '../../config';
 import useTheme from '../../hooks/useTheme';
 import { customers as customersApi } from '../../services/api';
 import { useFocusEffect } from '@react-navigation/native';
+import { useSelector } from 'react-redux';
 import { formatPhone } from '../../utils/format';
-import AppAlert from '../../utils/appAlert';
+import { dialPhone } from '../../utils/dialPhone';
+
+import { hasFeature, hasPermission } from '../../utils/permissions';
 
 const customerInitials = (name) => {
     const parts = String(name || '')
@@ -56,6 +59,8 @@ const sourceMeta = (item, colors) => {
 
 const CustomerDetails = ({ navigation, route }) => {
     const { colors } = useTheme();
+    const user = useSelector(({ user }) => user);
+    const subscriptionFeatures = useSelector(({ appSettings }) => appSettings?.subscriptionFeatures || []);
     const { item: paramItem, customerId } = route.params || {};
     const [item, setItem] = useState(paramItem || {});
     const [loading, setLoading] = useState(!!(customerId || paramItem?.id));
@@ -83,17 +88,8 @@ const CustomerDetails = ({ navigation, route }) => {
 
     const backPress = () => navigation.goBack();
 
-    const handleCall = async () => {
-        const phone = String(item.phone || '').trim();
-        if (!phone) return;
-        const url = `tel:${phone}`;
-        try {
-            const supported = await Linking.canOpenURL(url);
-            if (supported) await Linking.openURL(url);
-            else AppAlert.alert('Call', 'This device cannot make phone calls.');
-        } catch (err) {
-            AppAlert.alert('Error', err?.message || 'Failed to start the call.');
-        }
+    const handleCall = () => {
+        void dialPhone(item.phone);
     };
 
     if (loading) {
@@ -123,7 +119,13 @@ const CustomerDetails = ({ navigation, route }) => {
     const isActive = item.is_active !== false && !item.deleted;
     const statusColor = isActive ? config.GREEN_COLOR || '#16a34a' : colors.error;
     const statusLabel = item.deleted ? 'Deleted' : isActive ? 'Active' : 'Inactive';
-    const canEdit = item.source !== 'account' && !item.is_walk_in;
+    const isPosCustomer = item.source !== 'account' && !item.is_walk_in;
+    const canUpdateCustomer = isPosCustomer && hasPermission(user, 'customers.update');
+    const canViewSales = isPosCustomer && hasPermission(user, ['customers.sales.view', 'customers.view']);
+    const canViewPayments =
+        isPosCustomer &&
+        hasPermission(user, 'payments.view') &&
+        hasFeature(user, 'payments.view', subscriptionFeatures);
     const details = [
         { label: 'Record type', value: source.detail, icon: 'tag' },
         { label: 'Loyalty points', value: String(Number(item.loyalty_points) || 0), icon: 'star' },
@@ -144,7 +146,7 @@ const CustomerDetails = ({ navigation, route }) => {
     return (
         <SafeAreaView edges={['bottom', 'left', 'right']} style={[styles.safe, { backgroundColor: colors.background }]}>
             <ScreenHeader onPress={backPress} label="Customer Details">
-                {canEdit ? (
+                {canUpdateCustomer ? (
                     <TouchableOpacity
                         activeOpacity={0.7}
                         onPress={() => navigation.navigate('CustomerForm', { item })}
@@ -230,9 +232,10 @@ const CustomerDetails = ({ navigation, route }) => {
                     ) : null}
                 </View>
 
-                {canEdit ? (
+                {canViewSales || canViewPayments ? (
                     <>
                         <AppText label="Quick links" fontSize={11} variant={1} color={colors.textTertiary} style={styles.sectionLabel} />
+                        {canViewSales ? (
                         <TouchableOpacity
                             activeOpacity={0.75}
                             onPress={() =>
@@ -252,7 +255,9 @@ const CustomerDetails = ({ navigation, route }) => {
                             </View>
                             <Lucide name="chevron-right" size={18} color={colors.border} />
                         </TouchableOpacity>
+                        ) : null}
 
+                        {canViewPayments ? (
                         <TouchableOpacity
                             activeOpacity={0.75}
                             onPress={() =>
@@ -272,8 +277,9 @@ const CustomerDetails = ({ navigation, route }) => {
                             </View>
                             <Lucide name="chevron-right" size={18} color={colors.border} />
                         </TouchableOpacity>
+                        ) : null}
                     </>
-                ) : (
+                ) : !isPosCustomer ? (
                     <View
                         style={[
                             styles.notice,
@@ -291,7 +297,7 @@ const CustomerDetails = ({ navigation, route }) => {
                             style={{ flex: 1, marginLeft: 10, lineHeight: 19 }}
                         />
                     </View>
-                )}
+                ) : null}
             </ScrollView>
         </SafeAreaView>
     );

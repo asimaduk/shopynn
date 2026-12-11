@@ -61,6 +61,7 @@ import PendingMomoPayments from '../containers/home/pending_momo_payments';
 import VasTransactions from '../containers/home/vas_transactions';
 import VasWallet from '../containers/home/vas_wallet';
 import QuickVend from '../containers/home/quick_vend';
+import TillShifts from '../containers/home/till_shifts';
 import CategoryForm from '../containers/settings/category_form';
 import ProductsByCategory from '../containers/home/products_by_category';
 import CreateWarehouse from '../containers/settings/create_warehouse';
@@ -513,6 +514,7 @@ function MainNavigator({ user, onNavigationStateChange }) {
                 <Stack.Screen name="BarcodeScanner" component={BarcodeScanner} options={{ headerShown: false }} />
                 <Stack.Screen name="NewSale" component={NewSale} options={{ headerShown: false }} />
                 <Stack.Screen name="QuickVend" component={QuickVend} options={{ headerShown: false }} />
+                <Stack.Screen name="TillShifts" component={TillShifts} options={{ headerShown: false }} />
                 <Stack.Screen name="NewPurchase" component={NewPurchase} options={{ headerShown: false }} />
                 <Stack.Screen name="ProductTransfers" component={ProductTransfers} options={{ headerShown: false }} />
                 <Stack.Screen name="AdjustedQuantities" component={AdjustedQuantities} options={{ headerShown: false }} />

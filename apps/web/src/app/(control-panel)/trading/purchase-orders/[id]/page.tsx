@@ -1,6 +1,7 @@
 'use client';
 
-import { useParams } from 'next/navigation';
+import { useEffect } from 'react';
+import { useParams, usePathname, useRouter } from 'next/navigation';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Paper from '@mui/material/Paper';
@@ -19,14 +20,18 @@ import useUser from '@auth/useUser';
 import { hasPermissionCodes } from '@auth/permissions';
 import PageBreadcrumb from 'src/components/PageBreadcrumb';
 import { formatCurrency } from '@/app/(control-panel)/reports/reportMappers';
+import { formatQty } from '@/utils/formatQty';
 import {
 	useCancelPurchaseOrderMutation,
 	useGetPurchaseOrderQuery
 } from '../PurchaseOrdersApi';
 import { PurchaseOrderStatusChip } from '../poStatusChip';
+import { purchaseOrderPath, purchaseReceiptPath } from '@/utils/recordPaths';
 
 export default function PurchaseOrderDetailPage() {
 	const { id } = useParams<{ id: string }>();
+	const pathname = usePathname();
+	const router = useRouter();
 	const { data: user } = useUser();
 	const { data: po, isLoading, isError } = useGetPurchaseOrderQuery(String(id), {
 		skip: !id,
@@ -36,6 +41,14 @@ export default function PurchaseOrderDetailPage() {
 
 	const canReceive = hasPermissionCodes(user, 'purchase_orders.receive');
 	const canEdit = hasPermissionCodes(user, 'purchase_orders.create');
+
+	useEffect(() => {
+		if (!po?.id) return;
+		const canonical = purchaseOrderPath(po.id);
+		if (decodeURIComponent(pathname) !== decodeURIComponent(canonical)) {
+			router.replace(canonical);
+		}
+	}, [po?.id, pathname, router]);
 
 	const onCancel = async () => {
 		if (!po?.id || !window.confirm('Cancel this purchase order?')) return;
@@ -66,14 +79,17 @@ export default function PurchaseOrderDetailPage() {
 				</Box>
 			) : (
 				<Box className="container flex max-w-4xl flex-col gap-4 py-6 sm:py-8">
-					<PageBreadcrumb className="mb-1" />
+					<PageBreadcrumb
+						className="mb-1"
+						currentTitle={`PO-${String(po.id).slice(0, 8).toUpperCase()}`}
+					/>
 					<Box className="flex flex-wrap items-start justify-between gap-3">
 						<div>
 							<Typography className="text-3xl font-extrabold tracking-tight">
 								Purchase order
 							</Typography>
 							<Typography variant="body2" color="text.secondary" className="mt-1 font-mono">
-								{po.id}
+								PO-{String(po.id).slice(0, 8).toUpperCase()}
 							</Typography>
 						</div>
 						<PurchaseOrderStatusChip status={po.status} />
@@ -97,7 +113,7 @@ export default function PurchaseOrderDetailPage() {
 							{po.purchase_id ? (
 								<Typography variant="body2" className="sm:col-span-2">
 									<strong>Linked purchase:</strong>{' '}
-									<Link to={`/trading/purchases/${po.purchase_id}`} className="text-primary underline">
+									<Link to={purchaseReceiptPath(undefined, po.purchase_id)} className="text-primary underline">
 										View receipt
 									</Link>
 								</Typography>
@@ -126,8 +142,8 @@ export default function PurchaseOrderDetailPage() {
 									<TableRow key={line.id}>
 										<TableCell>{line.product_name || line.product_id}</TableCell>
 										<TableCell>{line.sku || '—'}</TableCell>
-										<TableCell align="right">{line.qty_ordered}</TableCell>
-										<TableCell align="right">{line.qty_received}</TableCell>
+										<TableCell align="right">{formatQty(line.qty_ordered)}</TableCell>
+										<TableCell align="right">{formatQty(line.qty_received)}</TableCell>
 										<TableCell align="right">{formatCurrency(line.unit_cost)}</TableCell>
 									</TableRow>
 								))}
@@ -150,7 +166,7 @@ export default function PurchaseOrderDetailPage() {
 						{canReceive && po.status !== 'cancelled' && po.status !== 'received' ? (
 							<Button
 								component={Link}
-								to={`/trading/purchase-orders/${po.id}/receive`}
+								to={purchaseOrderPath(po.id, '/receive')}
 								variant="contained"
 								startIcon={<FuseSvgIcon size={18}>heroicons-outline:inbox-arrow-down</FuseSvgIcon>}
 							>

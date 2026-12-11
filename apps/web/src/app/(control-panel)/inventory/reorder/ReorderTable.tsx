@@ -4,13 +4,53 @@ import { useMemo } from 'react';
 import { type MRT_ColumnDef } from 'material-react-table';
 import DataTable from 'src/components/data-table/DataTable';
 import Typography from '@mui/material/Typography';
-import Chip from '@mui/material/Chip';
+import Box from '@mui/material/Box';
+import { alpha } from '@mui/material/styles';
 import Link from '@fuse/core/Link';
 import type { ReorderListItem } from './reorderListData';
 
 type ReorderTableProps = {
 	data: ReorderListItem[];
 };
+
+function ReorderStatusPill({ critical }: { critical: boolean }) {
+	return (
+		<Box
+			component="span"
+			sx={(theme) => {
+				const tone = critical ? 'error' : 'warning';
+				const main = theme.palette[tone].main;
+				return {
+					display: 'inline-flex',
+					alignItems: 'center',
+					gap: '6px',
+					height: 22,
+					px: 1,
+					borderRadius: '999px',
+					border: '1px solid',
+					borderColor: alpha(main, 0.28),
+					backgroundColor: alpha(main, theme.palette.mode === 'dark' ? 0.22 : 0.1),
+					color: theme.palette[tone].dark,
+					fontSize: 12,
+					fontWeight: 600,
+					lineHeight: 1,
+					letterSpacing: '0.01em',
+					whiteSpace: 'nowrap',
+					'&::before': {
+						content: '""',
+						width: 6,
+						height: 6,
+						borderRadius: '50%',
+						backgroundColor: main,
+						flexShrink: 0
+					}
+				};
+			}}
+		>
+			{critical ? 'Critical' : 'Low stock'}
+		</Box>
+	);
+}
 
 export default function ReorderTable({ data }: ReorderTableProps) {
 	const columns = useMemo<MRT_ColumnDef<ReorderListItem>[]>(
@@ -67,17 +107,7 @@ export default function ReorderTable({ data }: ReorderTableProps) {
 				header: 'Status',
 				size: 120,
 				accessorFn: (row) => (row.currentStock === 0 ? 'critical' : 'low'),
-				Cell: ({ row }) => {
-					const isCritical = row.original.currentStock === 0;
-					return (
-						<Chip
-							size="small"
-							label={isCritical ? 'Critical' : 'Low stock'}
-							color={isCritical ? 'error' : 'warning'}
-							variant="outlined"
-						/>
-					);
-				}
+				Cell: ({ row }) => <ReorderStatusPill critical={row.original.currentStock === 0} />
 			},
 			{
 				accessorKey: 'reportedAt',

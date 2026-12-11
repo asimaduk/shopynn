@@ -14,6 +14,28 @@ function assertPoStatus(status) {
     return s;
 }
 
+function todayYmd() {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
+/** Expected arrival is optional, but a chosen date cannot be in the past. */
+function assertExpectedDate(value) {
+    if (value == null || value === "") return null;
+    const raw = String(value).slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+        const err = new Error("Expected date must be YYYY-MM-DD.");
+        err.status = 400;
+        throw err;
+    }
+    if (raw < todayYmd()) {
+        const err = new Error("Expected date cannot be before today.");
+        err.status = 400;
+        throw err;
+    }
+    return raw;
+}
+
 async function loadPoLines(client, purchaseOrderId, tenantId) {
     const { rows } = await client.query(
         `SELECT id, product_id, qty_ordered, qty_received, unit_cost
@@ -32,6 +54,29 @@ function derivePoStatusFromLines(lines) {
     const anyReceived = lines.some((l) => Number(l.qty_received) > 0);
     if (anyReceived) return "partial";
     return "ordered";
+}
+
+/** Each receipt is its own purchase, so a second receive on the same day needs its own invoice number. */
+async function allocateReceiptInvoice(client, tenantId, poId, body) {
+    const explicit = String(body.invoice_number || body.invoiceNumber || "").trim();
+    if (explicit) return explicit.slice(0, 40);
+
+    const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+    const base = `PO-${String(poId).slice(0, 8)}-${stamp}`;
+    const { rows } = await client.query(
+        `SELECT invoice_number FROM purchases WHERE tenant_id = $1 AND invoice_number LIKE $2`,
+        [tenantId, `${base}%`]
+    );
+    const taken = new Set(rows.map((row) => row.invoice_number));
+    if (!taken.has(base)) return base;
+
+    let n = 2;
+    let candidate = `${base}-${n}`;
+    while (taken.has(candidate)) {
+        n += 1;
+        candidate = `${base}-${n}`;
+    }
+    return candidate.slice(0, 40);
 }
 
 async function attachPoDetails(client, row) {
@@ -85,6 +130,28 @@ export const listPurchaseOrdersService = async (user, query = {}) => {
     return rows;
 };
 
+const PO_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const PO_CODE_RE = /^PO-([0-9a-f]{8})$/i;
+
+/** Accepts a purchase order id or the PO-XXXXXXXX number shown in the URL. */
+export const resolvePurchaseOrderId = async (tenantId, key) => {
+    let raw = String(key || '').trim();
+    try {
+        raw = decodeURIComponent(raw);
+    } catch {
+        // keep the raw segment when it is not encoded
+    }
+    if (PO_UUID_RE.test(raw)) return raw;
+    const match = raw.match(PO_CODE_RE);
+    if (!match) return null;
+    const { rows } = await pool.query(
+        `SELECT id FROM purchase_orders WHERE tenant_id = $1 AND id::text ILIKE $2 LIMIT 2`,
+        [tenantId, `${match[1].toLowerCase()}%`]
+    );
+    if (rows.length !== 1) return null;
+    return rows[0].id;
+};
+
 export const getPurchaseOrderByIdService = async (tenantId, id) => {
     const { rows } = await pool.query(
         `SELECT po.id, po.tenant_id, po.supplier_id, po.warehouse_id, po.status, po.expected_date, po.notes,
@@ -135,7 +202,7 @@ export const createPurchaseOrderService = async (user, body = {}) => {
                 body.supplier_id || body.supplierId || null,
                 warehouseId,
                 status,
-                body.expected_date || body.expectedDate || null,
+                assertExpectedDate(body.expected_date || body.expectedDate || null),
                 body.notes != null ? String(body.notes).slice(0, 500) : null,
                 user.id || null,
             ]
@@ -223,7 +290,7 @@ export const updatePurchaseOrderService = async (user, id, body = {}) => {
                 body.supplier_id ?? body.supplierId ?? null,
                 body.warehouse_id ?? body.warehouseId ?? null,
                 nextStatus,
-                body.expected_date ?? body.expectedDate ?? null,
+                assertExpectedDate(body.expected_date ?? body.expectedDate ?? null),
                 body.notes != null ? String(body.notes).slice(0, 500) : null,
                 id,
                 user.tenant_id,
@@ -316,7 +383,6 @@ export const receivePurchaseOrderService = async (user, id, body = {}) => {
     }
 
     const client = await pool.connect();
-    let purchasePayload = null;
     try {
         await client.query("BEGIN");
         const poRes = await client.query(
@@ -406,48 +472,52 @@ export const receivePurchaseOrderService = async (user, id, body = {}) => {
             [status, id, user.tenant_id]
         );
 
-        const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, "");
-        const invoiceNumber =
-            String(body.invoice_number || body.invoiceNumber || "").trim() ||
-            `PO-${id.slice(0, 8)}-${stamp}`;
+        const invoiceNumber = await allocateReceiptInvoice(client, user.tenant_id, id, body);
 
-        purchasePayload = {
-            tenant_id: user.tenant_id,
-            warehouse_id: po.warehouse_id,
-            supplier_id: po.supplier_id,
-            products: productsForPurchase,
-            invoice_number: invoiceNumber.slice(0, 40),
-            current_status: 1,
-            notes: body.notes || `Received against PO ${id}`,
-            creator_id: user.id,
-            discount_amount: 0,
-            payment_status: body.payment_status,
-            payment_type: body.payment_type,
-            amount_paid: body.amount_paid,
-            payment_reference: body.payment_reference,
-            payment_number: body.payment_number,
-            payment_date: body.payment_date,
-            due_date: body.due_date,
-        };
+        const purchaseResult = await createPurchaseService(
+            {
+                tenant_id: user.tenant_id,
+                warehouse_id: po.warehouse_id,
+                supplier_id: po.supplier_id,
+                products: productsForPurchase,
+                invoice_number: invoiceNumber,
+                current_status: 1,
+                notes: body.notes || `Received against PO ${id}`,
+                creator_id: user.id,
+                discount_amount: 0,
+                payment_status: body.payment_status,
+                payment_type: body.payment_type,
+                amount_paid: body.amount_paid,
+                payment_reference: body.payment_reference,
+                payment_number: body.payment_number,
+                payment_date: body.payment_date,
+                due_date: body.due_date,
+            },
+            client
+        );
+        const purchaseId = purchaseResult?.id || null;
+
+        if (purchaseId) {
+            await client.query(
+                `UPDATE purchase_orders SET purchase_id = $1, updated_at = now() WHERE id = $2 AND tenant_id = $3`,
+                [purchaseId, id, user.tenant_id]
+            );
+        }
 
         await client.query("COMMIT");
+        const saved = await getPurchaseOrderByIdService(user.tenant_id, id);
+        return { purchase_order: saved, purchase_id: purchaseId };
     } catch (error) {
         await client.query("ROLLBACK");
+        if (error.code === "23505") {
+            const err = new Error(
+                "A receipt with this invoice number already exists. Submit the receive again."
+            );
+            err.status = 400;
+            throw err;
+        }
         throw error;
     } finally {
         client.release();
     }
-
-    const purchaseResult = await createPurchaseService(purchasePayload);
-    const purchaseId = purchaseResult?.id;
-
-    if (purchaseId) {
-        await pool.query(
-            `UPDATE purchase_orders SET purchase_id = $1, updated_at = now() WHERE id = $2 AND tenant_id = $3`,
-            [purchaseId, id, user.tenant_id]
-        );
-    }
-
-    const po = await getPurchaseOrderByIdService(user.tenant_id, id);
-    return { purchase_order: po, purchase_id: purchaseId || null };
 };

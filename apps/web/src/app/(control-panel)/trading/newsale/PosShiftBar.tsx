@@ -9,16 +9,16 @@ import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
-import Divider from '@mui/material/Divider';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { alpha } from '@mui/material/styles';
 import FuseSvgIcon from '@fuse/core/FuseSvgIcon';
+import Link from '@fuse/core/Link';
 import toast from 'react-hot-toast';
 import useUser from '@auth/useUser';
 import { hasPermissionCodes } from '@auth/permissions';
 import { loadInvoiceNumberingConfig } from '@/utils/invoiceNumbering';
-import { formatCurrency } from '@/app/(control-panel)/reports/reportMappers';
+import ZReportSummary from '../pos-shifts/ZReportSummary';
 import {
 	useClosePosShiftMutation,
 	useGetCurrentPosShiftQuery,
@@ -30,71 +30,6 @@ type Props = {
 	warehouseId: string | null | undefined;
 	warehouseName?: string;
 };
-
-function ZReportSummary({ report }: { report: PosShiftZReport }) {
-	return (
-		<Box className="flex flex-col gap-2">
-			<Typography variant="body2" color="text.secondary">
-				Register {report.shift?.register_code} · {report.shift?.warehouse_name || 'Store'}
-			</Typography>
-			<Box className="grid grid-cols-2 gap-2">
-				<Typography variant="body2">Sales</Typography>
-				<Typography variant="body2" fontWeight={600} className="text-right">
-					{report.sale_count} · {formatCurrency(report.sales_total)}
-				</Typography>
-				<Typography variant="body2">Cash sales</Typography>
-				<Typography variant="body2" className="text-right">
-					{formatCurrency(report.cash_sales)}
-				</Typography>
-				<Typography variant="body2">Opening float</Typography>
-				<Typography variant="body2" className="text-right">
-					{formatCurrency(report.opening_float)}
-				</Typography>
-				<Typography variant="body2">Cash out</Typography>
-				<Typography variant="body2" className="text-right">
-					{formatCurrency(report.cash_out)}
-				</Typography>
-				<Typography variant="body2">Expected cash</Typography>
-				<Typography variant="body2" fontWeight={700} className="text-right">
-					{formatCurrency(report.expected_cash)}
-				</Typography>
-				<Typography variant="body2">Counted cash</Typography>
-				<Typography variant="body2" fontWeight={700} className="text-right">
-					{formatCurrency(report.counted_cash)}
-				</Typography>
-				<Typography variant="body2">Variance</Typography>
-				<Typography
-					variant="body2"
-					fontWeight={700}
-					className="text-right"
-					color={
-						report.cash_variance != null && Math.abs(Number(report.cash_variance)) > 0.02
-							? 'warning.main'
-							: 'success.main'
-					}
-				>
-					{formatCurrency(report.cash_variance)}
-				</Typography>
-			</Box>
-			{report.payments_by_method?.length ? (
-				<>
-					<Divider />
-					<Typography variant="caption" color="text.secondary">
-						By payment method
-					</Typography>
-					{report.payments_by_method.map((p) => (
-						<Box key={p.method} className="flex justify-between">
-							<Typography variant="body2" className="capitalize">
-								{p.method}
-							</Typography>
-							<Typography variant="body2">{formatCurrency(p.total)}</Typography>
-						</Box>
-					))}
-				</>
-			) : null}
-		</Box>
-	);
-}
 
 export default function PosShiftBar({ warehouseId, warehouseName }: Props) {
 	const { data: user } = useUser();
@@ -296,15 +231,20 @@ export default function PosShiftBar({ warehouseId, warehouseName }: Props) {
 				</DialogContent>
 				<DialogActions>
 					{zReport ? (
-						<Button
-							variant="contained"
-							onClick={() => {
-								setCloseShiftDialog(false);
-								setZReport(null);
-							}}
-						>
-							Done
-						</Button>
+						<>
+							<Button component={Link} to="/trading/pos-shifts" color="inherit">
+								View till shifts
+							</Button>
+							<Button
+								variant="contained"
+								onClick={() => {
+									setCloseShiftDialog(false);
+									setZReport(null);
+								}}
+							>
+								Done
+							</Button>
+						</>
 					) : (
 						<>
 							<Button onClick={() => setCloseShiftDialog(false)} disabled={closing}>

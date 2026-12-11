@@ -12,7 +12,9 @@ import AppText from '../../components/text';
 import ScreenHeader from '../../components/screen_header';
 import useTheme from '../../hooks/useTheme';
 import config from '../../config';
+import { useSelector } from 'react-redux';
 import { formatCurrency } from '../../utils/format';
+import { hasPermission } from '../../utils/permissions';
 import { sales as salesApi, purchases as purchasesApi } from '../../services/api';
 
 const initialsFromName = (name) => {
@@ -30,6 +32,9 @@ const initialsFromName = (name) => {
  */
 const OutstandingBalances = ({ navigation }) => {
     const { colors } = useTheme();
+    const user = useSelector(({ user }) => user);
+    const canCustomers = hasPermission(user, 'sales.view');
+    const canSuppliers = hasPermission(user, 'purchases.view');
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [party, setParty] = useState('customers'); // customers | suppliers
@@ -42,6 +47,15 @@ const OutstandingBalances = ({ navigation }) => {
     const isCustomers = party === 'customers';
 
     const load = useCallback(async () => {
+        const allowed = party === 'suppliers' ? canSuppliers : canCustomers;
+        if (!allowed) {
+            setGroups([]);
+            setItems([]);
+            setTotalOutstanding(0);
+            setLoading(false);
+            setRefreshing(false);
+            return;
+        }
         try {
             if (party === 'customers') {
                 if (mode === 'group' && !drill) {
@@ -76,7 +90,12 @@ const OutstandingBalances = ({ navigation }) => {
             setLoading(false);
             setRefreshing(false);
         }
-    }, [party, mode, drill]);
+    }, [party, mode, drill, canCustomers, canSuppliers]);
+
+    useEffect(() => {
+        if (party === 'suppliers' && !canSuppliers && canCustomers) setParty('customers');
+        else if (party === 'customers' && !canCustomers && canSuppliers) setParty('suppliers');
+    }, [party, canCustomers, canSuppliers]);
 
     useEffect(() => {
         setLoading(true);
@@ -311,6 +330,7 @@ const OutstandingBalances = ({ navigation }) => {
                 {!drill ? (
                     <View style={styles.controls}>
                         {/* Primary: who */}
+                        {canCustomers && canSuppliers ? (
                         <View style={[styles.partyTrack, { backgroundColor: colors.surfaceSecondary }]}>
                             {[
                                 { key: 'customers', label: 'Customers' },
@@ -337,6 +357,7 @@ const OutstandingBalances = ({ navigation }) => {
                                 );
                             })}
                         </View>
+                        ) : null}
 
                         {/* Secondary: how to browse — text tabs, not a second fat segment */}
                         <View style={styles.viewTabs}>

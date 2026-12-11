@@ -7,7 +7,7 @@ import {
     sendCustomerChangeEmailOtp,
     verifyCustomerChangeEmailOtp,
 } from "../controllers/emailVerification.js";
-import { sendChangePhoneOtp, verifyChangePhoneOtp } from "../controllers/changePhone.js";
+import { sendChangePhoneOtp, verifyChangePhoneOtp, sendStaffChangePhoneOtp, verifyStaffChangePhoneOtp } from "../controllers/changePhone.js";
 import { listMySessions, revokeMyOtherSessions, revokeMySession } from "../controllers/userSession.js";
 import { sendStepUpCode, verifyStepUpCode } from "../controllers/stepUp.js";
 import { removeMyProfileImage, setMyProfileImage, uploadProfileImage } from "../controllers/userProfileImage.js";
@@ -54,6 +54,8 @@ router.post('/me/change-email/send-otp', auth, otpSendLimit, blockDemoSensitive,
 router.post('/me/change-email/verify', auth, credentialCheckLimit, blockDemoSensitive, verifyCustomerChangeEmailOtp);
 router.post('/me/change-phone/send-otp', auth, otpSendLimit, blockDemoSensitive, sendChangePhoneOtp);
 router.post('/me/change-phone/verify', auth, credentialCheckLimit, blockDemoSensitive, verifyChangePhoneOtp);
+router.post('/:id/change-phone/send-otp', auth, requireActiveSubscription, otpSendLimit, blockDemoSensitive, sendStaffChangePhoneOtp);
+router.post('/:id/change-phone/verify', auth, requireActiveSubscription, credentialCheckLimit, blockDemoSensitive, verifyStaffChangePhoneOtp);
 router.put('/toggle-active', auth, requireActiveSubscription, requirePermission('users.toggle_active'), blockDemoSensitive, toggleUserActive);
 /** Own password, including the first-login change. A pending paid plan must not block this. */
 router.post('/reset-password', auth, blockDemoSensitive, resetPassword);

@@ -45,6 +45,12 @@ const toIsoDate = (date) => {
     return `${y}-${m}-${day}`;
 };
 
+const startOfToday = () => {
+    const date = new Date();
+    date.setHours(0, 0, 0, 0);
+    return date;
+};
+
 const CreatePurchaseOrder = ({ navigation, route }) => {
     const { colors } = useTheme();
     const [stores, setStores] = useState([]);
@@ -304,9 +310,10 @@ const CreatePurchaseOrder = ({ navigation, route }) => {
                     <DateTimePicker
                         value={expectedDateValue}
                         mode="date"
+                        minimumDate={startOfToday()}
                         onChange={(_e, selected) => {
                             if (Platform.OS === 'android') setShowExpectedPicker(false);
-                            if (!selected) return;
+                            if (!selected || selected < startOfToday()) return;
                             setExpectedDateValue(selected);
                             setExpectedDate(toIsoDate(selected));
                         }}

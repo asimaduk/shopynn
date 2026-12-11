@@ -12,6 +12,8 @@ import AppModal from '../../components/app_modal';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import useTheme from '../../hooks/useTheme';
 import { useFocusEffect } from '@react-navigation/native';
+import { useSelector } from 'react-redux';
+import { hasPermission } from '../../utils/permissions';
 import { customers as customersApi, normalizePagedList } from '../../services/api';
 import AppAlert from '../../utils/appAlert';
 import { escapeHtml } from '../../utils/html';
@@ -77,6 +79,8 @@ const mapCustomerRow = (row) => ({
 
 const Customers = ({ navigation }) => {
     const { colors } = useTheme();
+    const user = useSelector(({ user }) => user);
+    const canUpdateCustomer = hasPermission(user, 'customers.update');
     const [customers, setCustomers] = useState([]);
     const [loading, setLoading] = useState(true);
     const [loadingMore, setLoadingMore] = useState(false);
@@ -608,7 +612,7 @@ const Customers = ({ navigation }) => {
                         item={item}
                         onPress={() => navigation.navigate('CustomerDetails', { item })}
                         onEdit={
-                            item.source === 'account' || item.is_walk_in
+                            !canUpdateCustomer || item.source === 'account' || item.is_walk_in
                                 ? undefined
                                 : () => navigation.navigate('CustomerForm', { item })
                         }

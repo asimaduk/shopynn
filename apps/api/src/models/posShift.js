@@ -7,6 +7,25 @@ function money(n) {
     return Math.round(x * 100) / 100;
 }
 
+function canViewAllStores(user) {
+    return Array.isArray(user?.permissions) && user.permissions.includes("sales.view_all");
+}
+
+/** Cashiers stay on their assigned store. Shop-wide roles are not pinned. */
+function forcedWarehouseId(user) {
+    if (canViewAllStores(user) || !user?.warehouse_id) return null;
+    return user.warehouse_id;
+}
+
+function assertShiftStore(user, shift) {
+    if (canViewAllStores(user) || !user?.warehouse_id) return;
+    if (shift.warehouse_id !== user.warehouse_id) {
+        const err = new Error("That till is at another store.");
+        err.status = 403;
+        throw err;
+    }
+}
+
 export async function getCurrentPosShiftService(tenantId, { warehouse_id, register_code } = {}) {
     const params = [tenantId];
     let where = `ps.tenant_id = $1 AND ps.status = 'open'`;
@@ -36,7 +55,7 @@ export async function getCurrentPosShiftService(tenantId, { warehouse_id, regist
 
 export async function openPosShiftService(user, body = {}) {
     const tenantId = user.tenant_id;
-    const warehouseId = body.warehouse_id || body.warehouseId;
+    const warehouseId = forcedWarehouseId(user) || body.warehouse_id || body.warehouseId || user.warehouse_id;
     if (!warehouseId) {
         const err = new Error("warehouse_id is required to open a shift.");
         err.status = 400;
@@ -172,7 +191,8 @@ async function buildZReport(client, shift) {
     };
 }
 
-export async function getPosShiftZReportService(tenantId, shiftId) {
+export async function getPosShiftZReportService(user, shiftId) {
+    const tenantId = user.tenant_id;
     const { rows } = await pool.query(
         `SELECT ps.*, w.name AS warehouse_name,
                 TRIM(CONCAT(COALESCE(ou.first_name, ''), ' ', COALESCE(ou.last_name, ''))) AS opened_by_name,
@@ -190,6 +210,7 @@ export async function getPosShiftZReportService(tenantId, shiftId) {
         err.status = 404;
         throw err;
     }
+    assertShiftStore(user, rows[0]);
     return buildZReport(pool, rows[0]);
 }
 
@@ -207,6 +228,7 @@ export async function closePosShiftService(user, shiftId, body = {}) {
             err.status = 404;
             throw err;
         }
+        assertShiftStore(user, shift);
         if (shift.status !== "open") {
             const err = new Error("Shift is already closed.");
             err.status = 409;
@@ -269,19 +291,70 @@ export async function closePosShiftService(user, shiftId, body = {}) {
     }
 }
 
-export async function listPosShiftsService(tenantId, query = {}) {
+function isoDay(value) {
+    const s = String(value || "").trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
+    const [year, month, day] = s.split("-").map(Number);
+    const dt = new Date(Date.UTC(year, month - 1, day));
+    if (dt.getUTCFullYear() !== year || dt.getUTCMonth() !== month - 1 || dt.getUTCDate() !== day) return null;
+    return s;
+}
+
+export async function listPosShiftsService(user, query = {}) {
+    const tenantId = user.tenant_id;
     const params = [tenantId];
     let where = "ps.tenant_id = $1";
-    if (query.warehouse_id) {
-        params.push(query.warehouse_id);
+    const warehouseId = forcedWarehouseId(user) || query.warehouse_id || null;
+    if (warehouseId) {
+        params.push(warehouseId);
         where += ` AND ps.warehouse_id = $${params.length}`;
     }
-    if (query.status) {
-        params.push(query.status);
+    const status = query.status === "open" || query.status === "closed" ? query.status : null;
+    if (status) {
+        params.push(status);
         where += ` AND ps.status = $${params.length}`;
     }
-    const limit = Math.min(100, Math.max(1, Number(query.limit) || 50));
-    params.push(limit);
+    const fromDay = isoDay(query.from);
+    const toDay = isoDay(query.to);
+    const openedFrom = fromDay && toDay && fromDay > toDay ? toDay : fromDay;
+    const openedTo = fromDay && toDay && fromDay > toDay ? fromDay : toDay;
+    if (openedFrom) {
+        params.push(openedFrom);
+        where += ` AND (ps.opened_at AT TIME ZONE 'UTC')::date >= $${params.length}::date`;
+    }
+    if (openedTo) {
+        params.push(openedTo);
+        where += ` AND (ps.opened_at AT TIME ZONE 'UTC')::date <= $${params.length}::date`;
+    }
+    const q = String(query.q || query.search || "").trim().slice(0, 80);
+    if (q) {
+        params.push(`%${q.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`);
+        const i = params.length;
+        where += ` AND (
+            ps.register_code ILIKE $${i} ESCAPE '\\'
+            OR COALESCE(w.name, '') ILIKE $${i} ESCAPE '\\'
+            OR TRIM(CONCAT(COALESCE(ou.first_name, ''), ' ', COALESCE(ou.last_name, ''))) ILIKE $${i} ESCAPE '\\'
+            OR TRIM(CONCAT(COALESCE(cu.first_name, ''), ' ', COALESCE(cu.last_name, ''))) ILIKE $${i} ESCAPE '\\'
+        )`;
+    }
+    let limit = parseInt(query.limit, 10);
+    if (Number.isNaN(limit) || limit <= 0) limit = 20;
+    if (limit > 100) limit = 100;
+    let offset = parseInt(query.offset ?? query.skip ?? 0, 10);
+    if (Number.isNaN(offset) || offset < 0) offset = 0;
+
+    const countResult = await pool.query(
+        `SELECT COUNT(*)::int AS total
+         FROM pos_shifts ps
+         LEFT JOIN warehouses w ON w.id = ps.warehouse_id
+         LEFT JOIN users ou ON ou.id = ps.opened_by
+         LEFT JOIN users cu ON cu.id = ps.closed_by
+         WHERE ${where}`,
+        params
+    );
+    const total = Number(countResult.rows[0]?.total || 0);
+
+    const pageParams = [...params, limit, offset];
     const { rows } = await pool.query(
         `SELECT ps.*, w.name AS warehouse_name,
                 TRIM(CONCAT(COALESCE(ou.first_name, ''), ' ', COALESCE(ou.last_name, ''))) AS opened_by_name,
@@ -292,10 +365,10 @@ export async function listPosShiftsService(tenantId, query = {}) {
          LEFT JOIN users cu ON cu.id = ps.closed_by
          WHERE ${where}
          ORDER BY ps.opened_at DESC
-         LIMIT $${params.length}`,
-        params
+         LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+        pageParams
     );
-    return rows;
+    return { items: rows, total, limit, offset };
 }
 
 /** Resolve open shift id for a sale (warehouse + optional register). */

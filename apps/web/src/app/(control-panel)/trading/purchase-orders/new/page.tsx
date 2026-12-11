@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Autocomplete from '@mui/material/Autocomplete';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import Checkbox from '@mui/material/Checkbox';
 import IconButton from '@mui/material/IconButton';
 import Paper from '@mui/material/Paper';
 import Table from '@mui/material/Table';
@@ -22,6 +23,7 @@ import { useGetSuppliersQuery } from '../../../setups/suppliers/SupplierApi';
 import { useGetWarehousesQuery } from '../../../setups/stores/WarehouseApi';
 import { useGetECommerceProductsWithPaginationQuery } from '../../../inventory/ECommerceApi';
 import { useCreatePurchaseOrderMutation } from '../PurchaseOrdersApi';
+import { purchaseOrderPath } from '@/utils/recordPaths';
 
 type LineDraft = {
 	key: string;
@@ -30,6 +32,11 @@ type LineDraft = {
 	qty_ordered: string;
 	unit_cost: string;
 };
+
+function todayYmd(): string {
+	const now = new Date();
+	return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
 
 function productDefaultCost(prod: { actual_cost?: unknown; unit_price?: unknown }): number {
 	const cost = Number(prod.actual_cost);
@@ -59,29 +66,35 @@ export default function NewPurchaseOrderPage() {
 	const [notes, setNotes] = useState('');
 	const [status, setStatus] = useState<'draft' | 'ordered'>('ordered');
 	const [lines, setLines] = useState<LineDraft[]>([]);
-	const [pickProduct, setPickProduct] = useState<any>(null);
+	const [pickedProducts, setPickedProducts] = useState<any[]>([]);
+	const [pickerOpen, setPickerOpen] = useState(false);
+
+	const availableProducts = useMemo(
+		() => productOptions.filter((p) => !lines.some((l) => l.product_id === String(p.id))),
+		[productOptions, lines]
+	);
 
 	const addLine = () => {
-		if (!pickProduct) {
-			toast.error('Choose a product to add.');
+		if (!pickedProducts.length) {
+			toast.error('Choose at least one product to add.');
 			return;
 		}
-		if (lines.some((l) => l.product_id === pickProduct.id)) {
-			toast.error('Product already on this order.');
-			return;
-		}
-		const full = productOptions.find((p) => String(p.id) === String(pickProduct.id));
+		const stamp = Date.now();
 		setLines((prev) => [
 			...prev,
-			{
-				key: `${pickProduct.id}-${Date.now()}`,
-				product_id: String(pickProduct.id),
-				product_name: pickProduct.name,
-				qty_ordered: '1',
-				unit_cost: full ? String(productDefaultCost(full)) : '0'
-			}
+			...pickedProducts.map((product, index) => {
+				const full = productOptions.find((p) => String(p.id) === String(product.id));
+				return {
+					key: `${product.id}-${stamp}-${index}`,
+					product_id: String(product.id),
+					product_name: product.name,
+					qty_ordered: '1',
+					unit_cost: full ? String(productDefaultCost(full)) : '0'
+				};
+			})
 		]);
-		setPickProduct(null);
+		setPickedProducts([]);
+		setPickerOpen(false);
 	};
 
 	const removeLine = (key: string) => setLines((prev) => prev.filter((l) => l.key !== key));
@@ -97,6 +110,10 @@ export default function NewPurchaseOrderPage() {
 		}
 		if (!lines.length) {
 			toast.error('Add at least one line.');
+			return;
+		}
+		if (expectedDate && expectedDate < todayYmd()) {
+			toast.error('Expected date cannot be before today.');
 			return;
 		}
 		const bodyLines = lines.map((l) => ({
@@ -118,7 +135,7 @@ export default function NewPurchaseOrderPage() {
 				lines: bodyLines
 			}).unwrap();
 			toast.success('Purchase order created.');
-			router.push(`/trading/purchase-orders/${po.id}`);
+			router.push(purchaseOrderPath(po.id));
 		} catch (e: unknown) {
 			const err = e as { data?: { message?: string } };
 			toast.error(err?.data?.message || 'Could not create purchase order.');
@@ -161,8 +178,16 @@ export default function NewPurchaseOrderPage() {
 							label="Expected date"
 							type="date"
 							value={expectedDate}
-							onChange={(e) => setExpectedDate(e.target.value)}
+							onChange={(e) => {
+								const next = e.target.value;
+								if (next && next < todayYmd()) {
+									toast.error('Expected date cannot be before today.');
+									return;
+								}
+								setExpectedDate(next);
+							}}
 							InputLabelProps={{ shrink: true }}
+							inputProps={{ min: todayYmd() }}
 						/>
 						<TextField
 							select
@@ -186,18 +211,53 @@ export default function NewPurchaseOrderPage() {
 				</Paper>
 
 				<Paper variant="outlined" sx={{ borderRadius: 3, overflow: 'hidden' }}>
-					<Box className="flex flex-wrap items-end gap-2 border-b border-gray-200 p-4">
+					<Box className="flex flex-col gap-2 border-b border-gray-200 p-4 sm:flex-row sm:items-end">
 						<Autocomplete
+							multiple
+							disableCloseOnSelect
+							limitTags={3}
+							open={pickerOpen}
+							onOpen={() => setPickerOpen(true)}
+							onClose={() => setPickerOpen(false)}
 							className="min-w-0 flex-1"
-							options={productOptions}
-							value={pickProduct}
-							onChange={(_e, v) => setPickProduct(v)}
+							options={availableProducts}
+							value={pickedProducts}
+							onChange={(_e, v) => setPickedProducts(v)}
 							getOptionLabel={(o) => `${o.name}${o.sku ? ` (${o.sku})` : ''}`}
 							isOptionEqualToValue={(a, b) => String(a?.id) === String(b?.id)}
-							renderInput={(params) => <TextField {...params} label="Add product" />}
+							renderOption={(props, option, { selected }) => {
+								const { key, ...optionProps } = props;
+								return (
+									<li key={key} {...optionProps}>
+										<Checkbox size="small" checked={selected} sx={{ mr: 1, p: 0.5 }} />
+										{`${option.name}${option.sku ? ` (${option.sku})` : ''}`}
+									</li>
+								);
+							}}
+							renderInput={(params) => (
+								<TextField {...params} label="Add products" placeholder="Select products" />
+							)}
 						/>
-						<Button variant="outlined" onClick={addLine} startIcon={<FuseSvgIcon size={18}>heroicons-outline:plus</FuseSvgIcon>}>
-							Add line
+						<Button
+							variant="outlined"
+							color="inherit"
+							onClick={addLine}
+							className="w-full shrink-0 sm:w-auto"
+							sx={{
+								boxSizing: 'border-box',
+								height: '51.6875px',
+								minHeight: '51.6875px',
+								borderRadius: '4px',
+								px: 2.5,
+								borderColor: 'rgba(0, 0, 0, 0.23)',
+								'&:hover': {
+									borderColor: 'rgba(0, 0, 0, 0.87)',
+									backgroundColor: 'transparent'
+								}
+							}}
+							startIcon={<FuseSvgIcon size={18}>heroicons-outline:plus</FuseSvgIcon>}
+						>
+							{pickedProducts.length > 1 ? 'Add lines' : 'Add line'}
 						</Button>
 					</Box>
 					<Table size="small">

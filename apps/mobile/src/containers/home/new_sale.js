@@ -12,6 +12,7 @@ import { raiseInvoiceNext } from '../../store/actions/appSettings';
 import InvoiceShareSheet from '../../components/invoice_share_sheet';
 import ScreenHeader from '../../components/screen_header';
 import AppModal from '../../components/app_modal';
+import ZReportSummary from '../../components/ZReportSummary';
 import VoiceAddToSaleModal from './VoiceAddToSaleModal';
 import { FlashList } from '@shopify/flash-list';
 import { launchCamera } from 'react-native-image-picker';
@@ -182,6 +183,7 @@ const NewSale = ({ navigation, route }) => {
     const [showCloseShiftModal, setShowCloseShiftModal] = useState(false);
     const [openingFloat, setOpeningFloat] = useState('');
     const [countedCash, setCountedCash] = useState('');
+    const [closedReport, setClosedReport] = useState(null);
     const [shiftBusy, setShiftBusy] = useState(false);
     const [stores, setStores] = useState([]);
     const [selectedStore, setSelectedStore] = useState(null);
@@ -494,12 +496,7 @@ const NewSale = ({ navigation, route }) => {
             setShowCloseShiftModal(false);
             setCountedCash('');
             setCurrentShift(null);
-            const expected = report?.expected_cash;
-            const variance = report?.cash_variance;
-            AppAlert.alert(
-                'Shift closed',
-                `Expected cash: GH₵ ${Number(expected ?? 0).toFixed(2)}\nCounted: GH₵ ${counted.toFixed(2)}\nVariance: GH₵ ${Number(variance ?? 0).toFixed(2)}`,
-            );
+            setClosedReport(report);
         } catch (e) {
             AppAlert.alert('Close shift failed', e?.response?.data?.message || e?.message || 'Try again.');
         } finally {
@@ -871,30 +868,35 @@ const NewSale = ({ navigation, route }) => {
             }
 
             const loadData = async () => {
-                try {
-                    const rawStores = await warehousesApi.list();
-                    const list = normalizeList(rawStores) || [];
+                // Cashiers are pinned to one store and cannot list warehouses.
+                if (!canMultiStores && userWarehouseId) {
+                    const pinned = {
+                        id: userWarehouseId,
+                        name: currentUser?.warehouse_name || 'Store',
+                    };
                     if (active) {
-                        setStores(list);
-                        if (list.length > 0) {
-                            const currentStore = selectedStoreRef.current;
-                            // If user can't switch stores, default to their assigned warehouse.
-                            if (!canMultiStores && userWarehouseId) {
-                                const match = list.find((s) => String(s?.id) === String(userWarehouseId));
-                                const desiredStore = match || { id: userWarehouseId, name: 'Default store' };
-                                if (!currentStore || String(currentStore?.id) !== String(desiredStore?.id)) {
-                                    setSelectedStore(desiredStore);
-                                }
-                            } else if (!currentStore) {
+                        setStores([pinned]);
+                        const currentStore = selectedStoreRef.current;
+                        if (!currentStore || String(currentStore.id) !== String(pinned.id) || currentStore.name !== pinned.name) {
+                            setSelectedStore(pinned);
+                        }
+                    }
+                } else {
+                    try {
+                        const rawStores = await warehousesApi.list();
+                        const list = normalizeList(rawStores) || [];
+                        if (active) {
+                            setStores(list);
+                            if (list.length > 0 && !selectedStoreRef.current) {
                                 const home = userWarehouseId
                                     ? list.find((s) => String(s?.id) === String(userWarehouseId))
                                     : null;
                                 setSelectedStore(home || list[0]);
                             }
                         }
+                    } catch (_) {
+                        if (active) setStores([]);
                     }
-                } catch (_) {
-                    if (active) setStores([]);
                 }
                 try {
                     const rawCustomers = await customersApi.list();
@@ -911,7 +913,7 @@ const NewSale = ({ navigation, route }) => {
             return () => {
                 active = false;
             };
-        }, [loadHeldSales, canMultiStores, userWarehouseId, navigation, route.params?.restorePendingSale, route.params?.restoreParkedMomo])
+        }, [loadHeldSales, canMultiStores, userWarehouseId, currentUser?.warehouse_name, navigation, route.params?.restorePendingSale, route.params?.restoreParkedMomo])
     );
 
     useEffect(() => {
@@ -2061,6 +2063,12 @@ const NewSale = ({ navigation, route }) => {
                                     <AppText label="Open shift" fontSize={12} color="#fff" variant={1} />
                                 </TouchableOpacity>
                             ) : null}
+                            <TouchableOpacity
+                                onPress={() => navigation.navigate('TillShifts')}
+                                style={{ paddingHorizontal: 8, paddingVertical: 6 }}
+                            >
+                                <AppText label="Shifts" fontSize={12} color={config.THEME_COLOR} variant={1} />
+                            </TouchableOpacity>
                         </View>
                     </View>
                 ) : null}
@@ -2093,8 +2101,8 @@ const NewSale = ({ navigation, route }) => {
                                 <Lucide name="store" size={18} color={config.THEME_COLOR} />
                             </View>
                             <View style={{ flex: 1, marginLeft: 10 }}>
-                                <AppText label="Default store" fontSize={11} color={colors.textTertiary} />
-                                <AppText label={selectedStore?.name || 'Default store'} variant={1} fontSize={14} numberOfLines={1} color={colors.text} />
+                                <AppText label="Store" fontSize={11} color={colors.textTertiary} />
+                                <AppText label={selectedStore?.name || 'Store'} variant={1} fontSize={14} numberOfLines={1} color={colors.text} />
                             </View>
                         </View>
                     )}
@@ -3408,6 +3416,27 @@ const NewSale = ({ navigation, route }) => {
                         )}
                         </TouchableOpacity>
                     </View>
+                </AppModal>
+
+                <AppModal
+                    visible={Boolean(closedReport)}
+                    handleClose={() => setClosedReport(null)}
+                    onRequestClose={() => setClosedReport(null)}
+                    title="Z-report"
+                >
+                    <ScrollView style={{ maxHeight: 560 }} contentContainerStyle={{ padding: 14 }}>
+                        <ZReportSummary report={closedReport} />
+                        <TouchableOpacity
+                            activeOpacity={0.8}
+                            onPress={() => {
+                                setClosedReport(null);
+                                navigation.navigate('TillShifts');
+                            }}
+                            style={{ marginTop: 14, alignItems: 'center', paddingVertical: 12 }}
+                        >
+                            <AppText label="View till shifts" variant={1} color={config.THEME_COLOR} />
+                        </TouchableOpacity>
+                    </ScrollView>
                 </AppModal>
 
                 <InvoiceShareSheet

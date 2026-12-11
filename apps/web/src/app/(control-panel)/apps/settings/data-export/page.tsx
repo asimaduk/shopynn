@@ -99,15 +99,85 @@ function downloadBlob(filename: string, blob: Blob) {
 	a.href = url;
 	a.download = filename;
 	a.click();
-	URL.revokeObjectURL(url);
+	window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+function crc32(bytes: Uint8Array): number {
+	let crc = 0xffffffff;
+	for (let i = 0; i < bytes.length; i += 1) {
+		crc ^= bytes[i];
+		for (let bit = 0; bit < 8; bit += 1) {
+			crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
+		}
+	}
+	return (crc ^ 0xffffffff) >>> 0;
+}
+
+/** One zip, stored (uncompressed). Browsers keep only the first of several downloads from a single click. */
+function zipStored(files: { name: string; text: string }[]): Blob {
+	const enc = new TextEncoder();
+	const now = new Date();
+	const time = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
+	const date = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+	const parts: Uint8Array[] = [];
+	const centrals: Uint8Array[] = [];
+	let offset = 0;
+
+	for (const file of files) {
+		const nameBytes = enc.encode(file.name);
+		const data = enc.encode(file.text);
+		const crc = crc32(data);
+		const local = new Uint8Array(30 + nameBytes.length);
+		const view = new DataView(local.buffer);
+		view.setUint32(0, 0x04034b50, true);
+		view.setUint16(4, 20, true);
+		view.setUint16(8, 0, true);
+		view.setUint16(10, time, true);
+		view.setUint16(12, date, true);
+		view.setUint32(14, crc, true);
+		view.setUint32(18, data.length, true);
+		view.setUint32(22, data.length, true);
+		view.setUint16(26, nameBytes.length, true);
+		local.set(nameBytes, 30);
+
+		const central = new Uint8Array(46 + nameBytes.length);
+		const centralView = new DataView(central.buffer);
+		centralView.setUint32(0, 0x02014b50, true);
+		centralView.setUint16(4, 20, true);
+		centralView.setUint16(6, 20, true);
+		centralView.setUint16(10, 0, true);
+		centralView.setUint16(12, time, true);
+		centralView.setUint16(14, date, true);
+		centralView.setUint32(16, crc, true);
+		centralView.setUint32(20, data.length, true);
+		centralView.setUint32(24, data.length, true);
+		centralView.setUint16(28, nameBytes.length, true);
+		centralView.setUint32(42, offset, true);
+		central.set(nameBytes, 46);
+
+		parts.push(local, data);
+		centrals.push(central);
+		offset += local.length + data.length;
+	}
+
+	const centralSize = centrals.reduce((sum, part) => sum + part.length, 0);
+	const end = new Uint8Array(22);
+	const endView = new DataView(end.buffer);
+	endView.setUint32(0, 0x06054b50, true);
+	endView.setUint16(8, files.length, true);
+	endView.setUint16(10, files.length, true);
+	endView.setUint32(12, centralSize, true);
+	endView.setUint32(16, offset, true);
+
+	return new Blob([...parts, ...centrals, end], { type: 'application/zip' });
+}
+
+function backupLabel(filename: string): string {
+	return filename.replace(/_\d{4}-\d{2}-\d{2}\.json$/i, '').replace(/\.json$/i, '') || filename;
 }
 
 function downloadCsv(filename: string, csv: string) {
 	downloadBlob(filename, new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-}
-
-function downloadTextFile(filename: string, content: string, mime: string) {
-	downloadBlob(filename, new Blob([content], { type: mime }));
 }
 
 type SectionCardProps = {
@@ -181,20 +251,17 @@ export default function DataExportPage() {
 				setBackupStatus({ type: 'info', text: 'No backup files were returned.' });
 				return;
 			}
-			for (const file of files) {
-				const name = file.filename || `shopynn-backup-${Date.now()}.json`;
-				const content = file.content ?? '';
-				const isJson = name.endsWith('.json');
-				downloadTextFile(
-					name,
-					content,
-					isJson ? 'application/json;charset=utf-8' : 'text/csv;charset=utf-8'
-				);
-			}
-			setBackupFileCount(files.length);
+			const stamp = new Date().toISOString().slice(0, 10);
+			const packed = files.map((file, index) => ({
+				name: file.filename || `backup-${index + 1}.json`,
+				text: file.content ?? ''
+			}));
+			downloadBlob(`shopynn-backup-${stamp}.zip`, zipStored(packed));
+			const labels = packed.map((file) => backupLabel(file.name));
+			setBackupFileCount(packed.length);
 			setBackupStatus({
 				type: 'success',
-				text: `Downloaded ${files.length} file${files.length === 1 ? '' : 's'} (products, customers, suppliers, stock, manifest).`
+				text: `Downloaded shopynn-backup-${stamp}.zip with ${packed.length} file${packed.length === 1 ? '' : 's'}: ${labels.join(', ')}.`
 			});
 		} catch (e: unknown) {
 			const err = e as { data?: { message?: string }; message?: string };
@@ -312,7 +379,8 @@ export default function DataExportPage() {
 					icon="heroicons-outline:archive-box-arrow-down"
 				>
 					<Typography variant="body2" color="text.secondary" className="mb-4">
-						Each file downloads separately. Import / restore back into Shopynn is not supported yet.
+						Downloads one zip: products, customers, suppliers, stock levels, and a manifest. Import /
+						restore back into Shopynn is not supported yet.
 					</Typography>
 					<Box className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 						<Box>

@@ -53,12 +53,14 @@ const PosShiftsApi = api
 			}),
 			listPosShifts: build.query<
 				PosShift[],
-				{ warehouse_id?: string; status?: string; limit?: number } | void
+				{ warehouse_id?: string; status?: string; q?: string; from?: string; to?: string; limit?: number; offset?: number } | void
 			>({
 				query: (arg) => ({
 					url: '/api/pos/shifts',
 					params: arg || undefined
 				}),
+				transformResponse: (response: PosShift[] | { items?: PosShift[] }) =>
+					Array.isArray(response) ? response : Array.isArray(response?.items) ? response.items : [],
 				providesTags: ['PosShift']
 			}),
 			openPosShift: build.mutation<

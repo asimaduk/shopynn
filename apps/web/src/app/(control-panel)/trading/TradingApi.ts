@@ -25,7 +25,7 @@ const TradingApi = api
 			}),
 			getPurchase: build.query<any, any>({
 				query: (purchaseId) => ({
-					url: `/api/purchases/${purchaseId}`
+					url: `/api/purchases/${encodeURIComponent(purchaseId)}`
 				}),
 				providesTags: (_result, _error, purchaseId) => [{ type: 'eCommerce_order', id: `purchase-${purchaseId}` }]
 			}),

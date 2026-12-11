@@ -1,7 +1,7 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useEffect, useMemo, useState } from 'react';
+import { useParams, usePathname, useRouter } from 'next/navigation';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -23,6 +23,7 @@ import {
 	useReceivePurchaseOrderMutation,
 	type PurchaseOrderLine
 } from '../../PurchaseOrdersApi';
+import { purchaseOrderPath, purchaseReceiptPath } from '@/utils/recordPaths';
 
 function remainingQty(line: PurchaseOrderLine): number {
 	return Math.max(0, Number(line.qty_ordered) - Number(line.qty_received));
@@ -30,12 +31,21 @@ function remainingQty(line: PurchaseOrderLine): number {
 
 export default function ReceivePurchaseOrderPage() {
 	const { id } = useParams<{ id: string }>();
+	const pathname = usePathname();
 	const router = useRouter();
 	const { data: po, isLoading, isError } = useGetPurchaseOrderQuery(String(id), {
 		skip: !id,
 		refetchOnMountOrArgChange: true
 	});
 	const [receivePo, { isLoading: receiving }] = useReceivePurchaseOrderMutation();
+
+	useEffect(() => {
+		if (!po?.id) return;
+		const canonical = purchaseOrderPath(po.id, '/receive');
+		if (decodeURIComponent(pathname) !== decodeURIComponent(canonical)) {
+			router.replace(canonical);
+		}
+	}, [po?.id, pathname, router]);
 
 	const lines = po?.lines || [];
 	const receivable = useMemo(
@@ -70,9 +80,9 @@ export default function ReceivePurchaseOrderPage() {
 			const result = await receivePo({ id: po.id, lines: payloadLines }).unwrap();
 			toast.success('Stock received.');
 			if (result.purchase_id) {
-				router.push(`/trading/purchases/${result.purchase_id}`);
+				router.push(purchaseReceiptPath(undefined, result.purchase_id));
 			} else {
-				router.push(`/trading/purchase-orders/${po.id}`);
+				router.push(purchaseOrderPath(po.id));
 			}
 		} catch (e: unknown) {
 			const err = e as { data?: { message?: string } };
@@ -85,7 +95,7 @@ export default function ReceivePurchaseOrderPage() {
 			requiredPermissions="purchase_orders.receive"
 			requiredFeatures="purchase_orders.receive"
 			featureTitle="Receive purchase order"
-			backHref={`/trading/purchase-orders/${id}`}
+			backHref={purchaseOrderPath(String(id))}
 		>
 			{isLoading ? (
 				<FuseLoading />
@@ -95,7 +105,11 @@ export default function ReceivePurchaseOrderPage() {
 				</Box>
 			) : (
 				<Box className="container flex max-w-4xl flex-col gap-4 py-6 sm:py-8">
-					<PageBreadcrumb className="mb-1" />
+					<PageBreadcrumb
+						className="mb-1"
+						recordTitle={`PO-${String(po.id).slice(0, 8).toUpperCase()}`}
+						currentTitle="Receive stock"
+					/>
 					<Typography className="text-3xl font-extrabold tracking-tight">Receive stock</Typography>
 					<Typography variant="body2" color="text.secondary">
 						{po.supplier_name || 'Supplier'} → {po.warehouse_name || 'Store'}
@@ -104,7 +118,7 @@ export default function ReceivePurchaseOrderPage() {
 					{receivable.length === 0 ? (
 						<Alert severity="info" sx={{ borderRadius: 2 }}>
 							All lines are fully received.{' '}
-							<Link to={`/trading/purchase-orders/${po.id}`}>Back to PO</Link>
+							<Link to={purchaseOrderPath(po.id)}>Back to PO</Link>
 						</Alert>
 					) : (
 						<Paper variant="outlined" sx={{ borderRadius: 3, overflow: 'hidden' }}>
@@ -150,7 +164,7 @@ export default function ReceivePurchaseOrderPage() {
 					<Box className="flex justify-end gap-2">
 						<Button
 							component={Link}
-							to={`/trading/purchase-orders/${po.id}`}
+							to={purchaseOrderPath(po.id)}
 							variant="outlined"
 							color="inherit"
 						>

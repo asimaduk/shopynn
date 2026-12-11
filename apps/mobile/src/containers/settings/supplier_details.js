@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, ScrollView, TouchableOpacity, Image, ActivityIndicator, Linking, StyleSheet } from 'react-native';
+import { View, ScrollView, TouchableOpacity, Image, ActivityIndicator, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import ScreenHeader from '../../components/screen_header';
 import AppText from '../../components/text';
@@ -9,7 +9,7 @@ import useTheme from '../../hooks/useTheme';
 import { suppliers as suppliersApi } from '../../services/api';
 import { useFocusEffect } from '@react-navigation/native';
 import { formatPhone } from '../../utils/format';
-import AppAlert from '../../utils/appAlert';
+import { dialPhone } from '../../utils/dialPhone';
 
 const supplierInitials = (name) => {
     const parts = String(name || '')
@@ -50,17 +50,8 @@ const SupplierDetails = ({ navigation, route }) => {
 
     const backPress = () => navigation.goBack();
 
-    const handleCallSupplier = async () => {
-        const phone = String(item.phone || '').trim();
-        if (!phone) return;
-        const url = `tel:${phone}`;
-        try {
-            const supported = await Linking.canOpenURL(url);
-            if (supported) await Linking.openURL(url);
-            else AppAlert.alert('Call', 'This device cannot make phone calls.');
-        } catch (err) {
-            AppAlert.alert('Error', err?.message || 'Failed to start the call.');
-        }
+    const handleCallSupplier = () => {
+        void dialPhone(item.phone);
     };
 
     if (loading) {

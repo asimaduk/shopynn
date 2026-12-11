@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { Linking, RefreshControl, ScrollView, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { Lucide } from '@react-native-vector-icons/lucide';
@@ -11,6 +11,7 @@ import { orders } from '../../services/api';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import { formatPhone, inferGhanaMomoNetwork } from '../../utils/format';
 import AppAlert from '../../utils/appAlert';
+import { dialPhone } from '../../utils/dialPhone';
 
 const STATUS_STEPS = ['pending', 'confirmed', 'processing', 'ready', 'shipped', 'delivered', 'completed'];
 const formatStatusLabel = (value) =>
@@ -96,13 +97,7 @@ const MyOrderDetails = ({ navigation, route }) => {
             AppAlert.alert('Contact unavailable', 'No contact phone number is available for this order yet.');
             return;
         }
-        const telUrl = `tel:${sanitized}`;
-        const supported = await Linking.canOpenURL(telUrl);
-        if (!supported) {
-            AppAlert.alert('Unable to call', 'This device cannot place phone calls right now.');
-            return;
-        }
-        Linking.openURL(telUrl);
+        await dialPhone(sanitized);
     };
 
     const currentStatus = String(order?.status || '').toLowerCase();

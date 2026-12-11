@@ -4,6 +4,7 @@ import {
     cancelPurchaseOrderService,
     createPurchaseOrderService,
     getPurchaseOrderByIdService,
+    resolvePurchaseOrderId,
     listPurchaseOrdersService,
     receivePurchaseOrderService,
     updatePurchaseOrderService,
@@ -20,8 +21,10 @@ export const listPurchaseOrders = async (req, res, next) => {
 
 export const getPurchaseOrderById = async (req, res, next) => {
     try {
-        await assertOwnRecord(req, "purchase_orders", req.params.id);
-        const row = await getPurchaseOrderByIdService(req.user.tenant_id, req.params.id);
+        const orderId = await resolvePurchaseOrderId(req.user.tenant_id, req.params.id);
+        if (!orderId) return handleResponse(res, 404, "Not found.");
+        await assertOwnRecord(req, "purchase_orders", orderId);
+        const row = await getPurchaseOrderByIdService(req.user.tenant_id, orderId);
         if (!row) return handleResponse(res, 404, "Not found.");
         handleResponse(res, 200, "Purchase order.", row);
     } catch (error) {

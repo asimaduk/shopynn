@@ -99,6 +99,24 @@ const UsersApi = api
 					'settings_users',
 					{ type: 'settings_user', id: arg.id }
 				]
+			}),
+			sendUserPhoneOtp: build.mutation<{ phone: string }, { id: string; phone: string }>({
+				query: ({ id, phone }) => ({
+					url: `/api/users/${id}/change-phone/send-otp`,
+					method: 'POST',
+					body: { phone }
+				})
+			}),
+			verifyUserPhoneOtp: build.mutation<{ phone: string }, { id: string; phone: string; otp: string }>({
+				query: ({ id, phone, otp }) => ({
+					url: `/api/users/${id}/change-phone/verify`,
+					method: 'POST',
+					body: { phone, otp }
+				}),
+				invalidatesTags: (_r, _e, arg) => [
+					'settings_users',
+					{ type: 'settings_user', id: arg.id }
+				]
 			})
 		}),
 		overrideExisting: false
@@ -112,5 +130,7 @@ export const {
 	useCreateUserMutation,
 	useUpdateUserMutation,
 	useDisableUserMutation,
+	useSendUserPhoneOtpMutation,
+	useVerifyUserPhoneOtpMutation,
 	useGetRolesQuery
 } = UsersApi;

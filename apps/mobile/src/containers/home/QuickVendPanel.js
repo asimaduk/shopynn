@@ -1044,37 +1044,56 @@ export default function QuickVendPanel({
                                                 color={colors.textSecondary}
                                                 style={{ marginBottom: 6 }}
                                             />
-                                            {inquiry.options.map((opt) => {
-                                                const on = selectedOption?.value === opt.value;
-                                                return (
-                                                    <TouchableOpacity
-                                                        key={opt.value}
-                                                        onPress={() => setSelectedOption(opt)}
-                                                        style={[
-                                                            styles.optionCard,
-                                                            {
-                                                                backgroundColor: on
-                                                                    ? colors.surface
-                                                                    : colors.background,
-                                                                borderColor: on ? accent : colors.border,
-                                                            },
-                                                        ]}
-                                                    >
-                                                        <AppText
-                                                            label={opt.label}
-                                                            fontSize={12}
-                                                            variant={1}
-                                                            color={colors.text}
-                                                            style={{ flex: 1 }}
-                                                        />
-                                                        <AppText
-                                                            label={opt.value}
-                                                            fontSize={10}
-                                                            color={colors.textSecondary}
-                                                        />
-                                                    </TouchableOpacity>
-                                                );
-                                            })}
+                                            <ScrollView
+                                                horizontal
+                                                nestedScrollEnabled
+                                                showsHorizontalScrollIndicator={false}
+                                                style={styles.meterScroller}
+                                                contentContainerStyle={styles.meterRow}
+                                            >
+                                                {inquiry.options.map((opt) => {
+                                                    const on = selectedOption?.value === opt.value;
+                                                    return (
+                                                        <TouchableOpacity
+                                                            key={opt.value}
+                                                            onPress={() => setSelectedOption(opt)}
+                                                            style={[
+                                                                styles.meterCard,
+                                                                {
+                                                                    backgroundColor: on
+                                                                        ? colors.surface
+                                                                        : colors.background,
+                                                                    borderColor: on ? accent : colors.border,
+                                                                },
+                                                            ]}
+                                                        >
+                                                            {on ? (
+                                                                <Lucide
+                                                                    name="circle-check"
+                                                                    size={16}
+                                                                    color={accent}
+                                                                    style={styles.bundleCheck}
+                                                                />
+                                                            ) : null}
+                                                            <AppText
+                                                                label={opt.label}
+                                                                fontSize={13}
+                                                                variant={1}
+                                                                color={colors.text}
+                                                                numberOfLines={2}
+                                                            />
+                                                            <AppText
+                                                                label={opt.value}
+                                                                fontSize={12}
+                                                                variant={1}
+                                                                color={on ? accent : colors.textSecondary}
+                                                                numberOfLines={1}
+                                                                style={{ marginTop: 8 }}
+                                                            />
+                                                        </TouchableOpacity>
+                                                    );
+                                                })}
+                                            </ScrollView>
                                         </View>
                                     ) : null}
                                     <TouchableOpacity
@@ -1147,33 +1166,60 @@ export default function QuickVendPanel({
                                 <Lucide name="package" size={14} color={accent} />
                                 <AppText label=" Load bundles" variant={1} color={accent} fontSize={13} />
                             </TouchableOpacity>
-                            {bundles.map((b) => {
-                                const on =
-                                    bundle?.value === b.value && Number(bundle?.amount) === Number(b.amount);
-                                return (
-                                    <TouchableOpacity
-                                        key={`${b.value}-${b.amount}`}
-                                        onPress={() => {
-                                            setBundle(b);
-                                            setAmount(String(b.amount));
-                                        }}
-                                        style={[
-                                            styles.bundleCard,
-                                            {
-                                                backgroundColor: on ? selectedBrand.soft : colors.background,
-                                                borderColor: on ? accent : colors.border,
-                                            },
-                                        ]}
-                                    >
-                                        <AppText label={b.display} color={colors.text} style={{ flex: 1 }} />
-                                        <AppText
-                                            label={`GHS ${money(b.amount)}`}
-                                            variant={1}
-                                            color={on ? accent : colors.textSecondary}
-                                        />
-                                    </TouchableOpacity>
-                                );
-                            })}
+                            {bundles.length ? (
+                                <ScrollView
+                                    horizontal
+                                    showsHorizontalScrollIndicator={false}
+                                    contentContainerStyle={styles.bundleRow}
+                                >
+                                    {bundles.map((b) => {
+                                        const on =
+                                            bundle?.value === b.value &&
+                                            Number(bundle?.amount) === Number(b.amount);
+                                        return (
+                                            <TouchableOpacity
+                                                key={`${b.value}-${b.amount}`}
+                                                onPress={() => {
+                                                    setBundle(b);
+                                                    setAmount(String(b.amount));
+                                                }}
+                                                style={[
+                                                    styles.bundleCard,
+                                                    {
+                                                        backgroundColor: on
+                                                            ? selectedBrand.soft
+                                                            : colors.background,
+                                                        borderColor: on ? accent : colors.border,
+                                                    },
+                                                ]}
+                                            >
+                                                {on ? (
+                                                    <Lucide
+                                                        name="circle-check"
+                                                        size={16}
+                                                        color={accent}
+                                                        style={styles.bundleCheck}
+                                                    />
+                                                ) : null}
+                                                <AppText
+                                                    label={b.display}
+                                                    variant={1}
+                                                    fontSize={13}
+                                                    color={colors.text}
+                                                    numberOfLines={2}
+                                                />
+                                                <AppText
+                                                    label={`GHS ${money(b.amount)}`}
+                                                    variant={1}
+                                                    fontSize={16}
+                                                    color={on ? accent : colors.text}
+                                                    style={{ marginTop: 8 }}
+                                                />
+                                            </TouchableOpacity>
+                                        );
+                                    })}
+                                </ScrollView>
+                            ) : null}
                         </>
                     ) : null}
 
@@ -1947,14 +1993,22 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         marginTop: 2,
     },
+    bundleRow: {
+        gap: 8,
+        paddingBottom: 2,
+    },
     bundleCard: {
         borderWidth: 1,
-        borderRadius: 10,
-        paddingVertical: 10,
+        borderRadius: 12,
+        paddingVertical: 12,
         paddingHorizontal: 12,
-        marginBottom: 6,
-        flexDirection: 'row',
-        alignItems: 'center',
+        minWidth: 148,
+        justifyContent: 'space-between',
+    },
+    bundleCheck: {
+        position: 'absolute',
+        top: 8,
+        right: 8,
     },
     depositModalBody: { paddingHorizontal: 14, paddingTop: 12, paddingBottom: 8 },
     confirmCard: {
@@ -2052,14 +2106,20 @@ const styles = StyleSheet.create({
         gap: 8,
         marginTop: 6,
     },
-    optionCard: {
-        borderWidth: 1,
-        borderRadius: 10,
-        paddingVertical: 10,
-        paddingHorizontal: 12,
-        marginBottom: 6,
-        flexDirection: 'row',
-        alignItems: 'center',
+    meterScroller: {
+        flexGrow: 0,
+    },
+    meterRow: {
         gap: 8,
+        paddingRight: 2,
+    },
+    meterCard: {
+        borderWidth: 1,
+        borderRadius: 12,
+        paddingVertical: 12,
+        paddingLeft: 12,
+        paddingRight: 22,
+        width: 156,
+        justifyContent: 'space-between',
     },
 });

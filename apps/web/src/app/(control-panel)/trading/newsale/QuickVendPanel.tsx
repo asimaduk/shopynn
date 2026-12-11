@@ -1245,36 +1245,56 @@ export default function QuickVendPanel({ companyName, canThermalPrint }: Props) 
 										>
 											Load bundles
 										</Button>
-										{bundles.map((b) => {
-											const on =
-												bundle?.value === b.value &&
-												Number(bundle?.amount) === Number(b.amount);
-											return (
-												<button
-													key={`${b.value}-${b.amount}`}
-													type="button"
-													onClick={() => {
-														setBundle(b);
-														setAmount(String(b.amount));
-													}}
-													className="flex w-full items-center justify-between rounded-xl border px-3 py-2 text-left"
-													style={{
-														backgroundColor: on ? selectedBrand.soft : undefined,
-														borderColor: on
-															? accent
-															: 'var(--mui-palette-divider)'
-													}}
-												>
-													<span className="text-sm">{b.display}</span>
-													<span
-														className="text-sm font-semibold"
-														style={{ color: on ? accent : undefined }}
-													>
-														GHS {money(b.amount)}
-													</span>
-												</button>
-											);
-										})}
+										{bundles.length ? (
+											<Box
+												className="-mx-1 flex items-stretch gap-2 overflow-x-auto px-1 pb-1"
+												sx={{ scrollSnapType: 'x mandatory' }}
+											>
+												{bundles.map((b) => {
+													const on =
+														bundle?.value === b.value &&
+														Number(bundle?.amount) === Number(b.amount);
+													return (
+														<button
+															key={`${b.value}-${b.amount}`}
+															type="button"
+															onClick={() => {
+																setBundle(b);
+																setAmount(String(b.amount));
+															}}
+															className="relative flex min-w-[9.25rem] flex-1 shrink-0 flex-col rounded-xl border px-3 py-3 text-left"
+															style={{
+																scrollSnapAlign: 'start',
+																backgroundColor: on
+																	? selectedBrand.soft
+																	: 'var(--mui-palette-background-paper)',
+																borderColor: on ? accent : 'rgba(0, 0, 0, 0.23)',
+																boxShadow: on ? `inset 0 0 0 1px ${accent}` : undefined
+															}}
+														>
+															{on ? (
+																<FuseSvgIcon
+																	size={16}
+																	className="absolute top-2 right-2"
+																	sx={{ color: accent }}
+																>
+																	heroicons-outline:check-circle
+																</FuseSvgIcon>
+															) : null}
+															<span className="pr-5 text-sm font-semibold leading-snug">
+																{b.display}
+															</span>
+															<span
+																className="mt-2 text-base font-extrabold"
+																style={{ color: on ? accent : undefined }}
+															>
+																GHS {money(b.amount)}
+															</span>
+														</button>
+													);
+												})}
+											</Box>
+										) : null}
 									</Stack>
 								) : null}
 

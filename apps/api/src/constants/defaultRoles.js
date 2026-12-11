@@ -23,6 +23,9 @@ const CASHIER_PERMISSION_CODES = [
     "returns.view",
     "returns.create",
     "returns.details.view",
+    "pos_shifts.view",
+    "pos_shifts.open",
+    "pos_shifts.close",
 ];
 
 const MANAGER_PERMISSION_CODES = [

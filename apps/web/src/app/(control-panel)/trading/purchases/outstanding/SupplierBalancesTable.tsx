@@ -8,6 +8,7 @@ import MenuItem from '@mui/material/MenuItem';
 import FuseSvgIcon from '@fuse/core/FuseSvgIcon';
 import Link from '@fuse/core/Link';
 import useNavigate from '@fuse/hooks/useNavigate';
+import { purchaseReceiptPath } from '@/utils/recordPaths';
 import { formatGhsCurrency } from '../../../dashboards/analytics/daily-sales/formatGhsCurrency';
 
 export type OutstandingSupplierRow = {
@@ -93,7 +94,7 @@ function SupplierBalancesTable(props: SupplierBalancesTableProps) {
 				accessorFn: (row) => row.invoice_number ?? row.id,
 				Cell: ({ row }) => (
 					<Link
-						to={`/trading/purchases/${row.original.id}`}
+						to={purchaseReceiptPath(row.original.invoice_number, row.original.id)}
 						className="font-medium"
 						sx={{ textDecoration: 'underline' }}
 					>
@@ -195,14 +196,14 @@ function SupplierBalancesTable(props: SupplierBalancesTableProps) {
 				enableRowActions
 				globalFilterFn="contains"
 				muiTableBodyRowProps={({ row }) => ({
-					onClick: () => navigate(`/trading/purchases/${row.original.id}`),
+					onClick: () => navigate(purchaseReceiptPath(row.original.invoice_number, row.original.id)),
 					sx: { cursor: 'pointer' }
 				})}
 				renderRowActionMenuItems={({ closeMenu, row }) => [
 					<MenuItem
 						key="open"
 						onClick={() => {
-							navigate(`/trading/purchases/${row.original.id}`);
+							navigate(purchaseReceiptPath(row.original.invoice_number, row.original.id));
 							closeMenu();
 						}}
 					>

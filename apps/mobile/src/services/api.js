@@ -548,7 +548,7 @@ export const vas = {
 
 // —— POS shifts ——
 export const posShifts = {
-    list: (params) => axios.get('/pos/shifts', { params }).then((res) => normalizeList(getData(res))),
+    list: (params) => axios.get('/pos/shifts', { params }).then((res) => getData(res)),
     current: (params) => axios.get('/pos/shifts/current', { params }).then((res) => getData(res)),
     open: (body) => axios.post('/pos/shifts/open', body).then((res) => getData(res)),
     close: (id, body) => axios.post(`/pos/shifts/${id}/close`, body).then((res) => getData(res)),

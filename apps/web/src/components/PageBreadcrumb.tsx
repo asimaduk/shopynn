@@ -14,6 +14,8 @@ type PageBreadcrumbProps = BreadcrumbsProps & {
 	skipHome?: boolean;
 	/** Title for the last crumb, e.g. an invoice number instead of the record id in the URL. */
 	currentTitle?: string;
+	/** Title for a UUID path segment that is not the last crumb, such as a PO number on a child page. */
+	recordTitle?: string;
 	/** Keep long titles intact. The default clips each crumb to 8rem. */
 	disableTruncate?: boolean;
 };
@@ -39,7 +41,7 @@ function getNavigationItem(url: string, navigationItems: FuseNavItemType[]): Fus
 }
 
 function PageBreadcrumb(props: PageBreadcrumbProps) {
-	const { className, skipHome = false, currentTitle, disableTruncate = false, ...rest } = props;
+	const { className, skipHome = false, currentTitle, recordTitle, disableTruncate = false, ...rest } = props;
 	const pathname = usePathname();
 	const { navigation } = useNavigation();
 
@@ -47,18 +49,25 @@ function PageBreadcrumb(props: PageBreadcrumbProps) {
 		.split('/')
 		.filter(Boolean)
 		.reduce(
-			(acc: { title: string; url: string }[], part, index, array) => {
+			(acc: { title: string; url: string; preserveCase: boolean }[], part, index, array) => {
 				const url = `/${array.slice(0, index + 1).join('/')}`;
 				const navItem = getNavigationItem(url, navigation);
+				const isLast = index === array.length - 1;
+				const isRecordId = RECORD_ID_PATTERN.test(part);
+				const recordLabel = isLast ? currentTitle || recordTitle : recordTitle;
 				const title =
-					(index === array.length - 1 && currentTitle) ||
+					(isLast && currentTitle) ||
 					navItem?.title ||
-					(RECORD_ID_PATTERN.test(part) ? 'Details' : part);
+					(isRecordId ? recordLabel || 'Details' : part);
 
-				acc.push({ title, url });
+				acc.push({
+					title,
+					url,
+					preserveCase: Boolean((isLast && currentTitle) || (isRecordId && recordLabel))
+				});
 				return acc;
 			},
-			skipHome ? [] : [{ title: 'Home', url: '/' }]
+			skipHome ? [] : [{ title: 'Home', url: '/', preserveCase: false }]
 		);
 
 	return (
@@ -75,8 +84,9 @@ function PageBreadcrumb(props: PageBreadcrumbProps) {
 					to={item.url}
 					key={index}
 					className={clsx(
-						'block font-medium tracking-tight capitalize',
-						!disableTruncate && 'max-w-32 truncate'
+						'block font-medium tracking-tight',
+						!item.preserveCase && 'capitalize',
+						!disableTruncate && !item.preserveCase && 'max-w-32 truncate'
 					)}
 					role="button"
 				>

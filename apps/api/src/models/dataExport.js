@@ -1,5 +1,23 @@
 import pool from "../config/db.js";
 
+/** numeric(12,3) comes back as "5.000". Counts should be 5, and a real fraction stays 5.5. */
+function qtyNumber(value) {
+    if (value == null || value === "") return value;
+    const n = Number(value);
+    if (!Number.isFinite(n)) return value;
+    return parseFloat(n.toFixed(3));
+}
+
+function withQty(rows, keys) {
+    return rows.map((row) => {
+        const next = { ...row };
+        for (const key of keys) {
+            if (Object.prototype.hasOwnProperty.call(next, key)) next[key] = qtyNumber(next[key]);
+        }
+        return next;
+    });
+}
+
 /**
  * Full tenant backup payload (JSON file contents), accountant-pack style.
  */
@@ -54,13 +72,16 @@ export async function buildDataBackupService(tenantId) {
         },
     };
 
+    const products = withQty(productsRes.rows, ["reorder_quantity", "inventory"]);
+    const stock = withQty(stockRes.rows, ["quantity_available", "minimum_stock_level"]);
+
     return {
         manifest,
         files: [
-            { filename: `products_${stamp}.json`, content: JSON.stringify(productsRes.rows, null, 2) },
+            { filename: `products_${stamp}.json`, content: JSON.stringify(products, null, 2) },
             { filename: `customers_${stamp}.json`, content: JSON.stringify(customersRes.rows, null, 2) },
             { filename: `suppliers_${stamp}.json`, content: JSON.stringify(suppliersRes.rows, null, 2) },
-            { filename: `stock_${stamp}.json`, content: JSON.stringify(stockRes.rows, null, 2) },
+            { filename: `stock_${stamp}.json`, content: JSON.stringify(stock, null, 2) },
             { filename: `manifest_${stamp}.json`, content: JSON.stringify(manifest, null, 2) },
         ],
     };

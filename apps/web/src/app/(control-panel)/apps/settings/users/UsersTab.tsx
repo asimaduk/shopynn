@@ -5,7 +5,8 @@ import Alert from '@mui/material/Alert';
 import useUser from '@auth/useUser';
 import { type MRT_ColumnDef } from 'material-react-table';
 import DataTable from 'src/components/data-table/DataTable';
-import Chip from '@mui/material/Chip';
+import Box from '@mui/material/Box';
+import { alpha } from '@mui/material/styles';
 import MenuItem from '@mui/material/MenuItem';
 import ListItemIcon from '@mui/material/ListItemIcon';
 import Typography from '@mui/material/Typography';
@@ -21,6 +22,51 @@ function userLabel(row: SystemUser) {
 	return `${row.first_name || ''} ${row.last_name || ''}`.trim() || '—';
 }
 
+function userStatus(row: SystemUser): { label: string; tone: 'success' | 'error' | 'neutral' } {
+	if (row.deleted === true) return { label: 'Deleted', tone: 'error' };
+	if (row.is_active === false) return { label: 'Disabled', tone: 'neutral' };
+	return { label: 'Active', tone: 'success' };
+}
+
+function UserStatusPill({ user }: { user: SystemUser }) {
+	const { label, tone } = userStatus(user);
+	return (
+		<Box
+			component="span"
+			sx={(theme) => {
+				const main = tone === 'neutral' ? theme.palette.text.secondary : theme.palette[tone].main;
+				return {
+					display: 'inline-flex',
+					alignItems: 'center',
+					gap: '6px',
+					height: 22,
+					px: 1,
+					borderRadius: '999px',
+					border: '1px solid',
+					borderColor: alpha(main, 0.28),
+					backgroundColor: alpha(main, theme.palette.mode === 'dark' ? 0.22 : 0.1),
+					color: tone === 'neutral' ? theme.palette.text.secondary : theme.palette[tone].dark,
+					fontSize: 12,
+					fontWeight: 600,
+					lineHeight: 1,
+					letterSpacing: '0.01em',
+					whiteSpace: 'nowrap',
+					'&::before': {
+						content: '""',
+						width: 6,
+						height: 6,
+						borderRadius: '50%',
+						backgroundColor: main,
+						flexShrink: 0
+					}
+				};
+			}}
+		>
+			{label}
+		</Box>
+	);
+}
+
 function UsersTab() {
 	const navigate = useNavigate();
 	const { data: authUser } = useUser();
@@ -33,7 +79,7 @@ function UsersTab() {
 	const { data: users, isLoading } = useGetUsersQuery(undefined, { refetchOnMountOrArgChange: true });
 	const [disableUser] = useDisableUserMutation();
 
-	const rows = users ?? [];
+	const rows = (users ?? []).filter((user) => !authUser?.id || user.id !== authUser.id);
 	const { userCount, activeCount, disabledCount } = useMemo(() => {
 		const userCount = rows.length;
 		const activeCount = rows.filter((u) => u.is_active !== false).length;
@@ -77,17 +123,8 @@ function UsersTab() {
 			{
 				id: 'is_active',
 				header: 'Status',
-				accessorFn: (row) =>
-					row.is_active !== false ? (
-						<Chip size="small" label="Active" color="success" variant="outlined" />
-					)
-					: 
-					row.deleted !== false ? (
-						<Chip size="small" label="Deleted" color="error" variant="outlined" />
-					)
-					: (
-						<Chip size="small" label="Disabled" color="default" variant="outlined" />
-					)
+				accessorFn: (row) => userStatus(row).label,
+				Cell: ({ row }) => <UserStatusPill user={row.original} />
 			},
 			{
 				accessorKey: 'created_at',

@@ -141,6 +141,15 @@ const navigationConfig: FuseNavItemType[] = [
 				url: '/trading/pos-sale-payments',
 				requiredPermissions: ['sales.view'],
 				requiredFeatures: ['sales.view']
+			},
+			{
+				id: 'trading.pos-shifts',
+				title: 'Till shifts',
+				type: 'item',
+				icon: 'heroicons-outline:calculator',
+				url: '/trading/pos-shifts',
+				requiredPermissions: ['pos_shifts.view'],
+				requiredFeatures: ['pos_shifts.view']
 			}
 		]
 	},
@@ -280,15 +289,8 @@ const navigationConfig: FuseNavItemType[] = [
 				requiredPermissions: ['inventory.reorder.view'],
 				requiredFeatures: ['inventory.reorder.view']
 			},
-			{
-				id: 'inventory.negative-stock',
-				title: 'Negative stock',
-				type: 'item',
-				icon: 'heroicons-outline:arrow-trending-down',
-				url: '/inventory/negative-stock',
-				requiredPermissions: ['inventory.view'],
-				requiredFeatures: ['inventory.view']
-			},
+			// Negative stock stays reachable at /inventory/negative-stock, but it is hidden
+			// while sales, transfers, adjustments, and counts already block new negatives.
 			{
 				id: 'inventory.expiring',
 				title: 'Expiring',

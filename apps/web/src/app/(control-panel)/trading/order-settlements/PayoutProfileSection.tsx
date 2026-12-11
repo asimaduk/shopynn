@@ -425,7 +425,24 @@ export default function PayoutProfileSection({ availableBalance = 0, onWithdrawa
 							onChange={(e) => setWithdrawNote(e.target.value)}
 							sx={{ flex: 1, minWidth: 160 }}
 						/>
-						<Button variant="outlined" onClick={onRequestWithdrawal} disabled={requesting || !profile}>
+						<Button
+							variant="outlined"
+							color="inherit"
+							onClick={onRequestWithdrawal}
+							disabled={requesting || !profile}
+							sx={{
+								boxSizing: 'border-box',
+								height: 32,
+								minHeight: 32,
+								borderRadius: '4px',
+								px: 2,
+								borderColor: 'rgba(0, 0, 0, 0.23)',
+								'&:hover': {
+									borderColor: 'rgba(0, 0, 0, 0.87)',
+									backgroundColor: 'transparent'
+								}
+							}}
+						>
 							Withdraw funds
 						</Button>
 					</Box>

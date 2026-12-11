@@ -44,7 +44,7 @@ const PurchaseOrdersApi = api
 				providesTags: ['PurchaseOrders']
 			}),
 			getPurchaseOrder: build.query<PurchaseOrder, string>({
-				query: (id) => ({ url: `/api/purchase-orders/${id}` }),
+				query: (id) => ({ url: `/api/purchase-orders/${encodeURIComponent(id)}` }),
 				providesTags: (_r, _e, id) => [{ type: 'PurchaseOrder', id }]
 			}),
 			createPurchaseOrder: build.mutation<PurchaseOrder, Record<string, unknown>>({

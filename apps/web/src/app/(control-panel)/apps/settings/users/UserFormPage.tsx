@@ -29,6 +29,8 @@ import {
 	useGetUserQuery,
 	useCreateUserMutation,
 	useUpdateUserMutation,
+	useSendUserPhoneOtpMutation,
+	useVerifyUserPhoneOtpMutation,
 	type SystemUserUpdate
 } from './UsersApi';
 import toast from 'react-hot-toast';
@@ -73,6 +75,24 @@ type EditFormBaseline = {
 function normId(v: string | null | undefined): string | null {
 	if (v == null || v === '') return null;
 	return String(v);
+}
+
+const PHONE_MAX_DIGITS = 10;
+
+/** Digits only, capped at a local 10-digit number. 233XXXXXXXXX is shown as 0XXXXXXXXX. */
+function phoneFieldValue(raw: string | null | undefined): string {
+	const digits = String(raw || '').replace(/\D/g, '');
+	if (digits.startsWith('233') && digits.length >= 12) return `0${digits.slice(3, 12)}`.slice(0, PHONE_MAX_DIGITS);
+	return digits.slice(0, PHONE_MAX_DIGITS);
+}
+
+/** Ghana local 0XXXXXXXXX / 9-digit numbers become 233… so a formatting tweak is not a new number. */
+function normalizeGhPhone(raw: string | null | undefined): string {
+	let digits = String(raw || '').replace(/\D/g, '');
+	if (!digits) return '';
+	if (digits.startsWith('0') && digits.length === 10) digits = `233${digits.slice(1)}`;
+	if (digits.length === 9) digits = `233${digits}`;
+	return digits;
 }
 
 function initialsFromName(first?: string, last?: string): string {
@@ -143,6 +163,10 @@ export default function UserFormPage({ isNew }: UserFormPageProps) {
 	const { data: user, isLoading: userLoading } = useGetUserQuery(userId ?? '', { skip: !userId || isNew });
 	const [createUser, { isLoading: creating }] = useCreateUserMutation();
 	const [updateUser, { isLoading: updating }] = useUpdateUserMutation();
+	const [sendUserPhoneOtp, { isLoading: sendingCode }] = useSendUserPhoneOtpMutation();
+	const [verifyUserPhoneOtp, { isLoading: verifyingCode }] = useVerifyUserPhoneOtpMutation();
+	const [phoneCode, setPhoneCode] = useState('');
+	const [codeSentTo, setCodeSentTo] = useState<string | null>(null);
 	const { data: warehouses } = useGetWarehousesQuery(null, { skip: false });
 	const { data: rolesFromServer = [] } = useGetRolesQuery();
 
@@ -197,7 +221,7 @@ export default function UserFormPage({ isNew }: UserFormPageProps) {
 				first_name: user.first_name ?? '',
 				last_name: user.last_name ?? '',
 				email: user.email ?? '',
-				phone: user.phone ?? '',
+				phone: phoneFieldValue(user.phone),
 				// user_type: user.user_type ?? 2,
 				is_active: user.is_active !== false,
 				warehouse_id: user.warehouse_id ?? null,
@@ -214,7 +238,7 @@ export default function UserFormPage({ isNew }: UserFormPageProps) {
 		editBaselineRef.current = {
 			first_name: (user.first_name ?? '').trim(),
 			last_name: (user.last_name ?? '').trim(),
-			phone: (user.phone ?? '').trim(),
+			phone: phoneFieldValue(user.phone),
 			is_active: user.is_active !== false,
 			warehouse_id: normId(user.warehouse_id),
 			role_id: normId(user.roles?.[0]?.id)
@@ -227,6 +251,11 @@ export default function UserFormPage({ isNew }: UserFormPageProps) {
 			const value = t instanceof HTMLInputElement && t.type === 'checkbox' ? t.checked : t.value;
 			setForm((prev) => ({ ...prev, [field]: value }));
 		};
+
+	const normalizedPhone = normalizeGhPhone(form.phone);
+	const savedPhone = normalizeGhPhone(editBaselineRef.current?.phone ?? user?.phone);
+	const phoneChanged = !isNew && normalizedPhone !== '' && normalizedPhone !== savedPhone;
+	const awaitingPhoneCode = phoneChanged && codeSentTo === normalizedPhone;
 
 	const handleSubmit = async (e: React.FormEvent) => {
 		e.preventDefault();
@@ -252,13 +281,18 @@ export default function UserFormPage({ isNew }: UserFormPageProps) {
 				const wCur = normId(warehouse_id);
 				const rCur = normId(role_id);
 				const phoneCur = (phone ?? '').trim();
+				const nextPhone = normalizeGhPhone(phoneCur);
+				const previousPhone = normalizeGhPhone(baseline?.phone ?? user?.phone);
+				const replacingPhone = nextPhone !== '' && nextPhone !== previousPhone;
 
 				let data: SystemUserUpdate;
 				if (baseline) {
 					data = {};
 					if (first_name.trim() !== baseline.first_name) data.first_name = first_name.trim();
 					if (last_name.trim() !== baseline.last_name) data.last_name = last_name.trim();
-					if (phoneCur !== baseline.phone) data.phone = phoneCur || null;
+					if (!replacingPhone && normalizeGhPhone(phoneCur) !== normalizeGhPhone(baseline.phone)) {
+						data.phone = phoneCur || null;
+					}
 					if (is_active !== baseline.is_active) data.is_active = is_active;
 					if (wCur !== baseline.warehouse_id) data.warehouse_id = wCur;
 					if (rCur !== baseline.role_id) data.role_id = rCur;
@@ -266,23 +300,47 @@ export default function UserFormPage({ isNew }: UserFormPageProps) {
 					data = {
 						first_name: first_name.trim(),
 						last_name: last_name.trim(),
-						phone: phoneCur || null,
 						is_active,
 						warehouse_id: wCur,
 						role_id: rCur
 					};
+					if (!replacingPhone) data.phone = phoneCur || null;
+				}
+
+				if (replacingPhone) {
+					if (codeSentTo !== nextPhone) {
+						await sendUserPhoneOtp({ id: userId, phone: phoneCur }).unwrap();
+						setCodeSentTo(nextPhone);
+						setPhoneCode('');
+						toast.success('We sent a 6-digit code to the new number.');
+						return;
+					}
+					if (!/^\d{6}$/.test(phoneCode.trim())) {
+						toast.error('Enter the 6-digit code sent to the new number.');
+						return;
+					}
+					await verifyUserPhoneOtp({ id: userId, phone: phoneCur, otp: phoneCode.trim() }).unwrap();
+					setCodeSentTo(null);
+					setPhoneCode('');
+					if (editBaselineRef.current) {
+						editBaselineRef.current = { ...editBaselineRef.current, phone: nextPhone };
+					}
 				}
 
 				if (Object.keys(data).length === 0) {
-					toast('No changes to save.');
-					return;
+					if (replacingPhone) {
+						toast.success('Phone number updated');
+					} else {
+						toast('No changes to save.');
+						return;
+					}
+				} else {
+					await updateUser({
+						id: userId,
+						data
+					}).unwrap();
+					toast.success('User updated');
 				}
-
-				await updateUser({
-					id: userId,
-					data
-				}).unwrap();
-				toast.success('User updated');
 			}
 			router.push('/users/staff');
 		} catch (err: unknown) {
@@ -509,8 +567,20 @@ export default function UserFormPage({ isNew }: UserFormPageProps) {
 									<TextField
 										label="Phone"
 										value={form.phone}
-										onChange={handleChange('phone')}
+										onChange={(e) =>
+											setForm((prev) => ({
+												...prev,
+												phone: e.target.value.replace(/\D/g, '').slice(0, PHONE_MAX_DIGITS)
+											}))
+										}
 										fullWidth
+										placeholder="0240000000"
+										helperText={
+											phoneChanged
+												? 'This number is new. We text a code to it before it replaces the current one.'
+												: '10 digits'
+										}
+										inputProps={{ inputMode: 'numeric', maxLength: PHONE_MAX_DIGITS, pattern: '[0-9]*' }}
 										sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2 } }}
 										InputProps={{
 											startAdornment: (
@@ -522,6 +592,18 @@ export default function UserFormPage({ isNew }: UserFormPageProps) {
 											)
 										}}
 									/>
+									{awaitingPhoneCode ? (
+										<TextField
+											label="Confirmation code"
+											value={phoneCode}
+											onChange={(e) => setPhoneCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+											fullWidth
+											placeholder="6-digit code"
+											helperText="Enter the code sent to the new number, then save again."
+											inputProps={{ inputMode: 'numeric', maxLength: 6, autoComplete: 'one-time-code' }}
+											sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2 } }}
+										/>
+									) : null}
 								</SectionCard>
 
 								<SectionCard title="Access" icon="heroicons-outline:shield-check">
@@ -625,11 +707,21 @@ export default function UserFormPage({ isNew }: UserFormPageProps) {
 									type="submit"
 									variant="contained"
 									color="primary"
-									disabled={creating || updating || atUserPlanCap}
+									disabled={creating || updating || sendingCode || verifyingCode || atUserPlanCap}
 									sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600, minWidth: 160 }}
 									startIcon={<FuseSvgIcon size={18}>heroicons-outline:check</FuseSvgIcon>}
 								>
-									{creating || updating ? 'Saving…' : isNew ? 'Create user' : 'Save changes'}
+									{creating || updating || sendingCode || verifyingCode
+										? sendingCode
+											? 'Sending code…'
+											: 'Saving…'
+										: isNew
+											? 'Create user'
+											: awaitingPhoneCode
+												? 'Confirm and save'
+												: phoneChanged
+													? 'Send code'
+													: 'Save changes'}
 								</Button>
 							</Box>
 						</form>

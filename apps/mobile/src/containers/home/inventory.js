@@ -12,7 +12,7 @@ import useTheme from '../../hooks/useTheme';
 import { products as productsApi, normalizeList } from '../../services/api';
 import { formatCurrency, formatQuantity } from '../../utils/format';
 import { useSelector } from 'react-redux';
-import { canAccessScreen } from '../../utils/permissions';
+import { canAccessScreen, hasPermission } from '../../utils/permissions';
 import TourAnchor from '../../features/tour/TourAnchor';
 
 const TAB_BAR_HEIGHT = 60;
@@ -112,6 +112,9 @@ const Inventory = ({ navigation, route }) => {
     const user = useSelector(({ user }) => user);
     const subscriptionFeatures = useSelector(({ appSettings }) => appSettings?.subscriptionFeatures || []);
     const canCreateProduct = canAccessScreen(user, 'ProductForm', subscriptionFeatures);
+    const canEditProduct = canCreateProduct;
+    const canViewTransactions = canAccessScreen(user, 'ProductTransactions', subscriptionFeatures);
+    const canChangePrice = hasPermission(user, 'products.change_price');
     const [products, setProducts] = useState([]);
     const [filteredProducts, setFilteredProducts] = useState([]);
     const [searchQuery, setSearchQuery] = useState('');
@@ -558,6 +561,7 @@ const Inventory = ({ navigation, route }) => {
                             <AppText label="Full product info" fontSize={11} color={colors.textTertiary} style={{ marginTop: 3, textAlign: 'center' }} />
                         </TouchableOpacity>
 
+                        {canViewTransactions ? (
                         <TouchableOpacity
                             activeOpacity={0.7}
                             onPress={() => closeMenuThen(() => navigation.navigate('ProductTransactions', { product: selectedItem }))}
@@ -568,7 +572,9 @@ const Inventory = ({ navigation, route }) => {
                             <AppText label="Transactions" variant={1} fontSize={14} color={colors.text} style={{ marginTop: 10 }} />
                             <AppText label="Sales & stock history" fontSize={11} color={colors.textTertiary} style={{ marginTop: 3, textAlign: 'center' }} />
                         </TouchableOpacity>
+                        ) : null}
 
+                        {canEditProduct ? (
                         <TouchableOpacity
                             activeOpacity={0.7}
                             onPress={() => closeMenuThen(() => navigation.navigate('ProductForm', { product: selectedItem }))}
@@ -579,7 +585,9 @@ const Inventory = ({ navigation, route }) => {
                             <AppText label="Edit" variant={1} fontSize={14} color={colors.text} style={{ marginTop: 10 }} />
                             <AppText label="Update product" fontSize={11} color={colors.textTertiary} style={{ marginTop: 3, textAlign: 'center' }} />
                         </TouchableOpacity>
+                        ) : null}
 
+                        {canChangePrice ? (
                         <TouchableOpacity
                             activeOpacity={0.7}
                             onPress={openPriceChangeModal}
@@ -590,6 +598,7 @@ const Inventory = ({ navigation, route }) => {
                             <AppText label="Price" variant={1} fontSize={14} color={colors.text} style={{ marginTop: 10 }} />
                             <AppText label="Retail & wholesale" fontSize={11} color={colors.textTertiary} style={{ marginTop: 3, textAlign: 'center' }} />
                         </TouchableOpacity>
+                        ) : null}
                     </View>
                 </View>
             </AppModal>

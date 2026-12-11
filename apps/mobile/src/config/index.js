@@ -8,7 +8,7 @@ const BASE_API = LOCAL_DEV_API;
 
 export default {
     test: "test",
-    VERSION_NUMBER: '1.0.2',
+    VERSION_NUMBER: '1.0.4',
     BASE_API,
     /** Marketing site (Vercel). Used by About App website / privacy / terms links. */
     MARKETING_SITE_URL: 'https://shopynn.app',

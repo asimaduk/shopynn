@@ -7,6 +7,7 @@ import Link from '@fuse/core/Link';
 import { Purchase } from '../TradingApi';
 import { formatCurrency } from 'src/app/(control-panel)/reports/reportMappers';
 import { PurchasePaymentStatusChip } from './purchasePaymentStatus';
+import { purchaseReceiptPath } from '@/utils/recordPaths';
 
 function PurchasesTable({ purchases }) {
 
@@ -26,7 +27,7 @@ function PurchasesTable({ purchases }) {
 				Cell: ({ row }) => (
 					<Typography
 						component={Link}
-						to={`/trading/purchases/${row.original.id}`}
+						to={purchaseReceiptPath(row.original.invoice_number, row.original.id)}
 						role="button"
 						className="underline"
 						sx={{

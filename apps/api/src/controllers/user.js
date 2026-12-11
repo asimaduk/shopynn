@@ -7,6 +7,7 @@ import { getUserPermissionsService } from "../models/userRole.js";
 import pool from "../config/db.js";
 import { canAssignRole, countSuperAdmins, isSuperAdminUser } from "../util/roleGrants.js";
 import { revokeUserTokens } from "../util/authToken.js";
+import { normalizeStorefrontPhone } from "../models/storefront.js";
 
 const ROLE_TOO_POWERFUL = "You can't give someone a role with more access than you have.";
 const OWNER_PROTECTED = "Only a Super Admin can change a Super Admin's account.";
@@ -165,6 +166,20 @@ export const updateUser = async (req, res, next) => {
                 body,
                 targetId === req.user.id ? OWNER_SELF_EDITABLE_USER_FIELDS : ADMIN_EDITABLE_USER_FIELDS
             );
+        }
+        if (Object.prototype.hasOwnProperty.call(payload, "phone")) {
+            const current = await pool.query(`SELECT phone FROM users WHERE id = $1`, [targetId]);
+            const next = normalizeStorefrontPhone(payload.phone);
+            const prev = normalizeStorefrontPhone(current.rows[0]?.phone);
+            if (next && next !== prev) {
+                return handleResponse(
+                    res,
+                    400,
+                    "Confirm the new phone number with the code sent to it before saving."
+                );
+            }
+            if (!next) payload.phone = null;
+            else delete payload.phone;
         }
         const updatedUser = await updateUserService({ ...payload, id: targetId });
         if (!updatedUser) return handleResponse(res, 404, "Not found.");

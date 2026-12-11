@@ -60,8 +60,9 @@ const SETTINGS_ITEMS = [
     { section: 'Trading', title: 'Pending MoMo', subtitle: 'Parked POS MoMo — check status & complete', screen: 'PendingMomoPayments', icon: 'smartphone', iconColor: '#d97706' },
     { section: 'Trading', title: 'Quick Vend', subtitle: 'Airtime, data, ECG and utility top-ups', screen: 'QuickVend', icon: 'zap', iconColor: '#0ea5e9' },
     { section: 'Trading', title: 'VAS float', subtitle: 'Float balance, commissions, top-ups', screen: 'VasWallet', icon: 'wallet', iconColor: '#0F766E' },
-    { section: 'Trading', title: 'VAS transactions', subtitle: 'Quick Vend history with filters', screen: 'VasTransactions', icon: 'receipt', iconColor: '#0284c7' },
+    { section: 'Trading', title: 'VAS transactions', subtitle: 'Quick Vend history with filters', screen: 'VasTransactions', icon: 'list', iconColor: '#0284c7' },
     { section: 'Trading', title: 'POS MoMo payments', subtitle: 'MoMo charges for counter sales', screen: 'PosSalePayments', icon: 'banknote', iconColor: '#7c3aed' },
+    { section: 'Trading', title: 'Till shifts', subtitle: 'Drawer sessions and Z-reports', screen: 'TillShifts', icon: 'calculator', iconColor: '#0f766e' },
     { section: 'Trading', title: 'Online Orders', subtitle: 'Process incoming customer orders', screen: 'Orders', icon: 'shopping-basket', iconColor: '#8b5cf6' },
     { section: 'Trading', title: 'Order Payments', subtitle: 'Admin view for order payment records', screen: 'OrderPayments', icon: 'banknote', iconColor: '#16a34a' },
     { section: 'Trading', title: 'Order Settlements', subtitle: 'Digital order revenue and payout balance', screen: 'OrderSettlements', icon: 'landmark', iconColor: '#2563eb' },
@@ -192,6 +193,7 @@ const Settings = ({ navigation, route }) => {
     const canVasWallet = canAccessScreen(user, 'VasWallet', subscriptionFeatures);
     const canVasTransactions = canAccessScreen(user, 'VasTransactions', subscriptionFeatures);
     const canPosSalePayments = canAccessScreen(user, 'PosSalePayments', subscriptionFeatures);
+    const canTillShifts = canAccessScreen(user, 'TillShifts', subscriptionFeatures);
     const warehousesAccess = getScreenPlanAccess(user, 'Warehouses', subscriptionFeatures, subscriptionPlan);
     const transfersAccess = getScreenPlanAccess(user, 'ProductTransfers', subscriptionFeatures, subscriptionPlan);
     const ordersAccess = getScreenPlanAccess(user, 'Orders', subscriptionFeatures, subscriptionPlan);
@@ -248,6 +250,7 @@ const Settings = ({ navigation, route }) => {
         canVasWallet ||
         canVasTransactions ||
         canPosSalePayments ||
+        canTillShifts ||
         canOrders ||
         canOrderPayments ||
         canOrderSettlements;
@@ -772,7 +775,7 @@ const Settings = ({ navigation, route }) => {
                                             style={styles.menuItem}
                                         >
                                             <View style={[styles.menuIcon, { backgroundColor: colors.surfaceSecondary }]}>
-                                                <Lucide name="receipt" color="#0284c7" size={20} />
+                                                <Lucide name="list" color="#0284c7" size={20} />
                                             </View>
                                             <View style={styles.menuContent}>
                                                 <AppText label={'VAS transactions'} variant={2} color={colors.text} fontSize={15} />
@@ -804,6 +807,32 @@ const Settings = ({ navigation, route }) => {
                                                 <AppText label={'POS MoMo payments'} variant={2} color={colors.text} fontSize={15} />
                                                 <AppText
                                                     label={'MoMo charges for counter sales'}
+                                                    variant={2}
+                                                    color={colors.textTertiary}
+                                                    fontSize={12}
+                                                    style={{ marginTop: 2 }}
+                                                />
+                                            </View>
+                                            <Lucide name="chevron-right" color={colors.border} size={18} />
+                                        </TouchableOpacity>
+                                    ),
+                                },
+                                {
+                                    key: 'till-shifts',
+                                    show: canTillShifts,
+                                    node: (
+                                        <TouchableOpacity
+                                            activeOpacity={0.6}
+                                            onPress={() => navigation.navigate('TillShifts')}
+                                            style={styles.menuItem}
+                                        >
+                                            <View style={[styles.menuIcon, { backgroundColor: colors.surfaceSecondary }]}>
+                                                <Lucide name="calculator" color="#0f766e" size={20} />
+                                            </View>
+                                            <View style={styles.menuContent}>
+                                                <AppText label={'Till shifts'} variant={2} color={colors.text} fontSize={15} />
+                                                <AppText
+                                                    label={'Drawer sessions and Z-reports'}
                                                     variant={2}
                                                     color={colors.textTertiary}
                                                     fontSize={12}

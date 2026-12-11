@@ -9,7 +9,7 @@ import {
 
 export const listPosShifts = async (req, res, next) => {
     try {
-        const rows = await listPosShiftsService(req.user.tenant_id, req.query);
+        const rows = await listPosShiftsService(req.user, req.query);
         handleResponse(res, 200, "POS shifts.", rows);
     } catch (error) {
         next(error);
@@ -18,7 +18,11 @@ export const listPosShifts = async (req, res, next) => {
 
 export const getCurrentPosShift = async (req, res, next) => {
     try {
-        const shift = await getCurrentPosShiftService(req.user.tenant_id, req.query);
+        const query = { ...req.query };
+        const canViewAll =
+            Array.isArray(req.user?.permissions) && req.user.permissions.includes("sales.view_all");
+        if (!canViewAll && req.user?.warehouse_id) query.warehouse_id = req.user.warehouse_id;
+        const shift = await getCurrentPosShiftService(req.user.tenant_id, query);
         handleResponse(res, 200, "Current POS shift.", shift);
     } catch (error) {
         next(error);
@@ -45,7 +49,7 @@ export const closePosShift = async (req, res, next) => {
 
 export const getPosShiftZReport = async (req, res, next) => {
     try {
-        const report = await getPosShiftZReportService(req.user.tenant_id, req.params.id);
+        const report = await getPosShiftZReportService(req.user, req.params.id);
         handleResponse(res, 200, "Z-report.", report);
     } catch (error) {
         next(error);

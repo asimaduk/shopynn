@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { View, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator, ScrollView, Text, Dimensions, StatusBar, Image, Keyboard } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { useDispatch } from 'react-redux';
@@ -29,6 +30,18 @@ import {
     SUBSCRIPTION_RENEWAL_CODES as SUBSCRIPTION_ERROR_CODES,
 } from '../../utils/subscriptionAccess';
 import AppAlert from '../../utils/appAlert';
+
+const SIGN_IN_ROLE_KEY = 'shopynn.signIn.role';
+const SIGN_IN_EMAIL_KEY = 'shopynn.signIn.email';
+const SIGN_IN_PHONE_KEY = 'shopynn.signIn.phone';
+
+/** Remember Shop team vs Customer on this device until Switch role picks the other. */
+async function persistSignInChoice(mode, { email: savedEmail, phone: savedPhone } = {}) {
+    const writes = [AsyncStorage.setItem(SIGN_IN_ROLE_KEY, mode)];
+    if (savedEmail) writes.push(AsyncStorage.setItem(SIGN_IN_EMAIL_KEY, savedEmail));
+    if (savedPhone) writes.push(AsyncStorage.setItem(SIGN_IN_PHONE_KEY, savedPhone));
+    await Promise.all(writes);
+}
 
 /** Strip invisible paste junk iOS sometimes inserts into email fields. */
 const normalizeEmail = (value) =>
@@ -75,7 +88,7 @@ const Login = ({ navigation, route }) => {
     const [loading, setLoading] = useState(false);
     const [loginError, setLoginError] = useState('');
     const [showPassword, setShowPassword] = useState(false);
-    const [step, setStep] = useState('role'); // 'role' | 'form'
+    const [step, setStep] = useState('restoring'); // 'restoring' | 'role' | 'form'
     const [authMode, setAuthMode] = useState('email'); // 'email' | 'phone'
     const [phone, setPhone] = useState('');
     const [phoneOtp, setPhoneOtp] = useState('');
@@ -105,27 +118,53 @@ const Login = ({ navigation, route }) => {
     }, []);
 
     useEffect(() => {
-        const prefillEmail = route?.params?.prefillEmail;
-        const mode = route?.params?.authMode;
-        const prefillPhone = route?.params?.prefillPhone;
-        let nextMode = null;
-        if (typeof prefillEmail === 'string' && prefillEmail.trim()) {
-            setEmail(prefillEmail.trim().toLowerCase());
-            nextMode = 'email';
-        }
-        if (mode === 'phone' || mode === 'email') {
-            nextMode = mode;
-        }
-        if (typeof prefillPhone === 'string' && prefillPhone.trim()) {
-            let n = prefillPhone.replace(/\D/g, '');
-            if (n.startsWith('233') && n.length >= 12) n = `0${n.slice(3)}`;
-            setPhone(n.slice(0, 10));
-            nextMode = 'phone';
-        }
-        if (nextMode) {
-            setAuthMode(nextMode);
-            setStep('form');
-        }
+        let mounted = true;
+        (async () => {
+            const prefillEmail = route?.params?.prefillEmail;
+            const mode = route?.params?.authMode;
+            const prefillPhone = route?.params?.prefillPhone;
+            let nextMode = null;
+            if (typeof prefillEmail === 'string' && prefillEmail.trim()) {
+                const normalized = prefillEmail.trim().toLowerCase();
+                if (mounted) setEmail(normalized);
+                nextMode = 'email';
+            }
+            if (mode === 'phone' || mode === 'email') {
+                nextMode = mode;
+            }
+            if (typeof prefillPhone === 'string' && prefillPhone.trim()) {
+                let n = prefillPhone.replace(/\D/g, '');
+                if (n.startsWith('233') && n.length >= 12) n = `0${n.slice(3)}`;
+                n = n.slice(0, 10);
+                if (mounted) setPhone(n);
+                nextMode = 'phone';
+            }
+            if (!nextMode) {
+                try {
+                    const [savedRole, savedEmail, savedPhone] = await Promise.all([
+                        AsyncStorage.getItem(SIGN_IN_ROLE_KEY),
+                        AsyncStorage.getItem(SIGN_IN_EMAIL_KEY),
+                        AsyncStorage.getItem(SIGN_IN_PHONE_KEY),
+                    ]);
+                    if (!mounted) return;
+                    if (savedEmail) setEmail(savedEmail);
+                    if (savedPhone) setPhone(savedPhone);
+                    if (savedRole === 'email' || savedRole === 'phone') nextMode = savedRole;
+                } catch (_) {
+                    nextMode = null;
+                }
+            }
+            if (!mounted) return;
+            if (nextMode) {
+                setAuthMode(nextMode);
+                setStep('form');
+            } else {
+                setStep('role');
+            }
+        })();
+        return () => {
+            mounted = false;
+        };
     }, [route?.params?.prefillEmail, route?.params?.authMode, route?.params?.prefillPhone]);
 
     const clearPhoneOtp = () => {
@@ -140,6 +179,7 @@ const Login = ({ navigation, route }) => {
         setStep('form');
         setLoginError('');
         clearPhoneOtp();
+        persistSignInChoice(mode).catch(() => {});
     };
 
     const backToRoles = () => {
@@ -213,10 +253,17 @@ const Login = ({ navigation, route }) => {
             AppAlert.alert('Login failed', 'Invalid response from server.');
             return;
         }
-        await finishLoginWithToken(token, { email: e, password: p });
+        await finishLoginWithToken(token, { email: e, password: p, signInRole: 'email' });
     };
 
-    const finishLoginWithToken = async (token, { email: e = '', password: p = '', skipBio = false } = {}) => {
+    const finishLoginWithToken = async (token, { email: e = '', password: p = '', skipBio = false, signInRole, phone: signedInPhone } = {}) => {
+        if (signInRole === 'email' || signInRole === 'phone') {
+            const savedEmail = signInRole === 'email' ? normalizeEmail(e) : '';
+            persistSignInChoice(signInRole, {
+                email: savedEmail || undefined,
+                phone: signInRole === 'phone' ? String(signedInPhone || '').replace(/\D/g, '').slice(0, 10) : undefined,
+            }).catch(() => {});
+        }
         await setTokens(token);
         let profile = { email: e, role: '' };
         try {
@@ -376,7 +423,7 @@ const Login = ({ navigation, route }) => {
         if (!signupToken) return;
         navigation.setParams({ signupToken: undefined });
         setLoading(true);
-        finishLoginWithToken(signupToken, { skipBio: true })
+        finishLoginWithToken(signupToken, { skipBio: true, signInRole: 'phone', phone: route?.params?.prefillPhone || phone })
             .catch(() => {})
             .finally(() => setLoading(false));
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -508,7 +555,7 @@ const Login = ({ navigation, route }) => {
                 AppAlert.alert('Login failed', 'Invalid response from server.');
                 return;
             }
-            await finishLoginWithToken(token, { skipBio: true });
+            await finishLoginWithToken(token, { skipBio: true, signInRole: 'phone', phone });
         } catch (err) {
             const msg = err?.response?.data?.message || err?.message || 'Invalid code.';
             setLoginError(msg);
@@ -597,7 +644,7 @@ const Login = ({ navigation, route }) => {
 
                     {/* Form area — no card, full width */}
                     <View style={[styles.formSection, { backgroundColor: colors.background }]}>
-                        {step === 'role' ? (
+                        {step === 'restoring' ? null : step === 'role' ? (
                             <>
                                 <AppText
                                     label="How are you signing in?"

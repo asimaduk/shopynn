@@ -5,8 +5,8 @@ import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
 import Box from '@mui/material/Box';
 import { motion } from 'motion/react';
-import { SyntheticEvent, useMemo, useState } from 'react';
-import { useParams } from 'next/navigation';
+import { SyntheticEvent, useEffect, useMemo, useState } from 'react';
+import { useParams, usePathname, useRouter } from 'next/navigation';
 import Link from '@fuse/core/Link';
 import useThemeMediaQuery from '@fuse/hooks/useThemeMediaQuery';
 import FuseLoading from '@fuse/core/FuseLoading';
@@ -19,6 +19,7 @@ import ProductsTab from './tabs/products/ProductsTab';
 import { useGetPurchaseQuery } from '../../TradingApi';
 import { formatGhsCurrency } from '@/app/(control-panel)/dashboards/analytics/daily-sales/formatGhsCurrency';
 import { getPurchasePaymentMeta } from '../purchasePaymentStatus';
+import { purchaseReceiptPath } from '@/utils/recordPaths';
 
 /**
  * The purchase.
@@ -26,6 +27,8 @@ import { getPurchasePaymentMeta } from '../purchasePaymentStatus';
 function Purchase() {
 	const routeParams = useParams<{ purchaseId: string }>();
 	const { purchaseId } = routeParams;
+	const pathname = usePathname();
+	const router = useRouter();
 
 	const {
 		data: purchase,
@@ -49,6 +52,14 @@ function Purchase() {
 	const fullyReturned =
 		purchaseProducts.length > 0 &&
 		purchaseProducts.every((p) => Number(p.returned_qty || 0) >= Number(p.quantity || 0));
+
+	useEffect(() => {
+		if (!purchase?.invoice_number) return;
+		const canonical = purchaseReceiptPath(purchase.invoice_number, purchase.id);
+		if (decodeURIComponent(pathname) !== decodeURIComponent(canonical)) {
+			router.replace(canonical);
+		}
+	}, [purchase?.id, purchase?.invoice_number, pathname, router]);
 
 	/**
 	 * Tab Change

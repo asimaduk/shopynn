@@ -325,6 +325,26 @@ export const getPurchasesBySupplierIdService = async (user, supplier_id, request
     return result.rows;
 };
 
+const PURCHASE_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Accepts a purchase id or the invoice number shown in the receipt URL. */
+export const resolvePurchaseId = async (tenantId, key) => {
+    let raw = String(key || '').trim();
+    try {
+        raw = decodeURIComponent(raw);
+    } catch {
+        // keep the raw segment when it is not encoded
+    }
+    if (PURCHASE_UUID_RE.test(raw)) return raw;
+    if (!raw || raw.includes('/')) return null;
+    const { rows } = await pool.query(
+        `SELECT id FROM purchases WHERE tenant_id = $1 AND invoice_number = $2 LIMIT 2`,
+        [tenantId, raw]
+    );
+    if (rows.length !== 1) return null;
+    return rows[0].id;
+};
+
 export const getPurchaseByIdService = async (id) => {
     const result = await pool.query(
         `SELECT purchases.id, purchases.number_of_items, purchases.total_amount, purchases.discount_amount,
@@ -412,11 +432,12 @@ function normalizePurchasePayment(payload, netTotal) {
     };
 }
 
-export const createPurchaseService = async (payload) => {
-    const client = await pool.connect();
+export const createPurchaseService = async (payload, externalClient = null) => {
+    const client = externalClient || (await pool.connect());
+    const manageTx = !externalClient;
 
-    try {        
-        await client.query('BEGIN');
+    try {
+        if (manageTx) await client.query('BEGIN');
         const { discount_amount, tenant_id, invoice_number, current_status, warehouse_id, supplier_id, products, notes, creator_id } = payload;
         
         if(!products || !products.length) {
@@ -503,13 +524,13 @@ export const createPurchaseService = async (payload) => {
             });
         }
 
-        await client.query('COMMIT');
+        if (manageTx) await client.query('COMMIT');
         return { status: 201, id: result.rows[0].id };
     } catch (error) {
-        await client.query('ROLLBACK');
+        if (manageTx) await client.query('ROLLBACK');
         throw error;
     } finally {
-        client.release();
+        if (manageTx) client.release();
     }
 }
 

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, ScrollView, TouchableOpacity, Switch, Linking, TextInput, StyleSheet } from 'react-native';
+import { View, ScrollView, TouchableOpacity, Switch, TextInput, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
 import ScreenHeader from '../../components/screen_header';
@@ -14,6 +14,7 @@ import AppModal from '../../components/app_modal';
 import { hasPermission } from '../../utils/permissions';
 import { formatPhone } from '../../utils/format';
 import AppAlert from '../../utils/appAlert';
+import { dialPhone } from '../../utils/dialPhone';
 
 const UserDetails = ({ navigation, route }) => {
     const { colors } = useTheme();
@@ -98,23 +99,8 @@ const UserDetails = ({ navigation, route }) => {
 
     const backPress = () => navigation.goBack();
 
-    const handleCall = async () => {
-        const phone = String(user.phone || '').trim();
-        if (!phone) {
-            return;
-        }
-        const url = `tel:${phone}`;
-        try {
-            const supported = await Linking.canOpenURL(url);
-            if (supported) {
-                await Linking.openURL(url);
-            } else {
-                AppAlert.alert('Call', 'This device cannot make phone calls.');
-            }
-        } catch (err) {
-            const msg = err?.message || 'Failed to start the call.';
-            AppAlert.alert('Error', msg);
-        }
+    const handleCall = () => {
+        void dialPhone(user.phone);
     };
 
     const isOwnerRoleName = (name) => String(name || '').trim().toLowerCase() === 'super admin';

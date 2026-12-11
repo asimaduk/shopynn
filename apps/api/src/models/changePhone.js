@@ -15,10 +15,10 @@ const OTP_TTL_MS = 10 * 60 * 1000;
 const RESEND_COOLDOWN_MS = 60 * 1000;
 const MAX_ATTEMPTS = 5;
 
-const hashOtp = (phone, code) =>
+const hashOtp = (userId, phone, code) =>
     crypto
         .createHash("sha256")
-        .update(`${process.env.OTP_SECRET || "ims-email-otp"}:${PURPOSE}:${phone}:${code}`)
+        .update(`${process.env.OTP_SECRET || "ims-email-otp"}:${PURPOSE}:${userId}:${phone}:${code}`)
         .digest("hex");
 
 
@@ -49,7 +49,7 @@ export async function sendChangePhoneOtpService({ userId, phone }) {
 
     const current = normalizeStorefrontPhone(user.phone);
     if (current && current === normalized) {
-        throw new Error("That is already your phone number.");
+        throw new Error("That number is already on this account.");
     }
 
     const existing = await pool.query(
@@ -81,9 +81,9 @@ export async function sendChangePhoneOtpService({ userId, phone }) {
     const expiresAt = new Date(Date.now() + OTP_TTL_MS);
     await pool.query(
         `INSERT INTO email_verification_codes (
-            id, email, purpose, code_hash, attempts, expires_at, created_at
-        ) VALUES ($1, $2, $3, $4, 0, $5, now())`,
-        [id, normalized, PURPOSE, hashOtp(normalized, code), expiresAt]
+            id, email, purpose, code_hash, verification_token, attempts, expires_at, created_at
+        ) VALUES ($1, $2, $3, $4, $5, 0, $6, now())`,
+        [id, normalized, PURPOSE, hashOtp(user.id, normalized, code), user.id, expiresAt]
     );
 
     const sms = await sendSmsService({
@@ -115,7 +115,7 @@ export async function verifyChangePhoneOtpService({ userId, phone, otp }) {
 
     const current = normalizeStorefrontPhone(user.phone);
     if (current && current === normalized) {
-        throw new Error("That is already your phone number.");
+        throw new Error("That number is already on this account.");
     }
 
     const existing = await pool.query(
@@ -129,10 +129,10 @@ export async function verifyChangePhoneOtpService({ userId, phone, otp }) {
     const rowRes = await pool.query(
         `SELECT id, code_hash, attempts, expires_at
          FROM email_verification_codes
-         WHERE lower(email) = $1 AND purpose = $2 AND verified_at IS NULL
+         WHERE lower(email) = $1 AND purpose = $2 AND verification_token = $3 AND verified_at IS NULL
          ORDER BY created_at DESC
          LIMIT 1`,
-        [normalized, PURPOSE]
+        [normalized, PURPOSE, user.id]
     );
     if (!rowRes.rowCount) {
         throw new Error("No active verification code. Request a new code.");
@@ -146,7 +146,7 @@ export async function verifyChangePhoneOtpService({ userId, phone, otp }) {
         throw new Error("Too many attempts. Request a new code.");
     }
 
-    const match = hashOtp(normalized, code) === row.code_hash;
+    const match = hashOtp(user.id, normalized, code) === row.code_hash;
     await pool.query(`UPDATE email_verification_codes SET attempts = attempts + 1 WHERE id = $1`, [row.id]);
     if (!match) {
         throw new Error("Incorrect code. Check your SMS and try again.");

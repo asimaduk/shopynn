@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { StyleSheet, TouchableOpacity, ScrollView, View, ActivityIndicator, Linking, Image, TextInput } from 'react-native';
+import { StyleSheet, TouchableOpacity, ScrollView, View, ActivityIndicator, Image, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
 import { Lucide } from '@react-native-vector-icons/lucide';
@@ -23,6 +23,7 @@ import {
     validateMomoNumberForProvider,
 } from '../../utils/momoNetworks';
 import { hasPermission } from '../../utils/permissions';
+import { dialPhone } from '../../utils/dialPhone';
 import {
     SECURE_PENDING_SALES_KEY as PENDING_SALES_KEY,
     readSecureList,
@@ -618,20 +619,10 @@ const SaleDetails = ({ navigation, route }) => {
         });
     };
 
-    const handleCallCustomer = async () => {
+    const handleCallCustomer = () => {
         const phone = String(item.customer_phone || '').trim();
         if (!phone) return;
-        const url = `tel:${phone}`;
-        try {
-            const supported = await Linking.canOpenURL(url);
-            if (supported) {
-                await Linking.openURL(url);
-            } else {
-                showNotice('Calls not available', 'This device cannot make phone calls.', 'phone-off');
-            }
-        } catch (err) {
-            showNotice('Call failed', err?.message || 'Failed to start the call.', 'phone-off');
-        }
+        void dialPhone(phone);
     };
 
     const dialogs = (

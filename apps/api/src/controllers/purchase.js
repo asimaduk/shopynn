@@ -7,6 +7,7 @@ import {
     getPurchasesSummaryService,
     getSuppliersSummaryService,
     getPurchaseByIdService,
+    resolvePurchaseId,
     updatePurchasePaymentService,
     getOutstandingApService,
 } from "../models/purchase.js";
@@ -32,8 +33,10 @@ export const createPurchase = async (req, res, next) => {
 
 export const getPurchaseById = async (req, res, next) => {
     try {
-        await assertOwnRecord(req, "purchases", req.params.id);
-        const purchase = await getPurchaseByIdService(req.params.id);
+        const purchaseId = await resolvePurchaseId(req.user.tenant_id, req.params.id);
+        if (!purchaseId) return handleResponse(res, 404, "Not found.");
+        await assertOwnRecord(req, "purchases", purchaseId);
+        const purchase = await getPurchaseByIdService(purchaseId);
         if(!purchase) return handleResponse(res, 404, "Not found.")
         handleResponse(res, 200, "Purchase found.", purchase);
     } catch (error) {

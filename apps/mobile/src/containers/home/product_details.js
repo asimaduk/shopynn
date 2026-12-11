@@ -12,7 +12,7 @@ import useTheme from '../../hooks/useTheme';
 import { products as productsApi, warehouses as warehousesApi, inventories as inventoriesApi } from '../../services/api';
 import { normalizeProduct } from '../../utils/normalizeProduct';
 import { formatQuantity } from '../../utils/format';
-import { getScreenPlanAccess, canManageCustomerSignupCodes, hasPermission } from '../../utils/permissions';
+import { getScreenPlanAccess, canAccessScreen, canManageCustomerSignupCodes, hasPermission } from '../../utils/permissions';
 import { buildWhatsAppUrl } from '../../utils/invoice';
 import { storefrontProductUrl, storefrontShareMessage } from '../../utils/storefrontLinks';
 import AppAlert from '../../utils/appAlert';
@@ -39,7 +39,11 @@ const ProductDetails = ({ navigation, route }) => {
     const currentUser = user?.data || user;
     const subscriptionFeatures = useSelector(({ appSettings }) => appSettings?.subscriptionFeatures || []);
     const adjustAccess = getScreenPlanAccess(user, 'NewAdjustments', subscriptionFeatures);
-    const canShareOrderLink = canManageCustomerSignupCodes(currentUser, subscriptionFeatures);
+    const canShareOrderLink =
+        canManageCustomerSignupCodes(currentUser, subscriptionFeatures) &&
+        hasPermission(user, 'warehouses.view');
+    const canEditProduct = canAccessScreen(user, 'ProductForm', subscriptionFeatures);
+    const canViewTransactions = canAccessScreen(user, 'ProductTransactions', subscriptionFeatures);
     const canEditReorder = hasPermission(user, ['products.update']);
     const canToggleStatus = hasPermission(user, ['products.toggle_status', 'products.update', 'products.delete']);
     const { product: paramProduct, productId } = route.params || {};
@@ -306,20 +310,24 @@ const ProductDetails = ({ navigation, route }) => {
                     )}
                 </TouchableOpacity>
             ) : null}
-            <TouchableOpacity
-                activeOpacity={0.7}
-                onPress={() => navigation.navigate('ProductTransactions', { product })}
-                style={styles.headerBtn}
-            >
-                <Lucide name="list-ordered" color={config.THEME_COLOR} size={22} />
-            </TouchableOpacity>
-            <TouchableOpacity
-                activeOpacity={0.7}
-                onPress={() => navigation.navigate('ProductForm', { product })}
-                style={styles.headerBtn}
-            >
-                <Lucide name="pencil" color={config.THEME_COLOR} size={22} />
-            </TouchableOpacity>
+            {canViewTransactions ? (
+                <TouchableOpacity
+                    activeOpacity={0.7}
+                    onPress={() => navigation.navigate('ProductTransactions', { product })}
+                    style={styles.headerBtn}
+                >
+                    <Lucide name="list-ordered" color={config.THEME_COLOR} size={22} />
+                </TouchableOpacity>
+            ) : null}
+            {canEditProduct ? (
+                <TouchableOpacity
+                    activeOpacity={0.7}
+                    onPress={() => navigation.navigate('ProductForm', { product })}
+                    style={styles.headerBtn}
+                >
+                    <Lucide name="pencil" color={config.THEME_COLOR} size={22} />
+                </TouchableOpacity>
+            ) : null}
         </View>
     );
 
