@@ -64,6 +64,7 @@ export const ROUTE_GUARD_ALLOWLIST = {
     "POST /users/me/change-phone/verify": SELF("Own phone change, OTP-verified."),
     "POST /users/:id/change-phone/send-otp": SELF("Staff phone change. Self, or users.update in the controller. The code goes to the new number."),
     "POST /users/:id/change-phone/verify": SELF("Staff phone change. Self, or users.update in the controller. The code goes to the new number."),
+    "POST /users/me/delete": SELF("The signed-in person deletes their own account and personal details."),
     "POST /users/reset-password": SELF("Own password; requires the current password."),
     "POST /users/change-password": SELF("Own temporary password change."),
     "PUT /users/:id": SELF("Self edits limited to name/phone; editing others checks users.update in the controller."),

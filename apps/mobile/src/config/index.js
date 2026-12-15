@@ -3,8 +3,8 @@ const RAILWAY_API = 'https://api.shopynn.app/api';
 // Emulator/simulator local API (adb reverse / iOS localhost → host).
 // Physical device: use machine LAN IP, e.g. http://192.168.x.x:4001/api
 const LOCAL_DEV_API = 'http://127.0.0.1:4001/api';
-// Point mobile at Railway (use LOCAL_DEV_API for local API work).
-const BASE_API = LOCAL_DEV_API;
+// Release and store builds use production. Switch to LOCAL_DEV_API for local API work.
+const BASE_API = RAILWAY_API;
 
 export default {
     test: "test",

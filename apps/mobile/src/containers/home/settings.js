@@ -131,6 +131,8 @@ const Settings = ({ navigation, route }) => {
     const [appLockEnabled, setAppLockEnabledState] = useState(false);
     const [showSignOutConfirm, setShowSignOutConfirm] = useState(false);
     const [signingOut, setSigningOut] = useState(false);
+    const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+    const [deletingAccount, setDeletingAccount] = useState(false);
     const [pendingSalesCount, setPendingSalesCount] = useState(0);
     const [showGoLive, setShowGoLive] = useState(
         () => Boolean(user?.company) && !Boolean(user?.company?.has_first_sale),
@@ -361,6 +363,25 @@ const Settings = ({ navigation, route }) => {
 
     const handleSignOut = () => {
         setShowSignOutConfirm(true);
+    };
+
+    const confirmDeleteAccount = async () => {
+        if (deletingAccount) return;
+        setDeletingAccount(true);
+        try {
+            await usersApi.deleteMyAccount();
+            await disableBiometricLogin().catch(() => {});
+            await clearTokens();
+            await clearSensitiveOfflineData();
+            dispatch({ type: SET_USER, payload: {} });
+            dispatch({ type: SET_LOGGED_IN, payload: false });
+            setShowDeleteConfirm(false);
+        } catch (error) {
+            const message = error?.response?.data?.message || 'Could not delete your account. Try again.';
+            AppAlert.alert('Delete account', message);
+        } finally {
+            setDeletingAccount(false);
+        }
     };
 
     const confirmSignOut = async () => {
@@ -1685,6 +1706,26 @@ const Settings = ({ navigation, route }) => {
 
                 <TouchableOpacity
                     activeOpacity={0.6}
+                    onPress={() => setShowDeleteConfirm(true)}
+                    disabled={deletingAccount}
+                    style={styles.signOutButton}>
+                    <View
+                        style={[
+                            styles.signOutIcon,
+                            { backgroundColor: colors.errorLight || 'rgba(220, 38, 38, 0.12)' },
+                        ]}>
+                        <Lucide name="user-x" color={colors.error || '#dc2626'} size={14} />
+                    </View>
+                    <AppText
+                        label="Delete account"
+                        color={colors.error || '#dc2626'}
+                        fontSize={13}
+                        style={{ marginLeft: 8 }}
+                    />
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                    activeOpacity={0.6}
                     onPress={handleSignOut}
                     style={styles.signOutButton}>
                     <View
@@ -1723,6 +1764,21 @@ const Settings = ({ navigation, route }) => {
                 </View>
             </ScrollView>
             )}
+
+            <ConfirmDialog
+                visible={showDeleteConfirm}
+                icon="user-x"
+                title="Delete your account?"
+                message="This permanently deletes your Shopynn login and personal details. You will be signed out and cannot sign in again. Sales and other shop records stay with the business."
+                cancelLabel="Keep account"
+                confirmLabel="Delete account"
+                destructive
+                loading={deletingAccount}
+                onCancel={() => {
+                    if (!deletingAccount) setShowDeleteConfirm(false);
+                }}
+                onConfirm={confirmDeleteAccount}
+            />
 
             <ConfirmDialog
                 visible={showSignOutConfirm}

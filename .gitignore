@@ -47,3 +47,6 @@ apps/mobile/vendor/
 .vercel
 .railway
 ShopynnPrint-*.pkg
+
+# Local customer backups (do not commit)
+/cheq-back-up

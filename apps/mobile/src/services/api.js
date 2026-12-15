@@ -230,6 +230,8 @@ export const users = {
     create: (body) => axios.post('/users', body).then((res) => getData(res)),
     update: (id, body) => axios.put(`/users/${id}`, body).then((res) => getData(res)),
     delete: (id, body) => axios.put(`/users/${id}/delete`, body).then((res) => res.data),
+    deleteMyAccount: () =>
+        axios.post('/users/me/delete', {}, { skipErrorAlert: true }).then((res) => getData(res)),
     toggleActive: (body) => axios.put('/users/toggle-active', body).then((res) => getData(res)),
     verifyStoreReference: (reference_code) =>
         axios.post('/users/customer-signup/verify-reference', { reference_code }).then((res) => getData(res)),

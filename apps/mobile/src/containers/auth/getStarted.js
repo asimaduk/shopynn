@@ -23,31 +23,31 @@ const AUTO_SCROLL_MS = 4500;
 const SLIDES = [
     {
         id: '1',
-        imageUri: 'https://plus.unsplash.com/premium_vector-1682270037677-94032baab5f0?q=80&w=2394&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D',//'https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?w=800',
+        image: require('../../assets/images/onboarding/stock.jpg'),
         title: 'Track Stock in Real Time',
         subtitle: 'Know exactly what you have, where it is, and when to reorder. Keep your inventory accurate across all locations.',
     },
     {
         id: '2',
-        imageUri: 'https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?w=900&auto=format&fit=crop&q=60&ixlib=rb-4.1.0',
+        image: require('../../assets/images/onboarding/ordering.jpg'),
         title: 'Customer Ordering',
         subtitle: 'Let customers browse your catalog, add items to cart, and place orders from the app. You fulfill requests while they shop anytime.',
     },
     {
         id: '3',
-        imageUri: 'https://plus.unsplash.com/premium_vector-1723136576984-588e6a49648d?q=80&w=1480&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D',
+        image: require('../../assets/images/onboarding/sales.jpg'),
         title: 'Sales & Purchases',
         subtitle: 'Record sales and purchases in one place. Manage orders, invoices, and suppliers without the paperwork.',
     },
     {
         id: '4',
-        imageUri: 'https://images.unsplash.com/vector-1738924826735-c2e739a59ab0?w=900&auto=format&fit=crop&q=60&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8NHx8aW52ZW50b3J5JTIwbWFuYWdlbWVudCUyMGJhciUyMGNvZGUlMjBzY2FufGVufDB8fDB8fHww',//'https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?w=800',
+        image: require('../../assets/images/onboarding/barcode.jpg'),
         title: 'Barcode & Voice Scan',
         subtitle: 'Scan products to add or sell in seconds. Speed up checkout and stock counts with barcode support.',
     },
     {
         id: '5',
-        imageUri: 'https://plus.unsplash.com/premium_vector-1736875279065-da8db370322b?q=80&w=1480&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D',//'https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=800',
+        image: require('../../assets/images/onboarding/reports.jpg'),
         title: 'Reports & Insights',
         subtitle: 'View stock levels, sales trends, and profit at a glance. Make better decisions with clear reports.',
     },
@@ -232,7 +232,7 @@ function SlideItem({ slide, index, scrollX }) {
     return (
         <View style={styles.slide}>
             <Animated.View style={[styles.imageWrap, animatedImageStyle]}>
-                <Image source={{ uri: slide.imageUri }} style={styles.image} resizeMode="cover" />
+                <Image source={slide.image} style={styles.image} resizeMode="cover" />
                 <View style={styles.imageOverlay} />
             </Animated.View>
             <Animated.View style={[styles.textWrap, animatedTextStyle]}>

@@ -736,6 +736,103 @@ export const updateUserService = async (payload) => {
     return updatedRow;
 };
 
+/**
+ * The signed-in person deletes their own login. Personal details are removed and the
+ * session is revoked. Sales and other shop records stay with the business.
+ */
+export const deleteMyAccountService = async (userId) => {
+    const id = String(userId || "").trim();
+    if (!id) return null;
+
+    const client = await pool.connect();
+    try {
+        await client.query("BEGIN");
+        const current = await client.query(
+            `SELECT id, email, phone, deleted FROM users WHERE id = $1 FOR UPDATE`,
+            [id]
+        );
+        const row = current.rows[0];
+        if (!row) {
+            await client.query("ROLLBACK");
+            return null;
+        }
+        if (row.deleted) {
+            await client.query("ROLLBACK");
+            const err = new Error("This account is already deleted.");
+            err.status = 400;
+            throw err;
+        }
+
+        const oldEmail = String(row.email || "").trim().toLowerCase();
+        const oldPhone = String(row.phone || "").trim();
+        if (oldEmail || oldPhone) {
+            await client.query(
+                `UPDATE customers
+                 SET name = 'Deleted customer',
+                     email = NULL,
+                     phone = NULL,
+                     address = NULL,
+                     notes = NULL,
+                     updated_at = now()
+                 WHERE tenant_id = (SELECT tenant_id FROM users WHERE id = $1)
+                   AND (
+                     customer_profile_id IN (SELECT id FROM customer_profiles WHERE user_id = $1)
+                     OR ($2 <> '' AND lower(email) = $2)
+                     OR ($3 <> '' AND phone = $3)
+                   )`,
+                [id, oldEmail, oldPhone]
+            );
+        }
+
+        const tombstone = `deleted-${id}@deleted.shopynn.local`;
+        const deadPassword = await bcrypt.hash(uuidv4(), 10);
+        await client.query(
+            `UPDATE users
+             SET first_name = 'Deleted',
+                 last_name = 'Account',
+                 email = $2,
+                 phone = NULL,
+                 password = $3,
+                 temporary_password = NULL,
+                 password_expires_at = NULL,
+                 fcm_token = NULL,
+                 is_active = false,
+                 deleted = true,
+                 deleted_at = now(),
+                 deleted_by = $1,
+                 deleted_reason = 'Account deleted by the user',
+                 token_version = token_version + 1,
+                 updated_at = now()
+             WHERE id = $1`,
+            [id, tombstone, deadPassword]
+        );
+        await client.query(
+            `UPDATE user_preferences
+             SET preferences = preferences - 'profile',
+                 updated_at = now()
+             WHERE user_id = $1`,
+            [id]
+        );
+        await client.query(
+            `UPDATE user_sessions
+             SET revoked_at = now()
+             WHERE user_id = $1 AND revoked_at IS NULL`,
+            [id]
+        );
+        await client.query("COMMIT");
+        return { id };
+    } catch (error) {
+        try {
+            await client.query("ROLLBACK");
+        } catch {
+            /* already closed */
+        }
+        throw error;
+    } finally {
+        client.release();
+    }
+};
+
 export const deleteUserService = async (payload) => {
     const { id, deleted_by, deleted_reason } = payload;
     await assertNotCustomerPortalUser(id);

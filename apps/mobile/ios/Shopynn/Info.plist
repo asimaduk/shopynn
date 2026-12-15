@@ -74,16 +74,16 @@
 	</dict>
 	<key>NSCameraUsageDescription</key>
 	<string>Our app uses your camera to take photos and scan QR codes.</string>
-	<key>NSMicrophoneUsageDescription</key>
-	<string>Microphone access is used to search products by voice during sales.</string>
-	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Speech recognition is used to search products by name or code during sales.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Allow the app to setup your biometric login</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string></string>
+	<string>Shopynn uses your location while you take photos of products, receipts, and your profile, so those photos can include where they were taken.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Microphone access is used to search products by voice during sales.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>We use your photo library to allow you to upload images within the app.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Speech recognition is used to search products by name or code during sales.</string>
 	<key>RCTNewArchEnabled</key>
 	<true/>
 	<key>UIAppFonts</key>
@@ -98,6 +98,7 @@
 	<array>
 		<string>fetch</string>
 		<string>processing</string>
+		<string>remote-notification</string>
 	</array>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>

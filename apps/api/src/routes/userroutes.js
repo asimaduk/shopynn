@@ -1,5 +1,5 @@
 import express from "express";
-import { changePasswordWithTemporary, createUser, deleteUser, forgotPassword, getAllUsers, getMyPreferences, getUserById, getUserDetails, loginUser, resetPassword, sendPhoneLoginOtp, signOutEverywhere, toggleUserActive, updateMyFcmToken, updateMyPreferences, updateUser, verifyPhoneLoginOtp } from "../controllers/user.js";
+import { changePasswordWithTemporary, createUser, deleteMyAccount, deleteUser, forgotPassword, getAllUsers, getMyPreferences, getUserById, getUserDetails, loginUser, resetPassword, sendPhoneLoginOtp, signOutEverywhere, toggleUserActive, updateMyFcmToken, updateMyPreferences, updateUser, verifyPhoneLoginOtp } from "../controllers/user.js";
 import { signupCustomerAccount, sendCustomerSignupPhoneOtp, verifyCustomerSignupPhoneOtp, verifyStoreReferencePublic } from "../controllers/customerProfile.js";
 import {
     sendShopOwnerSignupEmailOtp,
@@ -42,6 +42,8 @@ router.get('/me/preferences', auth, requireActiveSubscription, getMyPreferences)
 router.put('/me/preferences', auth, requireActiveSubscription, updateMyPreferences);
 /** Device push token — no subscription gate so renewal alerts can still target the device. */
 router.put('/me/fcm-token', auth, updateMyFcmToken);
+/** Own account deletion. No subscription or staff permission, so a lapsed plan cannot trap the user. */
+router.post('/me/delete', auth, blockDemoSensitive, deleteMyAccount);
 router.post('/me/sign-out-everywhere', auth, signOutEverywhere);
 router.get('/me/sessions', auth, listMySessions);
 router.post('/me/sessions/revoke-others', auth, revokeMyOtherSessions);

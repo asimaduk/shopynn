@@ -1,4 +1,4 @@
-import { createUserService, deleteUserService, getAllUsersService, getUserByIdService, updateUserService, toggleUserActiveService, loginService, resetPasswordService, forgotPasswordService, getUserDetailsService, changePasswordWithTemporaryService } from "../models/user.js";
+import { createUserService, deleteMyAccountService, deleteUserService, getAllUsersService, getUserByIdService, updateUserService, toggleUserActiveService, loginService, resetPasswordService, forgotPasswordService, getUserDetailsService, changePasswordWithTemporaryService } from "../models/user.js";
 import { createAuditLogService } from "../models/auditLog.js";
 import { recordAudit } from "../util/audit.js";
 import { getPreferencesService, updatePreferencesService } from "../models/userPreferences.js";
@@ -209,6 +209,26 @@ export const updateUser = async (req, res, next) => {
         next(error);
     }
 }
+
+export const deleteMyAccount = async (req, res, next) => {
+    try {
+        const deleted = await deleteMyAccountService(req.user?.id);
+        if (!deleted) return handleResponse(res, 404, "Account not found.");
+        await createAuditLogService({
+            user_id: req.user.id,
+            tenant_id: req.user.tenant_id,
+            action: "ACCOUNT_SELF_DELETE",
+            entity_type: "user",
+            entity_id: deleted.id,
+            details: JSON.stringify({ source: "self" }),
+            ip_address: req.ip,
+        });
+        handleResponse(res, 200, "Your account has been deleted.");
+    } catch (error) {
+        if (error?.status === 400) return handleResponse(res, 400, error.message);
+        next(error);
+    }
+};
 
 export const deleteUser = async (req, res, next) => {
     try {
