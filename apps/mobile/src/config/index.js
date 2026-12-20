@@ -8,7 +8,7 @@ const BASE_API = RAILWAY_API;
 
 export default {
     test: "test",
-    VERSION_NUMBER: '1.0.5',
+    VERSION_NUMBER: '1.0.6',
     BASE_API,
     /** Marketing site (Vercel). Used by About App website / privacy / terms links. */
     MARKETING_SITE_URL: 'https://shopynn.app',
