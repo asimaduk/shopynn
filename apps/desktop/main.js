@@ -23,6 +23,28 @@ function openOutside(url) {
   }
 }
 
+function isMarketingSite(url) {
+  try {
+    const host = new URL(url).hostname;
+    return host === 'shopynn.app' || host === 'www.shopynn.app';
+  } catch {
+    return false;
+  }
+}
+
+// Demo sign-out sends the browser to the marketing site. In the till window that
+// must stay on the dashboard sign-in page instead of opening Chrome.
+function keepLogoutInApp(win, event, url) {
+  if (isAllowedInWindow(url)) return false;
+  event.preventDefault();
+  if (isMarketingSite(url)) {
+    win.loadURL(`${appOrigin}/sign-in`);
+    return true;
+  }
+  openOutside(url);
+  return true;
+}
+
 function createWindow() {
   const win = new BrowserWindow({
     width: 1280,
@@ -54,9 +76,11 @@ function createWindow() {
   });
 
   win.webContents.on('will-navigate', (event, url) => {
-    if (isAllowedInWindow(url)) return;
-    event.preventDefault();
-    openOutside(url);
+    keepLogoutInApp(win, event, url);
+  });
+
+  win.webContents.on('will-redirect', (event, url) => {
+    keepLogoutInApp(win, event, url);
   });
 
   if (process.env.SHOPYNN_DESKTOP_SMOKE === '1') {

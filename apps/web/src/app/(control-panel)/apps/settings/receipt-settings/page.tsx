@@ -163,6 +163,8 @@ export default function ReceiptSettingsPage() {
 	const [dirty, setDirty] = useState(false);
 	const [printManifest, setPrintManifest] = useState<PrintAgentManifest | null>(null);
 	const [macCmdCopied, setMacCmdCopied] = useState(false);
+	const [checkoutOs, setCheckoutOs] = useState<'windows' | 'mac' | 'other'>('other');
+	const [showOtherPrintPlatform, setShowOtherPrintPlatform] = useState(false);
 
 	useEffect(() => {
 		setCompanyName(initialCompany);
@@ -176,6 +178,16 @@ export default function ReceiptSettingsPage() {
 		return () => {
 			cancelled = true;
 		};
+	}, []);
+
+	useEffect(() => {
+		const ua = navigator.userAgent || '';
+		const hint = (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform || '';
+		const platform = `${hint} ${navigator.platform || ''} ${ua}`;
+		if (/Android|iPhone|iPad|iPod/i.test(ua)) setCheckoutOs('other');
+		else if (/Win/i.test(platform)) setCheckoutOs('windows');
+		else if (/Mac/i.test(platform)) setCheckoutOs('mac');
+		else setCheckoutOs('other');
 	}, []);
 
 	const macTerminalCommand =
@@ -540,14 +552,18 @@ export default function ReceiptSettingsPage() {
 						</Box>
 
 						<Typography variant="subtitle2" fontWeight={700} className="mb-2 mt-4">
-							Install on this checkout Mac
+							{checkoutOs === 'windows'
+								? 'Install on this Windows PC'
+								: checkoutOs === 'mac'
+									? 'Install on this checkout Mac'
+									: 'Install Shopynn Print'}
 							{printManifest?.version ? (
 								<Typography component="span" variant="caption" color="text.secondary" className="ml-2 font-normal">
 									v{printManifest.version}
 								</Typography>
 							) : null}
 						</Typography>
-						{printManifest?.platforms?.macos ? (
+						{(checkoutOs !== 'windows' || showOtherPrintPlatform) && printManifest?.platforms?.macos ? (
 							<Box
 								className="mb-3 rounded-lg p-3"
 								sx={{
@@ -594,43 +610,103 @@ export default function ReceiptSettingsPage() {
 								</Box>
 							</Box>
 						) : null}
-						<Box className="mb-6 flex flex-wrap gap-2">
-							{(
-								[
-									{ id: 'windows' as const, label: 'Windows (.exe)', icon: <WindowsMark /> },
-									{ id: 'macos' as const, label: 'macOS .pkg (advanced)', icon: <AppleMark /> }
-								] as const
-							).map((os) => {
-								const platform = printManifest?.platforms?.[os.id];
-								const sizeLabel = formatPrintAgentBytes(platform?.size);
-								return (
+						{checkoutOs === 'windows' ? (
+							<Box className="mb-3">
+								<Button
+									component={printManifest?.platforms?.windows ? 'a' : 'button'}
+									href={printManifest?.platforms?.windows?.url}
+									download={printManifest?.platforms?.windows?.filename}
+									target={printManifest?.platforms?.windows ? '_blank' : undefined}
+									rel={printManifest?.platforms?.windows ? 'noopener noreferrer' : undefined}
+									variant="contained"
+									disabled={!printManifest?.platforms?.windows}
+									startIcon={<WindowsMark />}
+								>
+									{printManifest?.platforms?.windows
+										? `Download for Windows${formatPrintAgentBytes(printManifest.platforms.windows.size) ? ` · ${formatPrintAgentBytes(printManifest.platforms.windows.size)}` : ''}`
+										: 'Windows installer unavailable'}
+								</Button>
+								<Typography variant="caption" color="text.secondary" className="mt-2 block">
+									Also available for{' '}
 									<Button
-										key={os.id}
-										component={platform ? 'a' : 'button'}
-										href={platform?.url}
-										download={platform ? platform.filename : undefined}
-										target={platform ? '_blank' : undefined}
-										rel={platform ? 'noopener noreferrer' : undefined}
-										variant="outlined"
-										disabled={!platform}
-										startIcon={os.icon}
+										type="button"
+										size="small"
+										onClick={() => setShowOtherPrintPlatform((open) => !open)}
+										sx={{ textTransform: 'none', minWidth: 0, p: 0, verticalAlign: 'baseline' }}
 									>
-										{platform
-											? `${os.label}${sizeLabel ? ` · ${sizeLabel}` : ''}`
-											: `${os.label} · unavailable`}
+										Mac
 									</Button>
-								);
-							})}
-						</Box>
+								</Typography>
+							</Box>
+						) : checkoutOs === 'mac' ? (
+							<Box className="mb-3">
+								{printManifest?.platforms?.macos ? (
+									<Typography variant="caption" color="text.secondary" className="mb-1 block">
+										<a
+											href={printManifest.platforms.macos.url}
+											target="_blank"
+											rel="noopener noreferrer"
+										>
+											macOS .pkg (advanced)
+										</a>
+									</Typography>
+								) : null}
+								<Typography variant="caption" color="text.secondary" className="block">
+									Also available for{' '}
+									{printManifest?.platforms?.windows ? (
+										<a href={printManifest.platforms.windows.url} target="_blank" rel="noopener noreferrer">
+											Windows
+										</a>
+									) : (
+										'Windows'
+									)}
+								</Typography>
+							</Box>
+						) : (
+							<Box className="mb-6 flex flex-wrap gap-2">
+								{(
+									[
+										{ id: 'windows' as const, label: 'Windows (.exe)', icon: <WindowsMark /> },
+										{ id: 'macos' as const, label: 'macOS .pkg (advanced)', icon: <AppleMark /> }
+									] as const
+								).map((os) => {
+									const platform = printManifest?.platforms?.[os.id];
+									const sizeLabel = formatPrintAgentBytes(platform?.size);
+									return (
+										<Button
+											key={os.id}
+											component={platform ? 'a' : 'button'}
+											href={platform?.url}
+											download={platform ? platform.filename : undefined}
+											target={platform ? '_blank' : undefined}
+											rel={platform ? 'noopener noreferrer' : undefined}
+											variant="outlined"
+											disabled={!platform}
+											startIcon={os.icon}
+										>
+											{platform
+												? `${os.label}${sizeLabel ? ` · ${sizeLabel}` : ''}`
+												: `${os.label} · unavailable`}
+										</Button>
+									);
+								})}
+							</Box>
+						)}
 						<Typography variant="caption" color="text.secondary" className="block">
-							Run install on the checkout PC (not your phone). Direct .pkg download may be blocked by macOS
-							Gatekeeper — use the Terminal command above instead. On Windows, if the USB printer is not
-							detected after install, install WinUSB with{' '}
-							<a href={printManifest?.zadig_url || PRINT_AGENT_ZADIG_URL} target="_blank" rel="noopener noreferrer">
-								Zadig
-							</a>
-							.
-							{!printManifest?.platforms?.windows
+							Run install on the checkout PC (not your phone).
+							{checkoutOs !== 'windows'
+								? ' Direct .pkg download may be blocked by macOS Gatekeeper — use the Terminal command above instead.'
+								: null}{' '}
+							{checkoutOs !== 'mac' ? (
+								<>
+									On Windows, if the USB printer is not detected after install, install WinUSB with{' '}
+									<a href={printManifest?.zadig_url || PRINT_AGENT_ZADIG_URL} target="_blank" rel="noopener noreferrer">
+										Zadig
+									</a>
+									.
+								</>
+							) : null}
+							{checkoutOs === 'windows' && !printManifest?.platforms?.windows
 								? ' Windows installer will appear here once published.'
 								: null}
 						</Typography>

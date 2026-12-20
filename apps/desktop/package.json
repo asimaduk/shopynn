@@ -1,6 +1,6 @@
 {
   "name": "@shopynn/desktop",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Shopynn desktop window. Double-click the shortcut and the till opens.",
   "main": "main.js",
