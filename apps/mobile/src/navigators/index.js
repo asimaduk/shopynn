@@ -137,7 +137,12 @@ const ApplicationNavigator = () => {
        } 
     },[]);
 
+    // Plan changes (paid in-app or on the web) must unlock features without signing in again.
+    const isLoggedIn = Boolean(user?.isLoggedIn);
+
     useEffect(() => {
+        if (!isLoggedIn) return undefined;
+
         let lastConnected = null;
         let debounceTimer = null;
 
@@ -161,7 +166,8 @@ const ApplicationNavigator = () => {
         });
 
         // NetInfo can miss a reconnect, so also retry on foreground and on a timer;
-        // a failed upload just stays queued.
+        // a failed upload just stays queued. Only while signed in — a 401 here used
+        // to open "Session expired" on the login screen.
         const onAppState = (next) => {
             if (next === 'active') flushPending();
         };
@@ -176,10 +182,7 @@ const ApplicationNavigator = () => {
             unsubscribe && unsubscribe();
             appSub?.remove?.();
         };
-    }, []);
-
-    // Plan changes (paid in-app or on the web) must unlock features without signing in again.
-    const isLoggedIn = Boolean(user?.isLoggedIn);
+    }, [isLoggedIn]);
 
     useEffect(() => {
         if (!isLoggedIn || !subscriptionActive || forceUpdate) {

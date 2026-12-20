@@ -74,7 +74,7 @@ export async function readPrintAgentResponse(response) {
     } catch (_) {
         const looksHtml = trimmed.startsWith('<') || /<html/i.test(trimmed);
         const message = looksHtml
-            ? 'Print agent did not respond with JSON. Check More → Print agent: use the PC IP running Shopynn Print (not a browser/router page), and confirm the agent is online.'
+            ? 'Print agent did not respond with JSON. Check More → Invoice & Receipt: use the PC IP running Shopynn Print (not a browser/router page), and confirm the agent is online.'
             : `Unexpected print agent response (HTTP ${response.status}).`;
         return {
             ok: false,

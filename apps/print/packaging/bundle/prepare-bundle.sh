@@ -13,10 +13,18 @@ mkdir -p "$OUT/app" "$OUT/runtime"
 
 # App files
 cp index.js package.json service.js uninstall-service.js "$OUT/app/"
-# Production deps only (install into bundle)
+mkdir -p "$OUT/app/assets"
+cp assets/instagram-mark.png "$OUT/app/assets/"
+# Production deps only (install into bundle).
+# package.json pins usb 2.15.0. escpos-usb calls usb.getDeviceList(), which usb 3 removed.
+# A Windows bundle prepared on a Mac must still get the Windows USB native module.
 (
   cd "$OUT/app"
-  npm install --omit=dev --no-audit --no-fund
+  if [[ "$TARGET" == "win" ]]; then
+    npm install --omit=dev --no-audit --no-fund --os=win32 --cpu=x64
+  else
+    npm install --omit=dev --no-audit --no-fund
+  fi
 )
 
 case "$TARGET" in

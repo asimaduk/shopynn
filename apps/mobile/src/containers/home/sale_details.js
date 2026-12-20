@@ -30,6 +30,8 @@ import {
     writeSecureList,
 } from '../../utils/secureOfflineStorage';
 import { claimPendingSale, releasePendingSale } from '../../utils/syncPendingSales';
+import { getPrintAgentPrintUrl, printAgentHeaders, readPrintAgentResponse } from '../../utils/printAgent';
+import Toast from 'react-native-toast-message';
 
 const safeString = (v) => (typeof v === 'string' ? v : v == null ? '' : String(v));
 const getErrorCode = (err) => safeString(err?.response?.data?.code || err?.response?.data?.error?.code || err?.response?.data?.data?.code).toUpperCase();
@@ -106,6 +108,7 @@ const SaleDetails = ({ navigation, route }) => {
     const [loading, setLoading] = useState(!isPendingUpload && !!(saleId || paramItem?.id));
     const [showInvoiceShare, setShowInvoiceShare] = useState(false);
     const [resendingInvoice, setResendingInvoice] = useState(false);
+    const [reprinting, setReprinting] = useState(false);
     const canResendInvoice = hasPermission(user, 'sales.share_receipt');
     const canCollect = hasPermission(user, 'sales.create');
 
@@ -587,6 +590,52 @@ const SaleDetails = ({ navigation, route }) => {
         navigation.goBack();
     };
 
+    const canReprint = !isPendingUpload && Boolean(appSettings.printAgentKey) && Boolean(getPrintAgentPrintUrl(appSettings));
+
+    const handleReprint = async () => {
+        if (!item || reprinting) return;
+        setReprinting(true);
+        try {
+            const body = {
+                ...item,
+                customer: item.customer || 'Walk-in',
+                cashier: item.user && item.user !== '—' ? item.user : '',
+                products: (Array.isArray(item.products) ? item.products : []).map((p) => ({
+                    name: p.name || p.product_name || 'Item',
+                    quantity: Number(p.quantity) || 0,
+                    unit_price: Number(p.unit_price) || 0,
+                })),
+                company: {
+                    name: appSettings.companyName || appSettings.receiptCompanyName || 'Shopynn',
+                    organization: appSettings.companyOrganization || '',
+                    address: appSettings.companyAddress || '',
+                    landmark: appSettings.companyLandmark || '',
+                    phone: appSettings.companyPhone || '',
+                },
+                copies: 1,
+                reprint: true,
+            };
+            const res = await fetch(getPrintAgentPrintUrl(appSettings), {
+                method: 'POST',
+                headers: printAgentHeaders(appSettings, {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                }),
+                body: JSON.stringify(body),
+            });
+            const { data } = await readPrintAgentResponse(res);
+            if (Number(data?.status) === 200) {
+                Toast.show({ type: 'success', text1: 'Receipt reprinted', text2: item.invoice_number });
+            } else {
+                showNotice('Reprint', data?.message ? String(data.message) : 'Could not print the receipt.');
+            }
+        } catch (err) {
+            showNotice('Reprint', err?.message || 'Could not reach the print agent. Check More → Invoice & Receipt.');
+        } finally {
+            setReprinting(false);
+        }
+    };
+
     const handleResendInvoice = () => {
         const id = saleId || item?.id;
         if (!id || isPendingUpload) return;
@@ -1012,6 +1061,36 @@ const SaleDetails = ({ navigation, route }) => {
                         <AppText label="Send invoice" variant={1} fontSize={15} color="#fff" style={{ marginLeft: 8 }} />
                     </TouchableOpacity>
                 )}
+                {canReprint ? (
+                    <TouchableOpacity
+                        activeOpacity={0.85}
+                        onPress={handleReprint}
+                        disabled={reprinting}
+                        style={[
+                            styles.invoiceCta,
+                            {
+                                backgroundColor: colors.surfaceSecondary,
+                                marginTop: 10,
+                                borderWidth: 1,
+                                borderColor: colors.border,
+                                opacity: reprinting ? 0.7 : 1,
+                            },
+                        ]}
+                    >
+                        {reprinting ? (
+                            <ActivityIndicator size="small" color={config.THEME_COLOR} />
+                        ) : (
+                            <Lucide name="printer" size={18} color={config.THEME_COLOR} />
+                        )}
+                        <AppText
+                            label={reprinting ? 'Printing…' : 'Reprint receipt'}
+                            variant={1}
+                            fontSize={15}
+                            color={colors.text}
+                            style={{ marginLeft: 8 }}
+                        />
+                    </TouchableOpacity>
+                ) : null}
                 {!isPendingUpload && returnState !== 'full' ? (
                     <TouchableOpacity
                         activeOpacity={0.85}

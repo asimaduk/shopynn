@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Switch, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Lucide } from '@react-native-vector-icons/lucide';
 import { useDispatch, useSelector } from 'react-redux';
@@ -13,6 +13,7 @@ import {
     setInvoiceRegisterCode,
     setReceiptCompanyName,
     setPrintAgent,
+    setShowInvoiceAfterSale,
 } from '../../store/actions/appSettings';
 import {
     buildInvoiceNumberFromSettings,
@@ -23,10 +24,13 @@ import {
     DEFAULT_PRINT_AGENT_HOST,
     DEFAULT_PRINT_AGENT_PORT,
     getPrintAgentHealthUrl,
+    getPrintAgentPairUrl,
     getPrintAgentPrintUrl,
     normalizePrintAgentHost,
+    normalizePrintAgentKey,
     normalizePrintAgentPort,
     printAgentHeaders,
+    readPrintAgentResponse,
 } from '../../utils/printAgent';
 import { users as usersApi, sales as salesApi } from '../../services/api';
 import AppAlert from '../../utils/appAlert';
@@ -67,6 +71,10 @@ const InvoiceReceiptSettings = ({ navigation }) => {
     const [companyName, setLocalCompanyName] = useState(appSettings.receiptCompanyName || '');
     const [printHost, setPrintHost] = useState(appSettings.printAgentHost || DEFAULT_PRINT_AGENT_HOST);
     const [printPort, setPrintPort] = useState(String(appSettings.printAgentPort ?? DEFAULT_PRINT_AGENT_PORT));
+    const [printKey, setPrintKey] = useState(appSettings.printAgentKey || '');
+    const [pairing, setPairing] = useState(false);
+    const [printTwoCopies, setPrintTwoCopies] = useState(Number(appSettings.printCopies) === 2);
+    const [showInvoiceSheet, setShowInvoiceSheet] = useState(appSettings.showInvoiceAfterSale !== false);
     const [testing, setTesting] = useState(false);
     const [saving, setSaving] = useState(false);
     const [agentStatus, setAgentStatus] = useState('idle'); // idle | testing | ok | ok-no-printer | error
@@ -79,12 +87,18 @@ const InvoiceReceiptSettings = ({ navigation }) => {
         setLocalNext(String(appSettings.invoiceNextNumber ?? 1001));
         setPrintHost(appSettings.printAgentHost || DEFAULT_PRINT_AGENT_HOST);
         setPrintPort(String(appSettings.printAgentPort ?? DEFAULT_PRINT_AGENT_PORT));
+        setPrintKey(appSettings.printAgentKey || '');
+        setPrintTwoCopies(Number(appSettings.printCopies) === 2);
+        setShowInvoiceSheet(appSettings.showInvoiceAfterSale !== false);
     }, [
+        appSettings.showInvoiceAfterSale,
+        appSettings.printAgentKey,
         appSettings.invoicePrefix,
         appSettings.invoiceRegisterCode,
         appSettings.invoiceNextNumber,
         appSettings.printAgentHost,
         appSettings.printAgentPort,
+        appSettings.printCopies,
     ]);
 
     useEffect(() => {
@@ -214,8 +228,11 @@ const InvoiceReceiptSettings = ({ navigation }) => {
                 setPrintAgent({
                     host,
                     port: normalizePrintAgentPort(printPort),
+                    key: printKey,
+                    copies: printTwoCopies ? 2 : 1,
                 }),
             );
+            dispatch(setShowInvoiceAfterSale(showInvoiceSheet));
             setPrintHost(host);
             setPrintPort(String(normalizePrintAgentPort(printPort)));
             AppAlert.alert('Saved', 'Invoice & receipt settings saved.');
@@ -230,7 +247,7 @@ const InvoiceReceiptSettings = ({ navigation }) => {
         const draft = {
             printAgentHost: normalizePrintAgentHost(printHost),
             printAgentPort: normalizePrintAgentPort(printPort),
-            printAgentKey: appSettings.printAgentKey,
+            printAgentKey: normalizePrintAgentKey(printKey),
         };
         if (!draft.printAgentHost) {
             setAgentStatus('error');
@@ -252,21 +269,33 @@ const InvoiceReceiptSettings = ({ navigation }) => {
                 setStatusMessage(data.message || `Agent returned HTTP ${res.status}.`);
                 return;
             }
+            if (!data.printer_connected && data.printer_error) {
+                setAgentStatus('error');
+                setStatusMessage(data.printer_error);
+                return;
+            }
             if (data.pairing_required && data.key_valid !== true) {
                 setAgentStatus('error');
                 setStatusMessage(
                     data.key_valid === false
-                        ? 'Agent reachable, but the pairing code is wrong. Fix it under More → Print agent.'
-                        : 'Agent reachable, but not paired. Enter the pairing code under More → Print agent.',
+                        ? 'Agent reachable, but the pairing code is wrong. Tap “Print pairing code” and enter the code from the receipt.'
+                        : 'Agent reachable, but not paired. Tap “Print pairing code” and enter the code from the receipt.',
                 );
                 return;
             }
+            dispatch(
+                setPrintAgent({
+                    host: draft.printAgentHost,
+                    port: draft.printAgentPort,
+                    key: draft.printAgentKey,
+                }),
+            );
             if (data.printer_connected) {
                 setAgentStatus('ok');
-                setStatusMessage('Connected — USB printer detected.');
+                setStatusMessage('Connected — USB printer detected. Print agent saved.');
             } else {
                 setAgentStatus('ok-no-printer');
-                setStatusMessage('Connected — agent is reachable, but no USB printer was detected yet.');
+                setStatusMessage('Connected — agent is reachable, but no USB printer was detected yet. Print agent saved.');
             }
         } catch (err) {
             setAgentStatus('error');
@@ -277,6 +306,27 @@ const InvoiceReceiptSettings = ({ navigation }) => {
             );
         } finally {
             setTesting(false);
+        }
+    };
+
+    const printPairingCode = async () => {
+        const url = getPrintAgentPairUrl({
+            printAgentHost: normalizePrintAgentHost(printHost),
+            printAgentPort: normalizePrintAgentPort(printPort),
+        });
+        if (!url) {
+            AppAlert.alert('Host required', 'Enter the LAN IP of the computer running Shopynn Print.');
+            return;
+        }
+        setPairing(true);
+        try {
+            const res = await fetch(url, { method: 'POST' });
+            const { ok, data } = await readPrintAgentResponse(res);
+            AppAlert.alert(ok ? 'Check the printer' : 'Could not print code', data?.message || '');
+        } catch (err) {
+            AppAlert.alert('Not reachable', err?.message || 'Could not reach the print agent.');
+        } finally {
+            setPairing(false);
         }
     };
 
@@ -384,6 +434,50 @@ const InvoiceReceiptSettings = ({ navigation }) => {
                     />
                 </SectionCard>
 
+                <SectionCard
+                    colors={colors}
+                    icon="copy"
+                    title="Receipt copies"
+                    subtitle="Print a customer copy and a shop copy together, each cut separately."
+                >
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <AppText
+                            label="Print customer and shop copies"
+                            fontSize={14}
+                            color={colors.text}
+                            style={{ flex: 1, marginRight: 12 }}
+                        />
+                        <Switch
+                            value={printTwoCopies}
+                            onValueChange={setPrintTwoCopies}
+                            trackColor={{ false: colors.border, true: `${config.THEME_COLOR}80` }}
+                            thumbColor={printTwoCopies ? config.THEME_COLOR : colors.textTertiary}
+                        />
+                    </View>
+                </SectionCard>
+
+                <SectionCard
+                    colors={colors}
+                    icon="send"
+                    title="After each sale"
+                    subtitle="Turn off to go straight to the next sale. Thermal receipts still print, and you can reprint or share from the sale details."
+                >
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <AppText
+                            label="Show the invoice share sheet"
+                            fontSize={14}
+                            color={colors.text}
+                            style={{ flex: 1, marginRight: 12 }}
+                        />
+                        <Switch
+                            value={showInvoiceSheet}
+                            onValueChange={setShowInvoiceSheet}
+                            trackColor={{ false: colors.border, true: `${config.THEME_COLOR}80` }}
+                            thumbColor={showInvoiceSheet ? config.THEME_COLOR : colors.textTertiary}
+                        />
+                    </View>
+                </SectionCard>
+
                 <TouchableOpacity
                     activeOpacity={0.85}
                     onPress={() => navigation.navigate('TaxSettings')}
@@ -469,6 +563,33 @@ const InvoiceReceiptSettings = ({ navigation }) => {
                         editable={!saving && !testing}
                         style={[inputStyle, { width: 120 }]}
                     />
+                    <AppText
+                        label="Pairing code"
+                        fontSize={12}
+                        color={colors.textSecondary}
+                        style={[styles.fieldLabel, { marginTop: 12 }]}
+                    />
+                    <TextInput
+                        placeholder="ABCDE-FGH23"
+                        placeholderTextColor={colors.placeholder || colors.textTertiary}
+                        value={printKey}
+                        onChangeText={(t) => {
+                            setPrintKey(t);
+                            setAgentStatus('idle');
+                            setStatusMessage('');
+                        }}
+                        autoCapitalize="characters"
+                        autoCorrect={false}
+                        secureTextEntry
+                        editable={!saving && !testing}
+                        style={inputStyle}
+                    />
+                    <AppText
+                        label="Tap “Print pairing code” to print it on the receipt printer, then type it here."
+                        fontSize={11}
+                        color={colors.textTertiary}
+                        style={{ marginTop: 6 }}
+                    />
 
                     {endpointPreview ? (
                         <AppText
@@ -524,6 +645,25 @@ const InvoiceReceiptSettings = ({ navigation }) => {
                         )}
                         <AppText
                             label={testing ? 'Testing…' : 'Test connection'}
+                            variant={1}
+                            color={config.THEME_COLOR}
+                            fontSize={15}
+                            style={{ marginLeft: 8 }}
+                        />
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                        activeOpacity={0.8}
+                        onPress={printPairingCode}
+                        disabled={pairing || saving}
+                        style={[styles.secondaryBtn, { borderColor: config.THEME_COLOR, opacity: pairing || saving ? 0.6 : 1 }]}
+                    >
+                        {pairing ? (
+                            <ActivityIndicator color={config.THEME_COLOR} />
+                        ) : (
+                            <Lucide name="printer" color={config.THEME_COLOR} size={18} />
+                        )}
+                        <AppText
+                            label={pairing ? 'Printing…' : 'Print pairing code'}
                             variant={1}
                             color={config.THEME_COLOR}
                             fontSize={15}

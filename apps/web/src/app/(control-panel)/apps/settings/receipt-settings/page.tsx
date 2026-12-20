@@ -7,7 +7,9 @@ import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
 import Divider from '@mui/material/Divider';
 import InputAdornment from '@mui/material/InputAdornment';
+import FormControlLabel from '@mui/material/FormControlLabel';
 import Paper from '@mui/material/Paper';
+import Switch from '@mui/material/Switch';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { alpha } from '@mui/material/styles';
@@ -20,10 +22,12 @@ import {
 	getPrintAgentPairUrl,
 	getPrintAgentPrintUrl,
 	loadPrintAgentConfig,
+	loadShowInvoiceAfterSale,
 	normalizePrintAgentHost,
 	normalizePrintAgentPort,
 	printAgentHeaders,
-	savePrintAgentConfig
+	savePrintAgentConfig,
+	saveShowInvoiceAfterSale
 } from '@/utils/printAgent';
 import {
 	fetchPrintAgentManifest,
@@ -150,6 +154,8 @@ export default function ReceiptSettingsPage() {
 	const [printHost, setPrintHost] = useState('127.0.0.1');
 	const [printPort, setPrintPort] = useState('3001');
 	const [printKey, setPrintKey] = useState('');
+	const [printTwoCopies, setPrintTwoCopies] = useState(false);
+	const [showInvoiceAfterSale, setShowInvoiceAfterSale] = useState(true);
 	const [pairing, setPairing] = useState(false);
 	const [agentStatus, setAgentStatus] = useState<AgentStatus>('idle');
 	const [statusMessage, setStatusMessage] = useState('');
@@ -190,6 +196,8 @@ export default function ReceiptSettingsPage() {
 		setPrintHost(cfg.host);
 		setPrintPort(String(cfg.port));
 		setPrintKey(cfg.key);
+		setPrintTwoCopies(cfg.copies === 2);
+		setShowInvoiceAfterSale(loadShowInvoiceAfterSale());
 		const inv = loadInvoiceNumberingConfig();
 		setInvoicePrefix(inv.prefix);
 		setInvoiceRegister(inv.registerCode);
@@ -225,7 +233,8 @@ export default function ReceiptSettingsPage() {
 
 		try {
 			await updateReceiptSettings({ receiptCompanyName: companyName.trim() }).unwrap();
-			const saved = savePrintAgentConfig({ host, port: printPort, key: printKey });
+			const saved = savePrintAgentConfig({ host, port: printPort, key: printKey, copies: printTwoCopies ? 2 : 1 });
+			saveShowInvoiceAfterSale(showInvoiceAfterSale);
 			setPrintHost(saved.host);
 			setPrintPort(String(saved.port));
 			const invSaved = saveInvoiceNumberingConfig({
@@ -254,7 +263,7 @@ export default function ReceiptSettingsPage() {
 			return;
 		}
 
-		const cfg = savePrintAgentConfig({ host, port: printPort, key: printKey });
+		const cfg = savePrintAgentConfig({ host, port: printPort, key: printKey, copies: printTwoCopies ? 2 : 1 });
 		setPrintHost(cfg.host);
 		setPrintPort(String(cfg.port));
 		setAgentStatus('testing');
@@ -272,6 +281,7 @@ export default function ReceiptSettingsPage() {
 			const body = (await res.json().catch(() => ({}))) as {
 				message?: string;
 				printer_connected?: boolean;
+				printer_error?: string | null;
 				pairing_required?: boolean;
 				key_valid?: boolean | null;
 			};
@@ -279,6 +289,12 @@ export default function ReceiptSettingsPage() {
 			if (!res.ok) {
 				setAgentStatus('error');
 				setStatusMessage(body.message || `Agent returned HTTP ${res.status}.`);
+				return;
+			}
+
+			if (!body.printer_connected && body.printer_error) {
+				setAgentStatus('error');
+				setStatusMessage(body.printer_error);
 				return;
 			}
 
@@ -459,6 +475,44 @@ export default function ReceiptSettingsPage() {
 								</InputAdornment>
 							)
 						}}
+					/>
+				</SectionCard>
+
+				<SectionCard
+					title="Receipt copies"
+					subtitle="Print a customer copy and a shop copy together, each cut separately."
+					icon="heroicons-outline:document-duplicate"
+				>
+					<FormControlLabel
+						control={
+							<Switch
+								checked={printTwoCopies}
+								onChange={(e) => {
+									setPrintTwoCopies(e.target.checked);
+									markDirty();
+								}}
+							/>
+						}
+						label="Print customer and shop copies"
+					/>
+				</SectionCard>
+
+				<SectionCard
+					title="After each sale"
+					subtitle="Turn off to go straight to the next sale. Thermal receipts still print automatically, and you can reprint or send the invoice from the sale page."
+					icon="heroicons-outline:paper-airplane"
+				>
+					<FormControlLabel
+						control={
+							<Switch
+								checked={showInvoiceAfterSale}
+								onChange={(e) => {
+									setShowInvoiceAfterSale(e.target.checked);
+									markDirty();
+								}}
+							/>
+						}
+						label="Show the Send invoice window"
 					/>
 				</SectionCard>
 

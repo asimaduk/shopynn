@@ -1750,7 +1750,7 @@ const NewSale = ({ navigation, route }) => {
                 if (!printUrl) {
                     AppAlert.alert(
                         'Print agent not set',
-                        'Set the Print agent IP under More → Print agent (the PC running Shopynn Print). Your sale is complete.',
+                        'Set the print agent IP under More → Invoice & Receipt (the PC running Shopynn Print). Your sale is complete.',
                     );
                 } else {
                 const createdSale = created?.data && typeof created.data === 'object' ? created.data : created;
@@ -1786,6 +1786,15 @@ const NewSale = ({ navigation, route }) => {
                               ? ` tendered ${resolvedTendered.toFixed(2)} change ${(resolvedChange || 0).toFixed(2)}`
                               : ''
                     }`,
+                    payment_method: payload.payment_method,
+                    payment_type: payload.payment_type,
+                    payment_number: payload.payment_number,
+                    payment_reference: payload.payment_reference,
+                    amount_tendered: resolvedTendered,
+                    change_amount: resolvedChange,
+                    amount_paid: amountPaidForSale,
+                    store_credit_applied: payload.store_credit_applied,
+                    balance_due: balanceDueForSale,
                     cashier:
                         [currentUser?.first_name, currentUser?.last_name].filter(Boolean).join(' ') ||
                         currentUser?.email ||
@@ -1800,6 +1809,7 @@ const NewSale = ({ navigation, route }) => {
                         phone: appSettings.companyPhone || '',
                         email: appSettings.companyEmail || '',
                     },
+                    copies: Number(appSettings.printCopies) === 2 ? 2 : 1,
                 };
                 try {
                     const printRes = await fetch(printUrl, {
@@ -1824,7 +1834,7 @@ const NewSale = ({ navigation, route }) => {
                         'Print',
                         printErr?.message
                             ? String(printErr.message)
-                            : 'Could not reach print agent. Check More → Print agent. Your sale is complete.',
+                            : 'Could not reach print agent. Check More → Invoice & Receipt. Your sale is complete.',
                     );
                 }
                 }
@@ -1884,7 +1894,11 @@ const NewSale = ({ navigation, route }) => {
                     '',
             };
             setCompletedSaleForInvoice(saleForInvoice);
-            setShowInvoiceShare(true);
+            if (appSettings.showInvoiceAfterSale !== false) {
+                setShowInvoiceShare(true);
+            } else {
+                Toast.show({ type: 'success', text1: 'Sale complete', text2: saleForInvoice.invoice_number });
+            }
         } catch (e) {
             if (isInsufficientStockError(e)) {
                 const items = getInsufficientStockItems(e);

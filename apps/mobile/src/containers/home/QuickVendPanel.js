@@ -280,6 +280,7 @@ export default function QuickVendPanel({
                     client_reference: tx.client_reference,
                     status: tx.status,
                     created_at: tx.created_at,
+                    copies: Number(appSettings.printCopies) === 2 ? 2 : 1,
                 }),
             });
             await readPrintAgentResponse(res);

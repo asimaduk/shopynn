@@ -214,8 +214,11 @@ axios.interceptors.response.use(
         }
 
         if (status === 401 && !isAuthEndpoint) {
+            // Only treat as an expired session when we actually had credentials.
+            // Foreground sync and other calls can 401 on the login screen with no token.
+            const hadToken = Boolean(await getAccessToken());
             await clearTokens();
-            showSessionExpired();
+            if (hadToken) showSessionExpired();
         } else if (status === 403 && !isAuthEndpoint && FEATURE_GATE_CODES.has(responseCode)) {
             if (!originalRequest?.skipErrorAlert) {
                 AppAlert.alert(

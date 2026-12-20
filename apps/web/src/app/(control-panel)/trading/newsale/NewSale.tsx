@@ -1,5 +1,6 @@
 'use client';
 import toast from 'react-hot-toast';
+import { loadShowInvoiceAfterSale, sendThermalReceipt } from '@/utils/printAgent';
 
 import {
 	Badge,
@@ -766,6 +767,19 @@ function NewSale() {
 
         /** After sale is saved: open invoice share; thermal auto-prints inside the dialog. */
         const afterSaleSaved = (saleId?: string) => {
+            if (!loadShowInvoiceAfterSale()) {
+                if (printerType === 'thermal') {
+                    void sendThermalReceipt({
+                        ...payload,
+                        id: saleId,
+                        warehouse: warehouse?.name || '',
+                        payment_type: paymentTypeCode
+                    }).then((result) => {
+                        if (!result.ok) toast.error(result.message);
+                    });
+                }
+                return;
+            }
             openInvoiceShare(saleId, { autoPrintThermal: printerType === 'thermal' });
             if (printerType === 'a4' && isMobile) {
                 toast(

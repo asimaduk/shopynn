@@ -433,7 +433,8 @@ export default function QuickVendPanel({ companyName, canThermalPrint }: Props) 
 						token_formatted: tx.token_formatted,
 						client_reference: tx.client_reference,
 						status: tx.status,
-						created_at: tx.created_at
+						created_at: tx.created_at,
+						copies: cfg.copies === 2 ? 2 : 1
 					})
 				});
 				if (!res.ok) {

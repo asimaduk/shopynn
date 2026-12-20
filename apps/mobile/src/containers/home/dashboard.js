@@ -56,6 +56,8 @@ const Dashboard = ({ navigation, route }) => {
     const [expiringSoon, setExpiringSoon] = useState([]);
     const canNewSale = canAccessScreen(user, 'NewSale', subscriptionFeatures);
     const canQuickVend = canAccessScreen(user, 'QuickVend', subscriptionFeatures);
+    /** Hidden on the dashboard until Quick Vend is ready for this release. */
+    const showQuickVendOnDashboard = false;
     const canNewPurchase = canAccessScreen(user, 'NewPurchase', subscriptionFeatures);
     const canTransfers = canAccessScreen(user, 'ProductTransfers', subscriptionFeatures);
     const canAdjustments = canAccessScreen(user, 'AdjustedQuantities', subscriptionFeatures);
@@ -341,7 +343,7 @@ const Dashboard = ({ navigation, route }) => {
                                     <AppText label="New Sale" accessibilityLabel="New Sale" fontSize={12} color="#10b981" style={{ marginTop: 6 }} />
                                 </TouchableOpacity>
                             )}
-                            {canQuickVend && (
+                            {showQuickVendOnDashboard && canQuickVend && (
                                 <TouchableOpacity
                                     activeOpacity={0.7}
                                     accessibilityRole="button"

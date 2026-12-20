@@ -77,6 +77,10 @@ const PrintAgentSettings = ({ navigation }) => {
                 AppAlert.alert('Not reachable', data.message || `HTTP ${res.status}`);
                 return;
             }
+            if (!data.printer_connected && data.printer_error) {
+                AppAlert.alert('Printer not available', data.printer_error);
+                return;
+            }
             const printer = data.printer_connected ? 'Printer detected' : 'Agent OK — no USB printer detected yet';
             if (data.pairing_required && data.key_valid !== true) {
                 AppAlert.alert(

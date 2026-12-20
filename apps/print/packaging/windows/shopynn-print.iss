@@ -4,7 +4,7 @@
 ; or copy a prepared packaging/dist/bundle-win folder onto the Windows build machine.
 
 #define MyAppName "Shopynn Print"
-#define MyAppVersion "1.0.0"
+#define MyAppVersion "1.0.2"
 #define MyAppPublisher "Shopynn"
 #define MyAppURL "https://shopynn.com"
 #define BundleDir "..\dist\bundle-win"
@@ -42,13 +42,29 @@ Source: "after-install.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\Shopynn Print (install folder)"; Filename: "{app}"
-Name: "{group}\USB driver guide (Zadig / WinUSB)"; Filename: "{app}\WINDOWS_USB_DRIVER.txt"
+Name: "{group}\USB driver guide (Zadig and WinUSB)"; Filename: "{app}\WINDOWS_USB_DRIVER.txt"
 Name: "{group}\Uninstall Shopynn Print"; Filename: "{uninstallexe}"
 
 [Run]
-Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\install-service.ps1"" -InstallDir ""{app}"""; StatusMsg: "Installing Windows service..."; Flags: runhidden waituntilterminated
 Filename: "{app}\WINDOWS_USB_DRIVER.txt"; Description: "View USB driver instructions (WinUSB / Zadig)"; Flags: postinstall shellexec skipifsilent
 Filename: "{cmd}"; Parameters: "/c start https://zadig.akeo.ie/"; Description: "Open Zadig download website"; Flags: postinstall shellexec skipifsilent unchecked
 
 [UninstallRun]
-Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\uninstall-service.ps1"""; RunOnceId: "UninstallShopynnPrintSvc"; Flags: runhidden waituntilterminated
+Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\uninstall-service.ps1"" -InstallDir ""{app}"""; RunOnceId: "UninstallShopynnPrintSvc"; Flags: runhidden waituntilterminated
+
+[Code]
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  ResultCode: Integer;
+  Params: String;
+begin
+  if CurStep = ssPostInstall then
+  begin
+    WizardForm.StatusLabel.Caption := 'Installing Windows service...';
+    Params := '-NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{app}\install-service.ps1') + '" -InstallDir "' + ExpandConstant('{app}') + '"';
+    if (not Exec('powershell.exe', Params, '', SW_SHOWNORMAL, ewWaitUntilTerminated, ResultCode)) or (ResultCode <> 0) then
+    begin
+      MsgBox('Shopynn Print was copied, but the Windows service was not installed.' + #13#10 + #13#10 + 'See install-service.log in the install folder, then run Setup again.', mbError, MB_OK);
+    end;
+  end;
+end;

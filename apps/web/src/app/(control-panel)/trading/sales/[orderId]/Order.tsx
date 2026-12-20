@@ -4,8 +4,14 @@ import FusePageCarded from '@fuse/core/FusePageCarded';
 import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
 import { motion } from 'motion/react';
-import { SyntheticEvent, useState } from 'react';
+import { SyntheticEvent, useEffect, useMemo, useState } from 'react';
+import CircularProgress from '@mui/material/CircularProgress';
+import toast from 'react-hot-toast';
 import FuseSvgIcon from '@fuse/core/FuseSvgIcon';
+import useUser from '@auth/useUser';
+import { hasPairedPrintAgent, sendThermalReceipt } from '@/utils/printAgent';
+import { useGetWarehousesQuery } from '../../../setups/stores/WarehouseApi';
+import { normalizeWarehousePrinterType } from '../../../setups/stores/models/WarehouseModel';
 import SaleInvoiceDialog from '../SaleInvoiceDialog';
 import ResendInvoiceButton from '../ResendInvoiceButton';
 import { useParams } from 'next/navigation';
@@ -38,6 +44,53 @@ function Purchase() {
 
 	const [tabValue, setTabValue] = useState('details');
 	const [invoiceOpen, setInvoiceOpen] = useState(false);
+	const [reprinting, setReprinting] = useState(false);
+	const [agentPaired, setAgentPaired] = useState(false);
+	const { data: user } = useUser();
+	const { data: warehouses } = useGetWarehousesQuery(undefined);
+
+	useEffect(() => {
+		setAgentPaired(hasPairedPrintAgent());
+	}, []);
+
+	const saleWarehouseId = (order as { warehouse_id?: string } | undefined)?.warehouse_id;
+	const printerType = normalizeWarehousePrinterType(
+		Array.isArray(warehouses)
+			? (warehouses as { id?: string; printer_type?: string }[]).find(
+					(w) => String(w?.id) === String(saleWarehouseId)
+				)?.printer_type
+			: undefined
+	);
+	const canReprint = printerType === 'thermal' || (printerType === 'any' && agentPaired);
+
+	const receiptOrder = useMemo(() => {
+		if (!order) return null;
+		const row = order as Record<string, unknown>;
+		const company = user?.company;
+		return {
+			...row,
+			cashier: [row.attendant_first_name, row.attendant_last_name].filter(Boolean).join(' '),
+			warehouse: row.warehouse_name || '',
+			company: {
+				name: company?.name || 'Shopynn',
+				organization: company?.organization || '',
+				address: company?.address || '',
+				phone: company?.phone || ''
+			}
+		};
+	}, [order, user]);
+
+	const handleReprint = async () => {
+		if (!receiptOrder || reprinting) return;
+		setReprinting(true);
+		try {
+			const result = await sendThermalReceipt(receiptOrder, { reprint: true });
+			if (result.ok) toast.success(result.message);
+			else toast.error(result.message);
+		} finally {
+			setReprinting(false);
+		}
+	};
 
 	/**
 	 * Tab Change
@@ -112,6 +165,23 @@ function Purchase() {
 								>
 									Return
 								</Button>
+								{canReprint ? (
+									<Button
+										variant="outlined"
+										color="inherit"
+										onClick={handleReprint}
+										disabled={reprinting}
+										startIcon={
+											reprinting ? (
+												<CircularProgress size={16} color="inherit" />
+											) : (
+												<FuseSvgIcon size={18}>heroicons-outline:printer</FuseSvgIcon>
+											)
+										}
+									>
+										Reprint receipt
+									</Button>
+								) : null}
 								<Button
 									variant="contained"
 									color="secondary"
@@ -162,8 +232,10 @@ function Purchase() {
 			<SaleInvoiceDialog
 				open={invoiceOpen}
 				onClose={() => setInvoiceOpen(false)}
-				order={order}
+				order={receiptOrder}
 				saleId={orderId}
+				printerType={printerType}
+				reprint
 			/>
 		) : null}
 		</>

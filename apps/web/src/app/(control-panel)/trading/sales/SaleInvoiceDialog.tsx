@@ -25,7 +25,7 @@ import {
 	shareInvoicePdfFile
 } from '@/utils/saleInvoice';
 import { useLazyGetSaleInvoicePdfQuery, useSendSaleInvoiceMutation } from '../TradingApi';
-import { getPrintAgentPrintUrl, printAgentHeaders } from '@/utils/printAgent';
+import { sendThermalReceipt } from '@/utils/printAgent';
 import {
 	normalizeWarehousePrinterType,
 	type WarehousePrinterType
@@ -50,6 +50,8 @@ type SaleInvoiceDialogProps = {
 	printerType?: WarehousePrinterType | string | null;
 	/** When true and printer is thermal, send to print agent once on open */
 	autoPrintThermal?: boolean;
+	/** Opened from a saved sale: every thermal print is marked REPRINT. */
+	reprint?: boolean;
 };
 
 export default function SaleInvoiceDialog({
@@ -58,13 +60,15 @@ export default function SaleInvoiceDialog({
 	order,
 	saleId,
 	printerType,
-	autoPrintThermal = false
+	autoPrintThermal = false,
+	reprint = false
 }: SaleInvoiceDialogProps) {
 	const { data: user } = useUser();
 	const printRef = useRef<HTMLDivElement>(null);
 	const [busy, setBusy] = useState<string | null>(null);
 	const [printNotice, setPrintNotice] = useState<InvoicePrintNotice | null>(null);
 	const autoPrintKeyRef = useRef<string | null>(null);
+	const printedRef = useRef(false);
 	const [sendSaleInvoice] = useSendSaleInvoiceMutation();
 	const [fetchSaleInvoicePdf] = useLazyGetSaleInvoicePdfQuery();
 	const resolvedSaleId = saleId || (order?.id != null ? String(order.id) : undefined);
@@ -89,45 +93,23 @@ export default function SaleInvoiceDialog({
 			setPrintNotice(null);
 			setBusy(null);
 			autoPrintKeyRef.current = null;
+			printedRef.current = false;
 		}
 	}, [open]);
 
 	const handleThermalPrint = useCallback(async () => {
 		if (!order) return;
-		const printUrl = getPrintAgentPrintUrl();
-		if (!printUrl) {
-			setPrintNotice({
-				severity: 'error',
-				message: 'Print agent not set. Configure it under Settings → Invoice & Receipt.'
-			});
-			return;
-		}
+		const isReprint = reprint || printedRef.current;
 		setBusy('thermal');
 		setPrintNotice({ severity: 'info', message: 'Sending to thermal printer…' });
 		try {
-			const res = await fetch(printUrl, {
-				method: 'POST',
-				headers: printAgentHeaders(undefined, { 'Content-Type': 'application/json' }),
-				body: JSON.stringify(order)
-			});
-			const data = await res.json().catch(() => ({}));
-			if (data?.status == 200 || res.ok) {
-				setPrintNotice({ severity: 'success', message: 'Print successful' });
-			} else {
-				setPrintNotice({
-					severity: 'error',
-					message: `Thermal print failed: ${data?.message || res.statusText || 'Check Print agent settings.'}`
-				});
-			}
-		} catch (err) {
-			setPrintNotice({
-				severity: 'error',
-				message: `Thermal print failed: ${(err as Error)?.message || 'Check Print agent settings.'}`
-			});
+			const result = await sendThermalReceipt(order, { reprint: isReprint });
+			if (result.ok) printedRef.current = true;
+			setPrintNotice({ severity: result.ok ? 'success' : 'error', message: result.message });
 		} finally {
 			setBusy(null);
 		}
-	}, [order]);
+	}, [order, reprint]);
 
 	useEffect(() => {
 		if (!open || !autoPrintThermal || resolvedPrinterType !== 'thermal' || !order) return;
@@ -396,7 +378,7 @@ export default function SaleInvoiceDialog({
 								},
 								{
 									key: 'print-thermal',
-									label: 'Print receipt',
+									label: reprint ? 'Reprint receipt' : 'Print receipt',
 									busyKey: 'thermal',
 									icon: 'heroicons-outline:printer',
 									onClick: handlePrint,

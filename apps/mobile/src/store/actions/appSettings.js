@@ -32,5 +32,7 @@ export const setCompanyDetails = (payload) => ({ type: SET_COMPANY_DETAILS, payl
 export const setSubscriptionActive = (payload) => ({ type: SET_SUBSCRIPTION_ACTIVE, payload });
 export const setSubscriptionPlan = (payload) => ({ type: SET_SUBSCRIPTION_PLAN, payload });
 export const setSubscriptionFeatures = (payload) => ({ type: SET_SUBSCRIPTION_FEATURES, payload });
-/** @param {{ host?: string, port?: number|string }} payload */
+/** @param {{ host?: string, port?: number|string, key?: string, copies?: number }} payload */
 export const setPrintAgent = (payload) => ({ type: SET_PRINT_AGENT, payload });
+export const SET_SHOW_INVOICE_AFTER_SALE = 'SET_SHOW_INVOICE_AFTER_SALE';
+export const setShowInvoiceAfterSale = (payload) => ({ type: SET_SHOW_INVOICE_AFTER_SALE, payload });

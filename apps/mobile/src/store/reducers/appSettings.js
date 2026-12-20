@@ -15,6 +15,7 @@ import {
     SET_SUBSCRIPTION_PLAN,
     SET_SUBSCRIPTION_FEATURES,
     SET_PRINT_AGENT,
+    SET_SHOW_INVOICE_AFTER_SALE,
 } from '../actions/appSettings';
 import {
     DEFAULT_PRINT_AGENT_HOST,
@@ -52,6 +53,10 @@ const initialState = {
     printAgentPort: DEFAULT_PRINT_AGENT_PORT,
     /** Pairing code printed by the agent; sent as X-Print-Key. */
     printAgentKey: '',
+    /** 2 prints a customer copy and a shop copy. */
+    printCopies: 1,
+    /** Open the invoice share sheet after each sale. */
+    showInvoiceAfterSale: true,
 };
 
 export default function appSettings(state = initialState, action) {
@@ -111,8 +116,13 @@ export default function appSettings(state = initialState, action) {
             if (action.payload && Object.prototype.hasOwnProperty.call(action.payload, 'key')) {
                 next.printAgentKey = normalizePrintAgentKey(action.payload.key);
             }
+            if (action.payload && Object.prototype.hasOwnProperty.call(action.payload, 'copies')) {
+                next.printCopies = Number(action.payload.copies) === 2 ? 2 : 1;
+            }
             return next;
         }
+        case SET_SHOW_INVOICE_AFTER_SALE:
+            return { ...state, showInvoiceAfterSale: action.payload !== false };
         default: return state;
     }
 }
