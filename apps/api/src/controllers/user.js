@@ -1,4 +1,4 @@
-import { createUserService, deleteMyAccountService, deleteUserService, getAllUsersService, getUserByIdService, updateUserService, toggleUserActiveService, loginService, resetPasswordService, forgotPasswordService, getUserDetailsService, changePasswordWithTemporaryService } from "../models/user.js";
+import { createUserService, deleteMyAccountService, deleteUserService, getAllUsersService, getUserByIdService, updateUserService, toggleUserActiveService, loginService, resetPasswordService, forgotPasswordService, getUserDetailsService, changePasswordWithTemporaryService, resendStaffCredentialsService } from "../models/user.js";
 import { createAuditLogService } from "../models/auditLog.js";
 import { recordAudit } from "../util/audit.js";
 import { getPreferencesService, updatePreferencesService } from "../models/userPreferences.js";
@@ -453,6 +453,23 @@ export const signOutEverywhere = async (req, res, next) => {
         handleResponse(res, 200, "Signed out on all devices.", null);
         await recordAudit(req, "USER_SIGN_OUT_EVERYWHERE", "user", req.user.id);
     } catch (error) {
+        next(error);
+    }
+};
+
+export const resendStaffCredentials = async (req, res, next) => {
+    try {
+        const result = await resendStaffCredentialsService({
+            userId: req.params.id,
+            tenantId: req.user.tenant_id,
+        });
+        if (result.status !== 200) {
+            return handleResponse(res, result.status, result.message);
+        }
+        handleResponse(res, 200, "Welcome email sent.", result);
+        await recordAudit(req, "USER_CREDENTIALS_RESEND", "user", req.params.id);
+    } catch (error) {
+        if (error?.status === 400) return handleResponse(res, 400, error.message);
         next(error);
     }
 };

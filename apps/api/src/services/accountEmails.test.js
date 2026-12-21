@@ -39,13 +39,21 @@ test("password reset email shows the temporary password and escapes user input",
     assert.match(e.text, /Temporary password: Ab#12345/);
 });
 
-test("credentials email differs for agents", () => {
-    const staff = buildAccountCredentialsEmail({ firstName: "Ama", email: "a@x.com", temporaryPassword: "pw" });
+test("credentials email welcomes staff and differs for agents", () => {
+    const staff = buildAccountCredentialsEmail({
+        firstName: "Ama",
+        email: "a@x.com",
+        temporaryPassword: "pw",
+        shopName: "Ama <Store>",
+    });
     const agent = buildAccountCredentialsEmail({ firstName: "Ama", email: "a@x.com", temporaryPassword: "pw", accountKind: "agent" });
-    assert.equal(staff.subject, "Your Shopynn account is ready");
+    assert.equal(staff.subject, "Welcome to Shopynn");
     assert.equal(agent.subject, "Your Shopynn agent account is ready");
+    assert.match(staff.text, /Welcome to Ama <Store>\./);
+    assert.match(staff.html, /Welcome to Ama &lt;Store&gt;\./);
+    assert.match(staff.text, /Forgot password/);
+    assert.match(staff.text, /24 hours/);
     assert.match(agent.text, /Forgot password/);
-    assert.doesNotMatch(staff.text, /Forgot password/);
 });
 
 test("verification code email covers each purpose and rejects unknown ones", () => {

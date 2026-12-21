@@ -1,5 +1,5 @@
 import express from "express";
-import { changePasswordWithTemporary, createUser, deleteMyAccount, deleteUser, forgotPassword, getAllUsers, getMyPreferences, getUserById, getUserDetails, loginUser, resetPassword, sendPhoneLoginOtp, signOutEverywhere, toggleUserActive, updateMyFcmToken, updateMyPreferences, updateUser, verifyPhoneLoginOtp } from "../controllers/user.js";
+import { changePasswordWithTemporary, createUser, deleteMyAccount, deleteUser, forgotPassword, getAllUsers, getMyPreferences, getUserById, getUserDetails, loginUser, resendStaffCredentials, resetPassword, sendPhoneLoginOtp, signOutEverywhere, toggleUserActive, updateMyFcmToken, updateMyPreferences, updateUser, verifyPhoneLoginOtp } from "../controllers/user.js";
 import { signupCustomerAccount, sendCustomerSignupPhoneOtp, verifyCustomerSignupPhoneOtp, verifyStoreReferencePublic } from "../controllers/customerProfile.js";
 import {
     sendShopOwnerSignupEmailOtp,
@@ -59,6 +59,7 @@ router.post('/me/change-phone/verify', auth, credentialCheckLimit, blockDemoSens
 router.post('/:id/change-phone/send-otp', auth, requireActiveSubscription, otpSendLimit, blockDemoSensitive, sendStaffChangePhoneOtp);
 router.post('/:id/change-phone/verify', auth, requireActiveSubscription, credentialCheckLimit, blockDemoSensitive, verifyStaffChangePhoneOtp);
 router.put('/toggle-active', auth, requireActiveSubscription, requirePermission('users.toggle_active'), blockDemoSensitive, toggleUserActive);
+router.post('/:id/resend-credentials', auth, requireActiveSubscription, requireAnyPermission('users.create', 'users.update'), blockDemoSensitive, resendStaffCredentials);
 /** Own password, including the first-login change. A pending paid plan must not block this. */
 router.post('/reset-password', auth, blockDemoSensitive, resetPassword);
 router.post('/change-password', auth, blockDemoSensitive, changePasswordWithTemporary);

@@ -22,6 +22,12 @@ export type SystemUser = {
 	deleted_reason?: string;
 	deleted_by?: string;
 	role_id?: string | null;
+	must_reset_password?: boolean;
+};
+
+export type CreateUserResult = {
+	id: string;
+	credentials_emailed?: boolean | null;
 };
 
 export type SystemUserCreate = {
@@ -70,7 +76,7 @@ const UsersApi = api
 				query: (userId) => ({ url: `/api/users/${userId}` }),
 				providesTags: (_result, _err, id) => [{ type: 'settings_user', id }]
 			}),
-			createUser: build.mutation<SystemUser, SystemUserCreate>({
+			createUser: build.mutation<CreateUserResult, SystemUserCreate>({
 				query: (body) => ({
 					url: `/api/users`,
 					method: 'POST',
@@ -99,6 +105,13 @@ const UsersApi = api
 					'settings_users',
 					{ type: 'settings_user', id: arg.id }
 				]
+			}),
+			resendUserCredentials: build.mutation<{ credentials_emailed: boolean }, string>({
+				query: (id) => ({
+					url: `/api/users/${id}/resend-credentials`,
+					method: 'POST'
+				}),
+				invalidatesTags: (_r, _e, id) => [{ type: 'settings_user', id }]
 			}),
 			sendUserPhoneOtp: build.mutation<{ phone: string }, { id: string; phone: string }>({
 				query: ({ id, phone }) => ({
@@ -132,5 +145,6 @@ export const {
 	useDisableUserMutation,
 	useSendUserPhoneOtpMutation,
 	useVerifyUserPhoneOtpMutation,
+	useResendUserCredentialsMutation,
 	useGetRolesQuery
 } = UsersApi;

@@ -228,6 +228,7 @@ export const users = {
     list: (params) => axios.get('/users', { params }).then((res) => getData(res)),
     get: (id) => axios.get(`/users/${id}`).then((res) => getData(res)),
     create: (body) => axios.post('/users', body).then((res) => getData(res)),
+    resendCredentials: (id) => axios.post(`/users/${id}/resend-credentials`).then((res) => getData(res)),
     update: (id, body) => axios.put(`/users/${id}`, body).then((res) => getData(res)),
     delete: (id, body) => axios.put(`/users/${id}/delete`, body).then((res) => res.data),
     deleteMyAccount: () =>

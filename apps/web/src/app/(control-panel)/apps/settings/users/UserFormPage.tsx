@@ -266,7 +266,7 @@ export default function UserFormPage({ isNew }: UserFormPageProps) {
 		}
 		try {
 			if (isNew) {
-				await createUser({
+				const created = await createUser({
 					first_name: first_name.trim(),
 					last_name: last_name.trim(),
 					email: email.trim(),
@@ -275,7 +275,11 @@ export default function UserFormPage({ isNew }: UserFormPageProps) {
 					warehouse_id: warehouse_id || undefined,
 					role_id: role_id || null
 				}).unwrap();
-				toast.success('User created');
+				if (created?.credentials_emailed === false) {
+					toast.error(`User created, but the welcome email to ${email.trim()} could not be sent. Open the user and resend it.`);
+				} else {
+					toast.success(`User created. A welcome email was sent to ${email.trim()}.`);
+				}
 			} else if (userId) {
 				const baseline = editBaselineRef.current;
 				const wCur = normId(warehouse_id);
@@ -552,7 +556,11 @@ export default function UserFormPage({ isNew }: UserFormPageProps) {
 										required
 										fullWidth
 										disabled={!isNew}
-										helperText={!isNew ? 'Email cannot be changed after creation' : undefined}
+										helperText={
+											!isNew
+												? 'Email cannot be changed after creation'
+												: 'A welcome email with a temporary password will be sent to this address'
+										}
 										sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2 } }}
 										InputProps={{
 											startAdornment: (

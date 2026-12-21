@@ -232,9 +232,18 @@ const UserForm = ({ navigation, route }) => {
                 if (isEdit) {
                     await usersApi.update(editUser.id, updatePayload);
                 } else {
-                    await usersApi.create({ ...fullBody, registration_method: 'manual' });
+                    const created = await usersApi.create({ ...fullBody, registration_method: 'manual' });
+                    const emailed = created?.credentials_emailed !== false;
+                    AppAlert.alert(
+                        emailed ? 'Success' : 'User created',
+                        emailed
+                            ? `User created. A welcome email was sent to ${fullBody.email}.`
+                            : `User created, but the welcome email to ${fullBody.email} could not be sent. Open the user and resend it.`,
+                        [{ text: 'OK', onPress: () => navigation.goBack() }],
+                    );
+                    return;
                 }
-                AppAlert.alert('Success', `User ${isEdit ? 'updated' : 'created'} successfully.`, [
+                AppAlert.alert('Success', 'User updated successfully.', [
                     { text: 'OK', onPress: () => navigation.goBack() },
                 ]);
             } catch (err) {

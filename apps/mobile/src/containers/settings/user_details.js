@@ -24,6 +24,7 @@ const UserDetails = ({ navigation, route }) => {
     const [showDeleteModal, setShowDeleteModal] = useState(false);
     const [deleteReason, setDeleteReason] = useState('');
     const [deleting, setDeleting] = useState(false);
+    const [resending, setResending] = useState(false);
     const [loading, setLoading] = useState(!initialUser && !!userId);
     const formatDateAndTime = (date) => {
         if (!date) return '';
@@ -220,6 +221,28 @@ const UserDetails = ({ navigation, route }) => {
         !isSelf && !isSuperAdminTarget && hasPermission(currentUser, 'users.delete');
     const canShowActiveToggle =
         !isSelf && !isSuperAdminTarget && hasPermission(currentUser, 'users.toggle_active');
+    const canResendWelcome =
+        !isSelf &&
+        !user?.deleted &&
+        user?.is_active !== false &&
+        user?.isActive !== false &&
+        !user?.last_login &&
+        Boolean(user?.must_reset_password) &&
+        hasPermission(currentUser, ['users.create', 'users.update']);
+
+    const handleResendWelcome = async () => {
+        if (!user?.id || resending) return;
+        try {
+            setResending(true);
+            await usersApi.resendCredentials(user.id);
+            AppAlert.alert('Sent', `Welcome email sent to ${user.email || 'the user'}.`);
+        } catch (err) {
+            const msg = err?.response?.data?.message || err?.message || 'The welcome email could not be sent.';
+            AppAlert.alert('Error', msg);
+        } finally {
+            setResending(false);
+        }
+    };
 
     return (
         <SafeAreaView edges={['bottom', 'left', 'right']} style={[styles.container, { backgroundColor: colors.background }]}>
@@ -316,6 +339,31 @@ const UserDetails = ({ navigation, route }) => {
                         </TouchableOpacity>
                     ) : null}
                 </View>
+
+                {canResendWelcome ? (
+                    <TouchableOpacity
+                        activeOpacity={0.7}
+                        disabled={resending}
+                        onPress={handleResendWelcome}
+                        style={{
+                            backgroundColor: colors.surface,
+                            borderRadius: 12,
+                            padding: 16,
+                            marginBottom: 20,
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            opacity: resending ? 0.6 : 1,
+                        }}
+                    >
+                        <Lucide name="mail" size={18} color={config.THEME_COLOR} />
+                        <AppText
+                            label={resending ? 'Sending welcome email…' : 'Resend welcome email'}
+                            fontSize={15}
+                            color={config.THEME_COLOR}
+                            style={{ marginLeft: 10 }}
+                        />
+                    </TouchableOpacity>
+                ) : null}
 
                 {!user.deleted && canShowActiveToggle ? (
                     <View style={{ backgroundColor: colors.surface, borderRadius: 12, padding: 20, marginBottom: 20, elevation: 2, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.1, shadowRadius: 2 }}>

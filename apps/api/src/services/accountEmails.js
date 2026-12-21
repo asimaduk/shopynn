@@ -57,26 +57,40 @@ export function buildPasswordResetEmail({ firstName, email, temporaryPassword, e
 }
 
 /** Login details for a staff member or field agent whose account someone else created. */
-export function buildAccountCredentialsEmail({ firstName, email, temporaryPassword, expiresIn = "30 minutes", accountKind = "account" }) {
+export function buildAccountCredentialsEmail({
+    firstName,
+    email,
+    temporaryPassword,
+    expiresIn = "24 hours",
+    accountKind = "account",
+    shopName,
+} = {}) {
     const name = firstName || "there";
     const isAgent = accountKind === "agent";
+    const shop = shopName && String(shopName).trim();
+    const welcome = isAgent
+        ? "Welcome to the Shopynn agent team."
+        : shop
+          ? `Welcome to ${shop}.`
+          : "Welcome to Shopynn.";
     const intro = isAgent
-        ? "Your Shopynn field agent account has been approved. Here are your sign-in details:"
-        : "A Shopynn account has been created for you. Here are your sign-in details:";
-    const afterExpiry = isAgent ? ' If it expires, use "Forgot password" on the sign-in screen.' : "";
+        ? "Your field agent account has been approved. Here are your sign-in details:"
+        : "We're glad to have you. Your Shopynn account is ready, and you can sign in with the details below.";
+    const afterExpiry = ' If it expires, use "Forgot password" on the sign-in screen.';
     return {
-        subject: isAgent ? "Your Shopynn agent account is ready" : "Your Shopynn account is ready",
+        subject: isAgent ? "Your Shopynn agent account is ready" : "Welcome to Shopynn",
         html: renderEmail({
-            heading: isAgent ? "Welcome to the Shopynn agent team" : "Your account is ready",
-            preheader: "Your sign-in details are inside.",
+            heading: isAgent ? "Welcome to the Shopynn agent team" : "Welcome to Shopynn",
+            preheader: isAgent ? "Your sign-in details are inside." : `${welcome} Your sign-in details are inside.`,
             body: [
                 greeting(name),
+                paragraph(escapeHtml(welcome)),
                 paragraph(intro),
                 detailsTable([
                     ["Email", escapeHtml(email)],
                     ["Temporary password", escapeHtml(temporaryPassword), { mono: true }],
                 ]),
-                paragraph(`For your security, this temporary password expires in <strong>${expiresIn}</strong> and must be changed when you first sign in.${afterExpiry}`),
+                paragraph(`For your security, this temporary password expires in <strong>${escapeHtml(expiresIn)}</strong> and must be changed when you first sign in.${afterExpiry}`),
                 button(signInUrl(), "Sign in to Shopynn"),
                 paragraph("You can also sign in from the Shopynn mobile app with the same details.", { muted: true, small: true }),
                 notice("Weren't expecting this? Contact Shopynn support right away.", "warning"),
@@ -85,6 +99,8 @@ export function buildAccountCredentialsEmail({ firstName, email, temporaryPasswo
         }),
         text: [
             `Hi ${name},`,
+            "",
+            welcome,
             "",
             intro,
             "",

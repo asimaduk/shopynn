@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, StyleSheet, TouchableOpacity, Image, Dimensions, ScrollView, Platform, StatusBar } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import Animated, {
     useAnimatedScrollHandler,
@@ -56,7 +56,8 @@ const SLIDES = [
 const AnimatedScrollView = Animated.createAnimatedComponent(ScrollView);
 
 const GetStarted = ({ navigation }) => {
-    const { colors, isDark } = useTheme();
+    const { colors } = useTheme();
+    const insets = useSafeAreaInsets();
     const isFocused = useIsFocused();
     const scrollX = useSharedValue(0);
     const [currentIndex, setCurrentIndex] = useState(0);
@@ -163,7 +164,7 @@ const GetStarted = ({ navigation }) => {
                     backgroundColor={config.THEME_COLOR}
                 />
             ) : null}
-            <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
+            <SafeAreaView style={styles.safeArea} edges={['top']}>
                 <View style={styles.skipRow}>
                     <TouchableOpacity activeOpacity={0.8} onPress={skip} style={styles.skipBtn}>
                         <AppText label="Skip" fontSize={15} color={colors.textSecondary} />
@@ -190,14 +191,14 @@ const GetStarted = ({ navigation }) => {
                     ))}
                 </AnimatedScrollView>
 
-                <View style={styles.footer}>
+                <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 12) + 12 }]}>
                     <PaginationDots count={SLIDES.length} scrollX={scrollX} />
                     <TouchableOpacity
                         activeOpacity={0.85}
                         onPress={goToLogin}
                         style={styles.getStartedBtn}>
-                        <AppText label="Get Started" variant={1} fontSize={17} color={colors.textInverse} />
-                        <Lucide name="move-right" color={colors.textInverse} size={20} style={{ marginLeft: 10 }} />
+                        <AppText label="Get Started" variant={1} fontSize={17} color="#ffffff" />
+                        <Lucide name="move-right" color="#ffffff" size={20} style={{ marginLeft: 10 }} />
                     </TouchableOpacity>
                 </View>
             </SafeAreaView>
@@ -333,8 +334,6 @@ const styles = StyleSheet.create({
     footer: {
         paddingHorizontal: 24,
         paddingTop: 16,
-        // SafeAreaView edges include bottom; keep a little breathing room above the inset
-        paddingBottom: Platform.OS === 'android' ? 16 : 24,
     },
     dotsRow: {
         flexDirection: 'row',

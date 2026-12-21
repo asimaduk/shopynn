@@ -362,7 +362,8 @@ export const getUserDetailsService = async (id) => {
             u.is_active,
             u.tenant_id,
             u.warehouse_id,
-            w.name AS warehouse_name
+            w.name AS warehouse_name,
+            (u.temporary_password IS NOT NULL AND u.temporary_password = u.password) AS must_reset_password
          FROM users u
          LEFT JOIN warehouses w ON u.warehouse_id = w.id
          WHERE u.id = $1`,
@@ -437,12 +438,24 @@ async function assertNotCustomerPortalUser(userId) {
     }
 }
 
+const STAFF_TEMP_PASSWORD_MS = 24 * 60 * 60 * 1000;
+
 const sendCredentials = async (data) => {
     try {
         await sendEmailService(data);
+        return true;
     } catch (err) {
         console.error(`[new user credentials] email send failed for ${maskEmail(data?.receipient)}; reset the password to resend: ${err?.message || "n/a"}`);
+        return false;
     }
+}
+
+async function shopNameForTenant(tenantId) {
+    if (!tenantId) return null;
+    const result = await pool.query(`SELECT name, organization FROM tenants WHERE id = $1 LIMIT 1`, [tenantId]);
+    const row = result.rows[0];
+    const shop = String(row?.organization || row?.name || "").trim();
+    return shop || null;
 }
 
 const sendNewPassword = async (data) => {
@@ -467,7 +480,7 @@ export const createUserService = async (payload) => {
         warehouse_id,
         user_permissions = [],
         assigned_by_user_id,
-        email_credentials = false,
+        email_credentials = true,
     } = payload;
 
     // console.log('user create payload',payload);
@@ -562,7 +575,7 @@ export const createUserService = async (payload) => {
         true,
         method,
         resolvedWarehouseId,
-        ownChosenPassword ? null : new Date(Date.now() + 30 * 60 * 1000), // 30 minutes
+        ownChosenPassword ? null : new Date(Date.now() + STAFF_TEMP_PASSWORD_MS),
     ]
     // console.log('values',values);
     const result = await pool.query(
@@ -663,15 +676,23 @@ export const createUserService = async (payload) => {
             Boolean(plainPassword) && !password &&
             isManual &&
             (isOnboarding || email_credentials);
+        let credentialsEmailed = null;
         if (sendCreds) {
-            sendCredentials({
+            const shopName = await shopNameForTenant(tenant_id);
+            credentialsEmailed = await sendCredentials({
                 from: "noreply",
                 sender_name: "Shopynn",
                 receipient: normalizedEmail,
-                ...buildAccountCredentialsEmail({ firstName: first_name, email: normalizedEmail, temporaryPassword: plainPassword }),
+                ...buildAccountCredentialsEmail({
+                    firstName: first_name,
+                    email: normalizedEmail,
+                    temporaryPassword: plainPassword,
+                    expiresIn: "24 hours",
+                    shopName,
+                }),
             });
         }
-        return { id: newUser.id };
+        return { id: newUser.id, credentials_emailed: credentialsEmailed };
     }
 
     return { status: "Errored" };
@@ -971,6 +992,60 @@ export const activateUserWithCredentialsService = async (userId) => {
         }),
     });
     return { status: 200 };
+};
+
+/** New temporary password for a staff member who has not signed in yet. */
+export const resendStaffCredentialsService = async ({ userId, tenantId }) => {
+    const result = await pool.query(
+        `SELECT id, first_name, email, tenant_id, is_active, deleted, last_login,
+                (temporary_password IS NOT NULL AND temporary_password = password) AS must_reset_password
+         FROM users
+         WHERE id = $1
+         LIMIT 1`,
+        [userId]
+    );
+    if (!result.rowCount || String(result.rows[0].tenant_id) !== String(tenantId)) {
+        return { status: 404, message: "User not found." };
+    }
+    const user = result.rows[0];
+    if (user.deleted) return { status: 400, message: "This user has been deleted." };
+    await assertNotCustomerPortalUser(user.id);
+    if (!user.is_active) return { status: 400, message: "Activate this user before resending the welcome email." };
+    if (user.last_login) return { status: 400, message: "This user has already signed in." };
+    if (!user.must_reset_password) {
+        return { status: 400, message: "This user has already chosen a password." };
+    }
+
+    const plainPassword = generatePassword(12);
+    const passwordHash = await bcrypt.hash(plainPassword, saltRounds);
+    await pool.query(
+        `UPDATE users
+         SET password = $1,
+             temporary_password = $1,
+             password_expires_at = $2,
+             token_version = token_version + 1,
+             updated_at = $3
+         WHERE id = $4`,
+        [passwordHash, new Date(Date.now() + STAFF_TEMP_PASSWORD_MS), new Date(), user.id]
+    );
+
+    const shopName = await shopNameForTenant(user.tenant_id);
+    const emailed = await sendCredentials({
+        from: "noreply",
+        sender_name: "Shopynn",
+        receipient: user.email,
+        ...buildAccountCredentialsEmail({
+            firstName: user.first_name,
+            email: user.email,
+            temporaryPassword: plainPassword,
+            expiresIn: "24 hours",
+            shopName,
+        }),
+    });
+    if (!emailed) {
+        return { status: 502, message: "The welcome email could not be sent. Try again." };
+    }
+    return { status: 200, credentials_emailed: true };
 };
 
 export const forgotPasswordService = async (email) => {

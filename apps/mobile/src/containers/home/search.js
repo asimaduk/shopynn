@@ -64,6 +64,27 @@ const PRODUCTS_CACHE_META_KEY = 'SHOPYNN_PRODUCTS_CACHE_META_V1';
 //     },
 // };
 
+/** Known stock for this warehouse, or null when the quantity is unknown. */
+function stockQtyFor(item, warehouseId) {
+    const storeRows = Array.isArray(item?.stores_quantities) ? item.stores_quantities : null;
+    if (warehouseId && storeRows) {
+        const match = storeRows.find((s) => String(s.warehouse_id) === String(warehouseId));
+        const raw = match?.quantity_available;
+        if (raw === null || raw === undefined || raw === '') return 0;
+        const qty = Number(raw);
+        return Number.isNaN(qty) ? 0 : qty;
+    }
+    const inventoryRaw = item?.inventory;
+    if (inventoryRaw === null || inventoryRaw === undefined || inventoryRaw === '') return null;
+    const qty = Number(inventoryRaw);
+    return Number.isNaN(qty) ? null : qty;
+}
+
+function isOutOfStock(item, warehouseId) {
+    const qty = stockQtyFor(item, warehouseId);
+    return qty !== null && qty < 1;
+}
+
 const formatCurrency = (value) => {
   const amount = Number(value) || 0;
   if (amount >= 1000000) {
@@ -75,7 +96,7 @@ const formatCurrency = (value) => {
 }
 
 // Animated Product Item Component
-const ProductItem = ({ item, index, isSelected, multipleSelect, onPress, warehouseId }) => {
+const ProductItem = ({ item, index, isSelected, multipleSelect, onPress, warehouseId, unavailable }) => {
     const { colors } = useTheme();
     const scale = useSharedValue(isSelected ? 1 : 0);
     const opacity = useSharedValue(isSelected ? 1 : 0);
@@ -117,6 +138,7 @@ const ProductItem = ({ item, index, isSelected, multipleSelect, onPress, warehou
     });
 
     const handlePress = () => {
+        if (unavailable) return;
         itemScale.value = withSpring(0.98, { damping: 15, stiffness: 300 }, () => {
             itemScale.value = withSpring(1, { damping: 15, stiffness: 300 });
         });
@@ -124,10 +146,8 @@ const ProductItem = ({ item, index, isSelected, multipleSelect, onPress, warehou
     };
 
     const hasThumbnail = Boolean(item.thumbnail);
-    const storeRows = Array.isArray(item.stores_quantities) ? item.stores_quantities : null;
-    const stockQty = warehouseId && storeRows
-        ? Number(storeRows.find((s) => String(s.warehouse_id) === String(warehouseId))?.quantity_available) || 0
-        : item.inventory;
+    const stockQty = stockQtyFor(item, warehouseId);
+    const stockLabel = unavailable ? 'Out of stock' : `${stockQty ?? 0} in Stock`;
 
     return (
         <Animated.View style={[
@@ -139,11 +159,13 @@ const ProductItem = ({ item, index, isSelected, multipleSelect, onPress, warehou
               justifyContent: 'space-between',
               alignItems: 'center',
               marginBottom: 10,
+              opacity: unavailable ? 0.45 : 1,
             },
             itemStyle
         ]}>
             <TouchableOpacity
-                activeOpacity={0.6}
+                activeOpacity={unavailable ? 1 : 0.6}
+                disabled={unavailable}
                 onPress={handlePress}
                 style={{ flex: 1, flexDirection: 'row', alignItems: 'center', minWidth: 0 }}
             >
@@ -174,7 +196,7 @@ const ProductItem = ({ item, index, isSelected, multipleSelect, onPress, warehou
                 )}
                 <View style={{flex:1,padding:4,marginRight:10,minWidth:0}}>
                     <AppText label={item.name} variant={1} fontSize={16} color={colors.text} numberOfLines={1}/> 
-                    <AppText label={`${stockQty} in Stock`} variant={2} fontSize={13} color={colors.textSecondary} /> 
+                    <AppText label={stockLabel} variant={2} fontSize={13} color={unavailable ? colors.error : colors.textSecondary} /> 
                 </View>
                 <View style={{flexDirection:'row',alignItems:'center',flexShrink:0}}>
                     <AppText label={formatCurrency(item.unit_price)} variant={1} color={colors.text} />
@@ -204,6 +226,8 @@ const Search = ({ navigation, route }) => {
     const onSelect = route.params?.onSelect;
     const onMultiSelect = route.params?.onMultiSelect;
     const barcodeFilter = route.params?.barcodeFilter;
+    const requireStock = route.params?.requireStock === true;
+    const warehouseId = route.params?.warehouseId;
     // const showProductVoice = source_nav === 'inventory' || source_nav === 'purchases';
 
     // const voiceSearch = useVoiceSearch({
@@ -294,7 +318,7 @@ const Search = ({ navigation, route }) => {
         : products;
 
     const handleMultiSelect = () => {
-        const records = Object.values(selectedItems);
+        const records = Object.values(selectedItems).filter((item) => !requireStock || !isOutOfStock(item, warehouseId));
         if (onMultiSelect) {
             onMultiSelect(records);
         }
@@ -457,8 +481,10 @@ const Search = ({ navigation, route }) => {
                             index={index}
                             isSelected={!!selectedItems[item.id]}
                             multipleSelect={multipleSelect}
-                            warehouseId={route.params?.warehouseId}
+                            warehouseId={warehouseId}
+                            unavailable={requireStock && isOutOfStock(item, warehouseId)}
                             onPress={() => {
+                                if (requireStock && isOutOfStock(item, warehouseId)) return;
                                 if (multipleSelect) {
                                     const tmp = { ...selectedItems };
                                     if (tmp[item.id]) {

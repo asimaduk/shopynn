@@ -15,7 +15,9 @@ import FuseSvgIcon from '@fuse/core/FuseSvgIcon';
 import FuseLoading from '@fuse/core/FuseLoading';
 import Link from '@fuse/core/Link';
 import PageBreadcrumb from 'src/components/PageBreadcrumb';
-import { useGetUserQuery, type SystemUser } from '../../../../apps/settings/users/UsersApi';
+import { useGetUserQuery, useResendUserCredentialsMutation, type SystemUser } from '../../../../apps/settings/users/UsersApi';
+import toast from 'react-hot-toast';
+
 
 function roleLabel(user: SystemUser) {
 	const names = user.roles?.map((r) => r.name).filter(Boolean).join(', ');
@@ -147,6 +149,19 @@ export default function ViewUserPage() {
 	const { data: user, isLoading, isError } = useGetUserQuery(userId ?? '', {
 		skip: !userId
 	});
+	const [resendCredentials, { isLoading: resending }] = useResendUserCredentialsMutation();
+
+	const handleResendCredentials = async () => {
+		if (!userId) return;
+		try {
+			await resendCredentials(userId).unwrap();
+			toast.success(`Welcome email sent to ${user?.email || 'the user'}.`);
+		} catch (err: unknown) {
+			const message =
+				(err as { data?: { message?: string } })?.data?.message || 'The welcome email could not be sent.';
+			toast.error(message);
+		}
+	};
 
 	if (!userId) {
 		return (
@@ -292,6 +307,19 @@ export default function ViewUserPage() {
 											startIcon={<FuseSvgIcon size={18}>heroicons-outline:shopping-cart</FuseSvgIcon>}
 										>
 											Sales
+										</Button>
+									)}
+									{!isDeleted && !isCustomerAccount && !user.last_login && user.must_reset_password && (
+										<Button
+											variant="outlined"
+											color="primary"
+											size="medium"
+											disabled={resending}
+											onClick={handleResendCredentials}
+											sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}
+											startIcon={<FuseSvgIcon size={18}>heroicons-outline:envelope</FuseSvgIcon>}
+										>
+											{resending ? 'Sending…' : 'Resend welcome email'}
 										</Button>
 									)}
 									{!isDeleted && !isCustomerAccount && (
