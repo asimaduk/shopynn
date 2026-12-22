@@ -17,6 +17,11 @@ const FEATURE_PREFIX_COPY: Record<string, UpgradeCopy> = {
 		description: 'Move inventory between branches with full transfer history.',
 		bullets: ['Create transfers between warehouses', 'Track in-transit stock', 'Audit trail per branch']
 	},
+	'inventory.correct': {
+		featureTitle: 'Correct stock',
+		description: 'Set one product to the quantity you counted.',
+		bullets: ['One product at a time', 'Counted quantity and reason', 'Included on every plan']
+	},
 	'adjustments.': {
 		featureTitle: 'Stock adjustments',
 		description: 'Correct quantities after counts, damage, or shrinkage.',
@@ -105,6 +110,7 @@ const FEATURE_PREFIX_COPY: Record<string, UpgradeCopy> = {
 };
 
 const NAV_ID_COPY: Record<string, UpgradeCopy> = {
+	'inventory.correct': FEATURE_PREFIX_COPY['inventory.correct'],
 	'inventory.transfers': FEATURE_PREFIX_COPY['transfers.'],
 	'inventory.adjust.quantities': FEATURE_PREFIX_COPY['adjustments.'],
 	'inventory.stock-count': FEATURE_PREFIX_COPY['stock_counts.'],

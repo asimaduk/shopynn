@@ -42,6 +42,7 @@ const FREE_TIER_FEATURES = new Set([
 	'dashboard.view',
 	'inventory.view',
 	'products.view',
+	'inventory.correct',
 	'categories.view',
 	'sales.view',
 	'sales.create',

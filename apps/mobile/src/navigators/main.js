@@ -55,6 +55,7 @@ import AdjustedQuantities from '../containers/home/adjusted_quantities';
 import ProductCategories from '../containers/settings/product_categories';
 import NewTransfer from '../containers/home/new_transfer';
 import NewAdjustments from '../containers/home/new_adjustments';
+import CorrectStock from '../containers/home/correct_stock';
 import PendingSales from '../containers/home/pending_sales';
 import GoLiveWizard from '../containers/settings/go_live_wizard';
 import PendingMomoPayments from '../containers/home/pending_momo_payments';
@@ -521,6 +522,7 @@ function MainNavigator({ user, onNavigationStateChange }) {
                 <Stack.Screen name="ProductCategories" component={ProductCategories} options={{ headerShown: false }} />
                 <Stack.Screen name="NewTransfer" component={NewTransfer} options={{ headerShown: false }} />
                 <Stack.Screen name="NewAdjustments" component={NewAdjustments} options={{ headerShown: false }} />
+                <Stack.Screen name="CorrectStock" component={CorrectStock} options={{ headerShown: false }} />
                 <Stack.Screen name="PendingSales" component={PendingSales} options={{ headerShown: false }} />
                 <Stack.Screen name="GoLiveWizard" component={GoLiveWizard} options={{ headerShown: false }} />
                 <Stack.Screen name="PendingMomoPayments" component={PendingMomoPayments} options={{ headerShown: false }} />

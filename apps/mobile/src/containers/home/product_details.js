@@ -43,6 +43,7 @@ const ProductDetails = ({ navigation, route }) => {
         canManageCustomerSignupCodes(currentUser, subscriptionFeatures) &&
         hasPermission(user, 'warehouses.view');
     const canEditProduct = canAccessScreen(user, 'ProductForm', subscriptionFeatures);
+    const canCorrectStock = canAccessScreen(user, 'CorrectStock', subscriptionFeatures);
     const canViewTransactions = canAccessScreen(user, 'ProductTransactions', subscriptionFeatures);
     const canEditReorder = hasPermission(user, ['products.update']);
     const canToggleStatus = hasPermission(user, ['products.toggle_status', 'products.update', 'products.delete']);
@@ -317,6 +318,15 @@ const ProductDetails = ({ navigation, route }) => {
                     style={styles.headerBtn}
                 >
                     <Lucide name="list-ordered" color={config.THEME_COLOR} size={22} />
+                </TouchableOpacity>
+            ) : null}
+            {canCorrectStock ? (
+                <TouchableOpacity
+                    activeOpacity={0.7}
+                    onPress={() => navigation.navigate('CorrectStock', { product })}
+                    style={styles.headerBtn}
+                >
+                    <Lucide name="clipboard-check" color={config.THEME_COLOR} size={22} />
                 </TouchableOpacity>
             ) : null}
             {canEditProduct ? (

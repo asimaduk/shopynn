@@ -16,6 +16,7 @@ const STATIC_PLANS = [
     features: [
       "1 branch · 2 users",
       "Inventory, products, sales & purchases",
+      "Correct stock for one product",
       "Cash, MoMo, and credit",
       "Customers & suppliers",
       "Share or print receipts · reports",
@@ -30,6 +31,7 @@ const STATIC_PLANS = [
     features: [
       "Up to 2 branches · up to 5 users",
       "Stock transfers between those branches",
+      "Correct stock for one product",
       "Inventory, products, sales & purchases",
       "Customers & suppliers (create & edit)",
       "Share or print receipts · reports & export",

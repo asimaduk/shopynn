@@ -16,9 +16,13 @@ import store from '@/store/store';
 import { URLS } from '@/configs/settingsConfig';
 import { formatGhsCurrency } from '../../dashboards/analytics/daily-sales/formatGhsCurrency';
 import { formatQty } from '@/utils/formatQty';
+import useUser from '@auth/useUser';
+import { evaluateFeatureAccess } from '@auth/permissions';
 
 function ProductsTable() {
 	const navigate = useNavigate();
+	const { data: user } = useUser();
+	const canCorrectStock = evaluateFeatureAccess(user, ['inventory.correct'], undefined, ['inventory.correct']).allowed;
 
 	//let { data: _products, isLoading, refetch } = useGetECommerceProductsQuery(null,{refetchOnMountOrArgChange: true});
 	const [toggleProductStatus] = useToggleProductStatusMutation();
@@ -309,6 +313,22 @@ function ProductsTable() {
 						</ListItemIcon>
 						Edit
 					</MenuItem>,
+					...(canCorrectStock
+						? [
+								<MenuItem
+									key="correct-stock"
+									onClick={() => {
+										closeMenu();
+										navigate(`/inventory/correct-stock?product=${encodeURIComponent(row.original.id)}`);
+									}}
+								>
+									<ListItemIcon>
+										<FuseSvgIcon>heroicons-outline:clipboard-document-check</FuseSvgIcon>
+									</ListItemIcon>
+									Correct stock
+								</MenuItem>
+							]
+						: []),
 					<MenuItem
 						key={2}
 						onClick={() => {

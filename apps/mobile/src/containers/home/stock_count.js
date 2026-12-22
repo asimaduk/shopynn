@@ -11,12 +11,13 @@ import useTheme from '../../hooks/useTheme';
 import AppModal from '../../components/app_modal';
 import { products as productsApi, warehouses as warehousesApi, stockCounts as stockCountsApi, normalizeList } from '../../services/api';
 import AppAlert from '../../utils/appAlert';
-import { hasFeature, hasPermission } from '../../utils/permissions';
+import { canAccessScreen, hasFeature, hasPermission } from '../../utils/permissions';
 
 const StockCount = ({ navigation }) => {
     const { colors } = useTheme();
     const user = useSelector(({ user }) => user);
     const subscriptionFeatures = useSelector(({ appSettings }) => appSettings?.subscriptionFeatures || []);
+    const canCountStock = canAccessScreen(user, 'StockCount', subscriptionFeatures);
     const canPickStore =
         hasPermission(user, 'stores.multi_access') && hasFeature(user, 'stores.multi_access', subscriptionFeatures);
 
@@ -177,6 +178,21 @@ const StockCount = ({ navigation }) => {
             },
         ]);
     };
+
+    if (!canCountStock) {
+        return (
+            <SafeAreaView edges={['bottom', 'left', 'right']} style={[styles.safe, { backgroundColor: colors.background }]}>
+                <ScreenHeader onPress={() => navigation.goBack()} label="Stock count / Audit" />
+                <View style={{ padding: 16 }}>
+                    <AppText
+                        label="Stock count is included on Business and above."
+                        fontSize={14}
+                        color={colors.textSecondary}
+                    />
+                </View>
+            </SafeAreaView>
+        );
+    }
 
     return (
         <SafeAreaView edges={['bottom', 'left', 'right']} style={[styles.safe, { backgroundColor: colors.background }]}>

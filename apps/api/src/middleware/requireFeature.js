@@ -55,4 +55,31 @@ export const hasFeature = (req, featureName) => {
     return features.some((f) => (typeof f === "string" ? f : String(f)).toLowerCase() === key);
 };
 
+/** Require at least one of the listed plan features. */
+export const requireAnyFeature = (...requiredFeatures) => {
+    return (req, res, next) => {
+        if (!req.subscription?.features) {
+            return res.status(403).json({
+                error: "Subscription features could not be determined.",
+                code: "SUBSCRIPTION_FEATURES_UNKNOWN",
+            });
+        }
+
+        const allowed = new Set(
+            req.subscription.features.map((f) => String(f).toLowerCase().trim()).filter(Boolean)
+        );
+        const matched = requiredFeatures.some((f) => allowed.has(String(f).toLowerCase().trim()));
+
+        if (!matched) {
+            return res.status(403).json({
+                error: "Your subscription does not include access to this feature.",
+                code: "FEATURE_NOT_AVAILABLE",
+                requiredFeatures: requiredFeatures.map((f) => String(f).toLowerCase().trim()),
+            });
+        }
+
+        next();
+    };
+};
+
 export default requireFeature;

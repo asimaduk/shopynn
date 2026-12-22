@@ -61,6 +61,7 @@ const Dashboard = ({ navigation, route }) => {
     const canNewPurchase = canAccessScreen(user, 'NewPurchase', subscriptionFeatures);
     const canTransfers = canAccessScreen(user, 'ProductTransfers', subscriptionFeatures);
     const canAdjustments = canAccessScreen(user, 'AdjustedQuantities', subscriptionFeatures);
+    const canCorrectStock = canAccessScreen(user, 'CorrectStock', subscriptionFeatures);
     const canReorder = canAccessScreen(user, 'ItemsToReorder', subscriptionFeatures);
     const canExpiring = canAccessScreen(user, 'ExpiringSoon', subscriptionFeatures);
     const canInventory = canAccessScreen(user, 'Inventory', subscriptionFeatures);
@@ -370,6 +371,15 @@ const Dashboard = ({ navigation, route }) => {
                                     style={[styles.quickActionBtn, { backgroundColor: '#6366f118' }]}>
                                     <Lucide name="package-check" size={22} color="#6366f1" />
                                     <AppText label="Transfer" fontSize={12} color="#6366f1" style={{ marginTop: 6 }} />
+                                </TouchableOpacity>
+                            )}
+                            {canCorrectStock && !canAdjustments && (
+                                <TouchableOpacity
+                                    activeOpacity={0.7}
+                                    onPress={() => navigation.navigate('CorrectStock')}
+                                    style={[styles.quickActionBtn, { backgroundColor: '#0f766e18' }]}>
+                                    <Lucide name="clipboard-check" size={22} color="#0f766e" />
+                                    <AppText label="Correct" fontSize={12} color="#0f766e" style={{ marginTop: 6 }} />
                                 </TouchableOpacity>
                             )}
                             {canAdjustments && (

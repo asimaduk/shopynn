@@ -27,6 +27,7 @@ INSERT INTO permissions (id, code, name, description, created_at) VALUES
 (gen_random_uuid()::text, 'products.import', 'Import products', 'Import products from file', now()),
 (gen_random_uuid()::text, 'products.export', 'Export products', 'Export products data', now()),
 (gen_random_uuid()::text, 'products.transactions.view', 'View product transactions', 'View product transaction history', now()),
+(gen_random_uuid()::text, 'inventory.correct', 'Correct stock', 'Set the counted quantity for one product', now()),
 (gen_random_uuid()::text, 'products.by_category.view', 'View products by category', 'Browse products by category', now()),
 
 -- Categories
@@ -238,6 +239,7 @@ JOIN (
             'products.view',
             'products.create',
             'products.update',
+            'inventory.correct',
             'categories.view',
             'sales.view',
             'sales.create',

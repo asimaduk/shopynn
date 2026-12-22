@@ -9,13 +9,15 @@ import { FlashList } from '@shopify/flash-list';
 import config from '../../config';
 import useTheme from '../../hooks/useTheme';
 import { stockCounts as stockCountsApi, normalizeList } from '../../services/api';
-import { hasPermission } from '../../utils/permissions';
+import { canAccessScreen, hasPermission, navigateToScreenOrUpgrade } from '../../utils/permissions';
 import { useFocusEffect } from '@react-navigation/native';
 
 const StockCountHistory = ({ navigation }) => {
     const { colors } = useTheme();
     const user = useSelector(({ user }) => user);
-    const canCreateStockCount = hasPermission(user, ['stock_counts.create']);
+    const subscriptionFeatures = useSelector(({ appSettings }) => appSettings?.subscriptionFeatures || []);
+    const subscriptionPlan = useSelector(({ appSettings }) => appSettings?.subscriptionPlan || null);
+    const canCreateStockCount = canAccessScreen(user, 'StockCount', subscriptionFeatures) && hasPermission(user, ['stock_counts.create']);
     const [data, setData] = useState([]);
     const [searchQuery, setSearchQuery] = useState('');
     const [isLoading, setIsLoading] = useState(false);
@@ -69,7 +71,7 @@ const StockCountHistory = ({ navigation }) => {
                 {canCreateStockCount ? (
                     <TouchableOpacity
                         activeOpacity={0.7}
-                        onPress={() => navigation.navigate('StockCount')}
+                        onPress={() => navigateToScreenOrUpgrade(navigation, user, 'StockCount', subscriptionFeatures, undefined, subscriptionPlan)}
                         style={[styles.headerBtn, { backgroundColor: colors.surface }]}
                     >
                         <Lucide name="plus" color={config.THEME_COLOR} size={18} />
@@ -146,7 +148,7 @@ const StockCountHistory = ({ navigation }) => {
                                 {!filtering && canCreateStockCount ? (
                                     <TouchableOpacity
                                         activeOpacity={0.8}
-                                        onPress={() => navigation.navigate('StockCount')}
+                                        onPress={() => navigateToScreenOrUpgrade(navigation, user, 'StockCount', subscriptionFeatures, undefined, subscriptionPlan)}
                                         style={[styles.emptyCta, { backgroundColor: config.THEME_COLOR }]}
                                     >
                                         <Lucide name="plus" size={16} color="#fff" />

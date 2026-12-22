@@ -68,6 +68,7 @@ const SETTINGS_ITEMS = [
     { section: 'Trading', title: 'Order Settlements', subtitle: 'Digital order revenue and payout balance', screen: 'OrderSettlements', icon: 'landmark', iconColor: '#2563eb' },
     { section: 'Inventory', title: 'Product Categories', subtitle: 'Organize products by category', screen: 'ProductCategories', icon: 'grid-3x3', iconColor: '#10b981' },
     { section: 'Inventory', title: 'Item Transfers', subtitle: 'Transfer items between locations', screen: 'ProductTransfers', icon: 'arrow-right-left', iconColor: config.THEME_COLOR },
+    { section: 'Inventory', title: 'Correct stock', subtitle: 'Set one product to the counted quantity', screen: 'CorrectStock', icon: 'pencil', iconColor: '#0f766e' },
     { section: 'Inventory', title: 'Adjust Quantities', subtitle: 'Update stock quantities', screen: 'AdjustedQuantities', icon: 'arrow-down-1-0', iconColor: '#f59e0b' },
     { section: 'Inventory', title: 'Stock count / Audit', subtitle: 'Count actual stock and create adjustments', screen: 'StockCountHistory', icon: 'clipboard-check', iconColor: '#0284c7' },
     { section: 'Inventory', title: 'Transactions', subtitle: 'View all product transactions', screen: 'ProductTransactions', icon: 'database', iconColor: '#6b7280' },
@@ -199,6 +200,7 @@ const Settings = ({ navigation, route }) => {
     const warehousesAccess = getScreenPlanAccess(user, 'Warehouses', subscriptionFeatures, subscriptionPlan);
     const transfersAccess = getScreenPlanAccess(user, 'ProductTransfers', subscriptionFeatures, subscriptionPlan);
     const ordersAccess = getScreenPlanAccess(user, 'Orders', subscriptionFeatures, subscriptionPlan);
+    const correctStockAccess = getScreenPlanAccess(user, 'CorrectStock', subscriptionFeatures, subscriptionPlan);
     const adjustmentsAccess = getScreenPlanAccess(user, 'AdjustedQuantities', subscriptionFeatures, subscriptionPlan);
     const stockCountAccess = getScreenPlanAccess(user, 'StockCountHistory', subscriptionFeatures, subscriptionPlan);
     const usersAccess = getScreenPlanAccess(user, 'Users', subscriptionFeatures, subscriptionPlan);
@@ -235,6 +237,7 @@ const Settings = ({ navigation, route }) => {
     const canWarehouses = warehousesAccess.show;
     const canTransfers = transfersAccess.show;
     const canOrders = ordersAccess.show;
+    const canCorrectStock = correctStockAccess.show;
     const canAdjustments = adjustmentsAccess.show;
     const canStockCount = stockCountAccess.show;
     const canUsers = usersAccess.show;
@@ -257,7 +260,7 @@ const Settings = ({ navigation, route }) => {
         canOrderPayments ||
         canOrderSettlements;
     const showInventorySection =
-        canCategories || canTransfers || canAdjustments || canStockCount || canTransactions;
+        canCategories || canTransfers || canCorrectStock || canAdjustments || canStockCount || canTransactions;
     const showPeopleSection = canCustomers || canUsers;
     const showExpensesSection = canExpenditures;
     const showSetupsSection =
@@ -1016,6 +1019,35 @@ const Settings = ({ navigation, route }) => {
                                                 <AppText label={'Transfer items between locations'} variant={2} color={colors.textTertiary} fontSize={12} style={{ marginTop: 2 }} />
                                             </View>
                                             {renderPlanGateTrailing(transfersAccess)}
+                                        </TouchableOpacity>
+                                    ),
+                                },
+                                {
+                                    key: 'correct-stock',
+                                    show: canCorrectStock,
+                                    node: (
+                                        <TouchableOpacity
+                                            activeOpacity={0.6}
+                                            onPress={() =>
+                                                navigateToScreenOrUpgrade(
+                                                    navigation,
+                                                    user,
+                                                    'CorrectStock',
+                                                    subscriptionFeatures,
+                                                    undefined,
+                                                    subscriptionPlan,
+                                                )
+                                            }
+                                            style={styles.menuItem}
+                                        >
+                                            <View style={[styles.menuIcon, { backgroundColor: colors.surfaceSecondary }]}>
+                                                <Lucide name="pencil" color="#0f766e" size={20} />
+                                            </View>
+                                            <View style={styles.menuContent}>
+                                                <AppText label={'Correct stock'} variant={2} color={colors.text} fontSize={15} />
+                                                <AppText label={'Set one product to the counted quantity'} variant={2} color={colors.textTertiary} fontSize={12} style={{ marginTop: 2 }} />
+                                            </View>
+                                            {renderPlanGateTrailing(correctStockAccess)}
                                         </TouchableOpacity>
                                     ),
                                 },

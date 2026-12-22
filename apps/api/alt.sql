@@ -432,6 +432,7 @@ JOIN (
             'products.view',
             'products.create',
             'products.update',
+            'inventory.correct',
             'categories.view',
             'sales.view',
             'sales.create',

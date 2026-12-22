@@ -61,6 +61,7 @@ export const CHOOSEABLE_SUBSCRIPTION_PLANS: readonly ChooseablePlan[] = [
 		features: [
 			'1 branch · 2 users',
 			'Inventory, products & categories',
+			'Correct stock for one product',
 			'Sales & purchases with returns',
 			'Cash, MoMo, and credit',
 			'Share or print sales receipts',
@@ -76,6 +77,7 @@ export const CHOOSEABLE_SUBSCRIPTION_PLANS: readonly ChooseablePlan[] = [
 		features: [
 			'Up to 2 branches · up to 5 users',
 			'Stock transfers between those branches',
+			'Correct stock for one product',
 			'Inventory, products & categories (create, import, export)',
 			'Sales & purchases with returns',
 			'Share or print sales receipts',

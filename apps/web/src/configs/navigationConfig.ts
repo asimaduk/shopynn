@@ -263,6 +263,15 @@ const navigationConfig: FuseNavItemType[] = [
 				requiredFeatures: ['transfers.view']
 			},
 			{
+				id: 'inventory.correct',
+				title: 'Correct stock',
+				type: 'item',
+				icon: 'heroicons-outline:pencil-square',
+				url: '/inventory/correct-stock',
+				requiredPermissions: ['inventory.correct'],
+				requiredFeatures: ['inventory.correct']
+			},
+			{
 				id: 'inventory.adjust.quantities',
 				title: 'Stock adjustments',
 				type: 'item',

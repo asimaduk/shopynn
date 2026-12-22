@@ -115,6 +115,7 @@ const Inventory = ({ navigation, route }) => {
     const canEditProduct = canCreateProduct;
     const canViewTransactions = canAccessScreen(user, 'ProductTransactions', subscriptionFeatures);
     const canChangePrice = hasPermission(user, 'products.change_price');
+    const canCorrectStock = canAccessScreen(user, 'CorrectStock', subscriptionFeatures);
     const [products, setProducts] = useState([]);
     const [filteredProducts, setFilteredProducts] = useState([]);
     const [searchQuery, setSearchQuery] = useState('');
@@ -481,35 +482,27 @@ const Inventory = ({ navigation, route }) => {
                 }}>
                 <View style={styles.modalContent}>
                     {selectedItem ? (
-                        <View style={[styles.modalHeroCard, { backgroundColor: colors.surfaceSecondary, borderColor: colors.border }]}>
-                            {selectedItem.thumbnail ? (
-                                <Image
-                                    source={{ uri: productImageUri(selectedItem.thumbnail) }}
-                                    style={[styles.modalHeroImage, { backgroundColor: colors.surface }]}
-                                    resizeMode="cover"
-                                />
-                            ) : (
-                                <View style={[styles.modalHeroImage, styles.modalHeroFallback, { backgroundColor: `${config.THEME_COLOR}18` }]}>
-                                    <Lucide name="image" size={28} color={colors.textTertiary} />
-                                </View>
-                            )}
-                            <View style={styles.modalHeroBody}>
-                                <AppText
-                                    label={selectedItem.name}
-                                    variant={1}
-                                    fontSize={16}
-                                    color={colors.text}
-                                    numberOfLines={2}
-                                />
-                                <AppText
-                                    label={`SKU ${selectedItem.sku || '—'}`}
-                                    fontSize={12}
-                                    color={colors.textTertiary}
-                                    style={{ marginTop: 4 }}
-                                />
-                                <View style={styles.modalHeroChips}>
+                        <View style={[styles.modalSummary, { backgroundColor: colors.surfaceSecondary, borderColor: colors.border }]}>
+                            <View style={styles.modalSummaryTop}>
+                                {selectedItem.thumbnail ? (
+                                    <Image
+                                        source={{ uri: productImageUri(selectedItem.thumbnail) }}
+                                        style={[styles.modalSummaryImage, { backgroundColor: colors.surface }]}
+                                        resizeMode="cover"
+                                    />
+                                ) : (
+                                    <View style={[styles.modalSummaryImage, styles.modalHeroFallback, { backgroundColor: colors.surface }]}>
+                                        <AppText label={productInitials(selectedItem.name)} variant={1} fontSize={14} color={colors.primary} />
+                                    </View>
+                                )}
+                                <View style={{ flex: 1, minWidth: 0 }}>
+                                    <AppText
+                                        label={`SKU ${selectedItem.sku || '—'}`}
+                                        fontSize={12}
+                                        color={colors.textSecondary}
+                                    />
                                     {selectedStockStatus ? (
-                                        <View style={[styles.modalStatusChip, { backgroundColor: selectedStockStatus.bg }]}>
+                                        <View style={[styles.modalStatusChip, { backgroundColor: selectedStockStatus.bg, alignSelf: 'flex-start', marginTop: 6 }]}>
                                             <View style={[styles.stockDot, { backgroundColor: selectedStockStatus.color }]} />
                                             <AppText
                                                 label={selectedStockStatus.label}
@@ -520,85 +513,113 @@ const Inventory = ({ navigation, route }) => {
                                             />
                                         </View>
                                     ) : null}
-                                    <View style={[styles.modalMetaChip, { backgroundColor: colors.surface }]}>
-                                        <Lucide name="boxes" size={12} color={colors.textSecondary} />
-                                        <AppText
-                                            label={`${formatQuantity(productListedQuantity(selectedItem))} units`}
-                                            fontSize={11}
-                                            color={colors.textSecondary}
-                                            style={{ marginLeft: 5 }}
-                                        />
-                                    </View>
                                 </View>
-                                <AppText
-                                    label={formatCurrency(selectedUnitPrice)}
-                                    variant={1}
-                                    fontSize={18}
-                                    color={config.THEME_COLOR}
-                                    style={{ marginTop: 10, fontVariant: ['tabular-nums'] }}
-                                />
                             </View>
+                            <View style={styles.modalMetricRow}>
+                                <View style={[styles.modalMetric, { backgroundColor: colors.surface }]}>
+                                    <AppText label="On hand" fontSize={11} color={colors.textTertiary} />
+                                    <AppText
+                                        label={formatQuantity(productListedQuantity(selectedItem))}
+                                        variant={1}
+                                        fontSize={18}
+                                        color={colors.text}
+                                        style={{ marginTop: 2 }}
+                                    />
+                                </View>
+                                <View style={[styles.modalMetric, { backgroundColor: colors.surface }]}>
+                                    <AppText label="Retail" fontSize={11} color={colors.textTertiary} />
+                                    <AppText
+                                        label={formatCurrency(selectedUnitPrice)}
+                                        variant={1}
+                                        fontSize={18}
+                                        color={colors.primary}
+                                        style={{ marginTop: 2 }}
+                                    />
+                                </View>
+                            </View>
+                            {Number(selectedItem.reorder_quantity) > 0 ? (
+                                <AppText
+                                    label={`Reorder at ${formatQuantity(selectedItem.reorder_quantity)}`}
+                                    fontSize={12}
+                                    color={colors.textSecondary}
+                                    style={{ marginTop: 8 }}
+                                />
+                            ) : null}
                         </View>
                     ) : null}
 
-                    <AppText
-                        label="Quick actions"
-                        variant={1}
-                        fontSize={12}
-                        color={colors.textTertiary}
-                        style={styles.modalSectionLabel}
-                    />
-
-                    <View style={styles.modalActionGrid}>
-                        <TouchableOpacity
-                            activeOpacity={0.7}
-                            onPress={() => closeMenuThen(() => navigation.navigate('ProductDetails', { product: selectedItem }))}
-                            style={[styles.modalActionTile, { backgroundColor: colors.surfaceSecondary, borderColor: colors.border }]}>
-                            <View style={[styles.modalActionIconWrap, { backgroundColor: colors.primaryShade }]}>
-                                <Lucide name="file-text" color={config.THEME_COLOR} size={22} />
-                            </View>
-                            <AppText label="Details" variant={1} fontSize={14} color={colors.text} style={{ marginTop: 10 }} />
-                            <AppText label="Full product info" fontSize={11} color={colors.textTertiary} style={{ marginTop: 3, textAlign: 'center' }} />
-                        </TouchableOpacity>
-
-                        {canViewTransactions ? (
-                        <TouchableOpacity
-                            activeOpacity={0.7}
-                            onPress={() => closeMenuThen(() => navigation.navigate('ProductTransactions', { product: selectedItem }))}
-                            style={[styles.modalActionTile, { backgroundColor: colors.surfaceSecondary, borderColor: colors.border }]}>
-                            <View style={[styles.modalActionIconWrap, { backgroundColor: colors.successLight || '#ecfdf5' }]}>
-                                <Lucide name="history" color="#10b981" size={22} />
-                            </View>
-                            <AppText label="Transactions" variant={1} fontSize={14} color={colors.text} style={{ marginTop: 10 }} />
-                            <AppText label="Sales & stock history" fontSize={11} color={colors.textTertiary} style={{ marginTop: 3, textAlign: 'center' }} />
-                        </TouchableOpacity>
-                        ) : null}
-
-                        {canEditProduct ? (
-                        <TouchableOpacity
-                            activeOpacity={0.7}
-                            onPress={() => closeMenuThen(() => navigation.navigate('ProductForm', { product: selectedItem }))}
-                            style={[styles.modalActionTile, { backgroundColor: colors.surfaceSecondary, borderColor: colors.border }]}>
-                            <View style={[styles.modalActionIconWrap, { backgroundColor: colors.warningLight || '#fffbeb' }]}>
-                                <Lucide name="pencil" color="#f59e0b" size={22} />
-                            </View>
-                            <AppText label="Edit" variant={1} fontSize={14} color={colors.text} style={{ marginTop: 10 }} />
-                            <AppText label="Update product" fontSize={11} color={colors.textTertiary} style={{ marginTop: 3, textAlign: 'center' }} />
-                        </TouchableOpacity>
-                        ) : null}
-
-                        {canChangePrice ? (
-                        <TouchableOpacity
-                            activeOpacity={0.7}
-                            onPress={openPriceChangeModal}
-                            style={[styles.modalActionTile, { backgroundColor: colors.surfaceSecondary, borderColor: colors.border }]}>
-                            <View style={[styles.modalActionIconWrap, { backgroundColor: `${config.THEME_COLOR}18` }]}>
-                                <Lucide name="badge-cent" color={config.THEME_COLOR} size={22} />
-                            </View>
-                            <AppText label="Price" variant={1} fontSize={14} color={colors.text} style={{ marginTop: 10 }} />
-                            <AppText label="Retail & wholesale" fontSize={11} color={colors.textTertiary} style={{ marginTop: 3, textAlign: 'center' }} />
-                        </TouchableOpacity>
-                        ) : null}
+                    <View style={[styles.modalActionList, { borderColor: colors.border, backgroundColor: colors.surface }]}>
+                        {[
+                            {
+                                key: 'details',
+                                show: true,
+                                icon: 'file-text',
+                                iconBg: colors.primaryShade,
+                                iconColor: colors.primary,
+                                title: 'Details',
+                                subtitle: 'Full product info',
+                                onPress: () => closeMenuThen(() => navigation.navigate('ProductDetails', { product: selectedItem })),
+                            },
+                            {
+                                key: 'correct',
+                                show: canCorrectStock,
+                                icon: 'clipboard-check',
+                                iconBg: colors.successLight,
+                                iconColor: colors.success,
+                                title: 'Correct stock',
+                                subtitle: 'Set the counted quantity',
+                                onPress: () => closeMenuThen(() => navigation.navigate('CorrectStock', { product: selectedItem })),
+                            },
+                            {
+                                key: 'transactions',
+                                show: canViewTransactions,
+                                icon: 'history',
+                                iconBg: colors.successLight,
+                                iconColor: colors.success,
+                                title: 'Transactions',
+                                subtitle: 'Sales and stock history',
+                                onPress: () => closeMenuThen(() => navigation.navigate('ProductTransactions', { product: selectedItem })),
+                            },
+                            {
+                                key: 'edit',
+                                show: canEditProduct,
+                                icon: 'pencil',
+                                iconBg: colors.warningLight,
+                                iconColor: colors.warning,
+                                title: 'Edit',
+                                subtitle: 'Update product details',
+                                onPress: () => closeMenuThen(() => navigation.navigate('ProductForm', { product: selectedItem })),
+                            },
+                            {
+                                key: 'price',
+                                show: canChangePrice,
+                                icon: 'badge-cent',
+                                iconBg: colors.primaryShade,
+                                iconColor: colors.primary,
+                                title: 'Price',
+                                subtitle: 'Retail and wholesale',
+                                onPress: openPriceChangeModal,
+                            },
+                        ].filter((action) => action.show).map((action, index, list) => (
+                            <TouchableOpacity
+                                key={action.key}
+                                activeOpacity={0.7}
+                                onPress={action.onPress}
+                                style={[
+                                    styles.modalActionRow,
+                                    index < list.length - 1 && { borderBottomWidth: 1, borderBottomColor: colors.border },
+                                ]}
+                            >
+                                <View style={[styles.modalActionIconWrap, { backgroundColor: action.iconBg }]}>
+                                    <Lucide name={action.icon} color={action.iconColor} size={18} />
+                                </View>
+                                <View style={{ flex: 1, minWidth: 0 }}>
+                                    <AppText label={action.title} variant={1} fontSize={15} color={colors.text} />
+                                    <AppText label={action.subtitle} fontSize={12} color={colors.textTertiary} style={{ marginTop: 2 }} />
+                                </View>
+                                <Lucide name="chevron-right" size={18} color={colors.textTertiary} />
+                            </TouchableOpacity>
+                        ))}
                     </View>
                 </View>
             </AppModal>
@@ -968,36 +989,38 @@ const styles = StyleSheet.create({
     modalContent: {
         paddingHorizontal: 14,
         paddingTop: 12,
-        paddingBottom: 20,
+        paddingBottom: 16,
     },
-    modalHeroCard: {
-        flexDirection: 'row',
-        alignItems: 'flex-start',
-        padding: 14,
-        borderRadius: 12,
+    modalSummary: {
+        padding: 12,
+        borderRadius: 14,
         borderWidth: 1,
-        marginBottom: 16,
+        marginBottom: 12,
     },
-    modalHeroImage: {
-        width: 72,
-        height: 72,
+    modalSummaryTop: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+    },
+    modalSummaryImage: {
+        width: 52,
+        height: 52,
         borderRadius: 12,
     },
     modalHeroFallback: {
         alignItems: 'center',
         justifyContent: 'center',
     },
-    modalHeroBody: {
-        flex: 1,
-        marginLeft: 14,
-        minWidth: 0,
-    },
-    modalHeroChips: {
+    modalMetricRow: {
         flexDirection: 'row',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        marginTop: 8,
-        gap: 6,
+        gap: 8,
+        marginTop: 12,
+    },
+    modalMetric: {
+        flex: 1,
+        borderRadius: 10,
+        paddingHorizontal: 10,
+        paddingVertical: 8,
     },
     modalStatusChip: {
         flexDirection: 'row',
@@ -1006,37 +1029,22 @@ const styles = StyleSheet.create({
         paddingHorizontal: 8,
         paddingVertical: 4,
     },
-    modalMetaChip: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        borderRadius: 999,
-        paddingHorizontal: 8,
-        paddingVertical: 4,
-    },
-    modalSectionLabel: {
-        marginBottom: 10,
-        marginLeft: 2,
-        textTransform: 'uppercase',
-        letterSpacing: 0.6,
-    },
-    modalActionGrid: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        justifyContent: 'space-between',
-    },
-    modalActionTile: {
-        width: '48%',
-        alignItems: 'center',
-        paddingVertical: 16,
-        paddingHorizontal: 10,
-        borderRadius: 12,
+    modalActionList: {
         borderWidth: 1,
-        marginBottom: 10,
+        borderRadius: 14,
+        overflow: 'hidden',
+    },
+    modalActionRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+        paddingHorizontal: 12,
+        paddingVertical: 12,
     },
     modalActionIconWrap: {
-        width: 48,
-        height: 48,
-        borderRadius: 24,
+        width: 36,
+        height: 36,
+        borderRadius: 10,
         justifyContent: 'center',
         alignItems: 'center',
     },

@@ -61,6 +61,7 @@ const MANAGER_PERMISSION_CODES = [
     "inventory.low_stock.view",
     "inventory.reorder.view",
     "inventory.expiring.view",
+    "inventory.correct",
     "adjustments.view",
     "adjustments.create",
     "adjustments.details.view",

@@ -13,12 +13,14 @@ Marketing names: **Solo**, **Starter** (Basic), **Business** (Standard), **Scale
 ### Solo
 
 - Same day-to-day till as Starter: **Inventory, Products, Sales, Purchases, Customers, Suppliers, receipts, reports**
+- **Correct stock** for one product
 - Limits: **1 branch, 2 users** (the owner counts as one)
 - Best for: an owner and one cashier. A second branch means Starter.
 
 ### Starter (Basic)
 
 - Core operations: **Inventory, Products, Sales, Purchases, Customers, Suppliers**
+- **Correct stock** for one product
 - Receipt sharing, customer/supplier create & edit
 - **Two branches** and **stock transfers** between them
 - Payments + subscription viewing
@@ -51,8 +53,8 @@ Marketing names: **Solo**, **Starter** (Basic), **Business** (Standard), **Scale
 
 ### Inventory & products
 
-- **Starter**: Inventory view, Products view, Categories view
-- **Business**: Adds Reorder view, Expiring stock view, **Stock counts**
+- **Free / Solo / Starter**: Inventory view, Products view, Categories view, **Correct stock** for one product
+- **Business**: Adds Reorder view, Expiring stock view, **Stock counts**, adjustment history
 - **Scale**: Full access
 
 ### Sales
@@ -75,7 +77,7 @@ Marketing names: **Solo**, **Starter** (Basic), **Business** (Standard), **Scale
 
 ### Transfers & adjustments (operational controls)
 
-- **Starter**: Transfers between its two branches (view/details/create/receive). Adjustments not included
+- **Solo / Starter**: Correct stock for one product. Starter also has transfers between its two branches. Adjustment history is not included
 - **Business**: Adjustments (view/details/create), plus transfers
 - **Scale**: Full access
 

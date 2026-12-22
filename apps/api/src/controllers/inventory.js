@@ -2,6 +2,8 @@ import { handleResponse } from "../util/handleresponse.js";
 import { assertOwnStockPayload } from "../util/tenantScope.js";
 import { hasMultiStoreAccess } from "../middleware/requirePermission.js";
 import { createBulkUpdatesService, getAllInventoriesService, getExpiringInventoriesService, getInventoryCountService, getSlowMovingInventoriesService, getStockSummaryService, getTopSellingInventoriesService, setInventoryReorderLevelService } from "../models/inventory.js";
+import { createStockCorrectionService } from "../models/stockCorrection.js";
+import { createAuditLogService } from "../models/auditLog.js";
 
 export const getAllInventories = async (req, res, next) => {
     try {
@@ -76,6 +78,39 @@ export const getStockSummary = async (req, res, next) => {
     try {
         const summary = await getStockSummaryService(req.user.tenant_id, req.query);
         handleResponse(res, 200, "Stock summary.", summary);
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const createStockCorrection = async (req, res, next) => {
+    try {
+        await assertOwnStockPayload(req, {
+            warehouse_id: req.body?.warehouse_id,
+            products: [{ id: req.body?.product_id }],
+        });
+        const correction = await createStockCorrectionService({
+            tenant_id: req.user.tenant_id,
+            creator_id: req.user.id,
+            warehouse_id: req.body?.warehouse_id,
+            product_id: req.body?.product_id,
+            counted_quantity: req.body?.counted_quantity,
+            reason: req.body?.reason,
+        });
+        handleResponse(res, 201, "Stock corrected.", correction);
+
+        await createAuditLogService({
+            user_id: req.user.id,
+            tenant_id: req.user.tenant_id,
+            action: "STOCK_CORRECTION",
+            entity_type: "adjustment",
+            entity_id: correction.adjustment_id,
+            details: JSON.stringify({
+                description: `Corrected ${correction.product_name} from ${correction.system_quantity} to ${correction.counted_quantity}.`,
+                ...correction,
+            }),
+            ip_address: req.ip,
+        });
     } catch (error) {
         next(error);
     }

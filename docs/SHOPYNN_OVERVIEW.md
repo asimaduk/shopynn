@@ -58,7 +58,8 @@ Give every Ghanaian shop owner the same control over their business that large s
 - Bulk product import
 - Low-stock reorder list and expiring-soon list
 - Full movement history for every product
-- Stock counts and adjustments with reasons
+- Correct one product to the counted quantity
+- Stock counts and adjustments with reasons on Business and Scale
 - Product catalog export to CSV
 
 ### Buying
@@ -118,6 +119,7 @@ Give every Ghanaian shop owner the same control over their business that large s
 | Sales, stock, purchases, MoMo, credit, receipts | Yes | Yes | Yes |
 | Customers and suppliers | Yes | Yes | Yes |
 | Reports with export, expenses | Yes | Yes | Yes |
+| Correct stock for one product | Yes | Yes | Yes |
 | Transfers, adjustments, stock counts | | Yes | Yes |
 | Purchase orders, reorder and expiry lists | | Yes | Yes |
 | Roles and permissions, notifications | | Yes | Yes |

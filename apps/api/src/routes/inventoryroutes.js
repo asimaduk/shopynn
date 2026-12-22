@@ -1,7 +1,8 @@
 import express from "express";
 import auth from "../middleware/auth.js";
-import { createBulkUpdates, getAllInventories, getExpiringInventories, getInventoryCount, getLowStockInventories, getNegativeStockInventories, getSlowMovingInventories, getStockSummary, getTopSellingInventories, setInventoryReorderLevel } from "../controllers/inventory.js";
+import { createBulkUpdates, createStockCorrection, getAllInventories, getExpiringInventories, getInventoryCount, getLowStockInventories, getNegativeStockInventories, getSlowMovingInventories, getStockSummary, getTopSellingInventories, setInventoryReorderLevel } from "../controllers/inventory.js";
 import { requireAnyPermission, requirePermission } from "../middleware/requirePermission.js";
+import requireFeature, { requireAnyFeature } from "../middleware/requireFeature.js";
 
 const router = express.Router();
 
@@ -14,6 +15,19 @@ router.get("/expiring", auth, requireAnyPermission("inventory.expiring.view", "i
 router.get("/top-selling", auth, requirePermission("inventory.view"), getTopSellingInventories);
 router.get("/summary", auth, requirePermission("inventory.view"), getStockSummary);
 router.patch("/:id/reorder-level", auth, requirePermission("products.update"), setInventoryReorderLevel);
-router.post("/updates", auth, requireAnyPermission("products.update", "adjustments.create", "stock_counts.create"), createBulkUpdates);
+router.post(
+    "/correct",
+    auth,
+    requireFeature("inventory.correct"),
+    requirePermission("inventory.correct"),
+    createStockCorrection
+);
+router.post(
+    "/updates",
+    auth,
+    requireAnyFeature("adjustments.create", "stock_counts.create"),
+    requireAnyPermission("adjustments.create", "stock_counts.create"),
+    createBulkUpdates
+);
 
 export default router;

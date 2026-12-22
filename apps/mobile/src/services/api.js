@@ -406,6 +406,7 @@ export const inventories = {
         axios.get('/inventories/slow-moving', { params, ...options }).then((res) => getData(res)),
     topSelling: (params) => axios.get('/inventories/top-selling', { params }).then((res) => getData(res)),
     bulkUpdates: (body) => axios.post('/inventories/updates', body).then((res) => res.data),
+    correct: (body) => axios.post('/inventories/correct', body).then((res) => getData(res)),
     setReorderLevel: (inventoryId, level) =>
         axios
             .patch(`/inventories/${inventoryId}/reorder-level`, { minimum_stock_level: level })

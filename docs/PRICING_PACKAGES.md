@@ -6,14 +6,14 @@ Budget-friendly monthly tiers (Ghana), hosting included, WhatsApp support.
 
 ### Solo — GHS 99 / month
 - Best for: an owner and one cashier
-- Includes: the same till as Starter (inventory, products, sales, purchases, cash, MoMo, credit, customers, suppliers, receipts, reports)
+- Includes: the same till as Starter (inventory, products, sales, purchases, cash, MoMo, credit, customers, suppliers, receipts, reports) plus correcting stock for one product
 - Limits: 1 branch, 2 users (the owner counts as one)
 - Support: business-hours WhatsApp support
 - Assisted go-live: GHS 500 (same setup work as a single shop)
 
 ### Starter (Basic) — GHS 149 / month
 - Best for: two shops and a small team
-- Includes: core inventory, products, sales (incl. receipt sharing), purchases, customers & suppliers (create/edit), stock transfers between the two branches, payments & subscription viewing
+- Includes: core inventory, products, sales (incl. receipt sharing), purchases, customers & suppliers (create/edit), stock transfers between the two branches, correcting stock for one product, payments & subscription viewing
 - Limits: up to 2 branches, up to 5 users (the owner counts as one)
 - Support: business-hours WhatsApp support
 

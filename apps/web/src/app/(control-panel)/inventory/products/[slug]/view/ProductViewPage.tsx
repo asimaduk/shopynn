@@ -35,7 +35,7 @@ import TextField from '@mui/material/TextField';
 import IconButton from '@mui/material/IconButton';
 import toast from 'react-hot-toast';
 import useUser from '@auth/useUser';
-import { hasPermissionCodes } from '@auth/permissions';
+import { evaluateFeatureAccess, hasPermissionCodes } from '@auth/permissions';
 
 function imageSrc(imageId: string | undefined | null) {
 	if (!imageId) return null;
@@ -133,6 +133,7 @@ function StoreReorderLevel({ row, canEdit, onSaved }: { row: StoreQty; canEdit: 
 function ProductViewPage() {
 	const { data: user } = useUser();
 	const canEditReorder = hasPermissionCodes(user, 'products.update');
+	const canCorrectStock = evaluateFeatureAccess(user, ['inventory.correct'], undefined, ['inventory.correct']).allowed;
 	const canToggleStatus = hasPermissionCodes(user, ['products.toggle_status', 'products.update', 'products.delete']);
 	const [toggleProductStatus, { isLoading: togglingStatus }] = useToggleProductStatusMutation();
 	const [statusConfirmOpen, setStatusConfirmOpen] = useState(false);
@@ -305,6 +306,17 @@ function ProductViewPage() {
 								sx={{ borderRadius: 2 }}
 							>
 								{isActive ? 'Deactivate' : 'Activate'}
+							</Button>
+						) : null}
+						{canCorrectStock ? (
+							<Button
+								component={Link}
+								to={`/inventory/correct-stock?product=${encodeURIComponent(product.id)}`}
+								variant="outlined"
+								color="inherit"
+								sx={{ borderRadius: 2 }}
+							>
+								Correct stock
 							</Button>
 						) : null}
 						<Button
