@@ -1,5 +1,5 @@
-import CompanyProfilePage from './CompanyProfilePage';
+import { redirect } from 'next/navigation';
 
 export default function CompanyProfileRoute() {
-	return <CompanyProfilePage />;
+	redirect('/apps/profile?section=company');
 }

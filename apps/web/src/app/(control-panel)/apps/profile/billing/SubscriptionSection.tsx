@@ -26,6 +26,7 @@ import { CHOOSEABLE_SUBSCRIPTION_PLANS, displayPlanName, PLAN_RANK_BY_NAME, type
 import { useGetBillingCatalogQuery } from '../../../billing/BillingCatalogApi';
 import { buildChooseablePlansFromCatalog } from '../../../billing/buildPlansFromCatalog';
 import '../../../billing/BillingCatalogApi';
+import PaymentStatusPill from 'src/components/PaymentStatusPill';
 
 function PlanFeatureList({ plan }: { plan: ChooseablePlan }) {
 	return (
@@ -42,21 +43,6 @@ function PlanFeatureList({ plan }: { plan: ChooseablePlan }) {
 function methodLabel(m?: string) {
 	if (!m) return '—';
 	return String(m).toLowerCase().includes('mobile') ? 'Mobile money' : 'Card';
-}
-
-function statusColor(s?: string) {
-	switch (s) {
-		case 'completed':
-		case 'success':
-			return 'success';
-		case 'pending':
-			return 'warning';
-		case 'failed':
-		case 'error':
-			return 'error';
-		default:
-			return 'default';
-	}
 }
 
 export default function SubscriptionSection() {
@@ -342,12 +328,7 @@ export default function SubscriptionSection() {
 										</TableCell>
 										<TableCell>{methodLabel(row.payment_method || row.payment_method_type)}</TableCell>
 										<TableCell>
-											<Chip
-												size="small"
-												label={row.status || '—'}
-												color={statusColor(row.status)}
-												variant="outlined"
-											/>
+											<PaymentStatusPill status={row.status} />
 										</TableCell>
 									</TableRow>
 								))

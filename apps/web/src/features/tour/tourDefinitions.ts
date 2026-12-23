@@ -102,11 +102,12 @@ export const TOUR_CATALOG: TourDefinition[] = [
 				requiredPermissions: ['reports.view']
 			},
 			{
-				element: '[data-tour="nav-setups.companyProfile"]',
+				element: '[data-tour="settings-company"]',
 				title: 'Company profile',
 				description:
-					'Shop name, contact details, and branding used on receipts. Other setups (stores, suppliers, receipt layout) sit in this same menu.',
-				side: 'right',
+					'Shop name, contact details, and branding used on receipts. Open My Profile from the account menu at the bottom of the sidebar.',
+				route: '/apps/profile?section=company',
+				side: 'bottom',
 				requiredPermissions: ['company_profile.view', 'settings.view']
 			}
 		]
@@ -319,20 +320,11 @@ export const TOUR_CATALOG: TourDefinition[] = [
 		requiredPermissions: ['company_profile.view', 'settings.view', 'receipt_settings.view'],
 		steps: [
 			{
-				element: '[data-tour="nav-setups.companyProfile"]',
+				element: '[data-tour="settings-company"]',
 				title: 'Company profile',
 				description:
-					'Update the shop name, phone, and address shown on receipts and the storefront.',
-				route: '/company-profile',
-				side: 'right',
-				requiredPermissions: ['company_profile.view', 'settings.view']
-			},
-			{
-				element: '[data-tour="settings-company"]',
-				title: 'Shop details',
-				description:
-					'Keep these details accurate — customers and staff see them on invoices and the app.',
-				route: '/company-profile',
+					'Update the shop name, phone, and address shown on receipts and the storefront. This lives on My Profile.',
+				route: '/apps/profile?section=company',
 				side: 'bottom',
 				requiredPermissions: ['company_profile.view', 'settings.view']
 			},

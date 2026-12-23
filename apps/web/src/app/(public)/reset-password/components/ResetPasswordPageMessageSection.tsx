@@ -75,7 +75,7 @@ function ResetPasswordPageMessageSection() {
 					<div>Shopynn</div>
 				</div>
 				<div className="mt-6 text-lg leading-6 tracking-tight text-gray-400">
-					Shopynn is a platform for managing your inventory and orders. It is a cloud-based solution that allows you to track your inventory, orders, and customers.
+					Set a new password, then sign back in to your shop.
 				</div>
 				{/* <div className="mt-8 flex items-center">
 					<AvatarGroup

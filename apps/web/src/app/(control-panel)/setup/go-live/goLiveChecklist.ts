@@ -16,7 +16,7 @@ export const GO_LIVE_STEPS: GoLiveStep[] = [
 		id: 'store',
 		title: 'Confirm your store',
 		description: 'Check the shop name and branch on Company profile / Stores.',
-		href: '/company-profile',
+		href: '/apps/profile?section=company',
 		cta: 'Open company profile'
 	},
 	{

@@ -128,8 +128,8 @@ function SignInPage() {
 						<div>Welcome to</div>
 						<div>Shopynn</div>
 					</div>
-					<div className="mt-6 text-lg leading-6 tracking-tight text-gray-400">
-						This effective Inventory Management System is essential for enhancing operational efficiency and achieving business growth. By using such a system, businesses can streamline their inventory processes, reduce costs, and improve customer satisfaction, ultimately leading to a more successful operation.
+					<div className="mt-6 text-lg leading-7 tracking-tight text-gray-400">
+						Shopynn keeps sales, stock, MoMo, and customer credit in one place, so you can see what sold, what is left, and who owes you. Sign in to run the till from the counter, check today’s numbers from anywhere, and keep every branch and staff member on the same record.
 					</div>
 					{/* <div className="mt-8 flex items-center">
 						<AvatarGroup

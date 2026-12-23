@@ -194,7 +194,7 @@ function MainPage() {
 
 	// Redirect to company profile if not set (authenticated users only)
 	if (!isCompanyProfileSet(companyProfile)) {
-		redirect('/company-profile');
+		redirect('/apps/profile?section=company');
 	}
 
 	// Permission-based home (matches AuthGuardRedirect / sign-in default — do not gate only on `role`).

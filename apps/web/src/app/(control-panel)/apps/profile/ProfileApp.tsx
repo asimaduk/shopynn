@@ -19,13 +19,15 @@ import { useEffect, useState, useRef, useCallback } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import useUser from '@auth/useUser';
-import { canManageSubscription } from '@auth/permissions';
+import { canManageSubscription, hasFeatureAndPermission } from '@auth/permissions';
 import SubscriptionSection from './billing/SubscriptionSection';
+import CompanyProfilePage from '../../company-profile/CompanyProfilePage';
 import FuseLoading from '@fuse/core/FuseLoading';
 import FuseSvgIcon from '@fuse/core/FuseSvgIcon';
 import NavLinkAdapter from '@fuse/core/NavLinkAdapter';
 import { useGetMeQuery, useGetMePreferencesQuery, useRemoveMyProfileImageMutation, useUploadMyProfileImageMutation } from './ProfileApi';
 import useThemeMediaQuery from '@fuse/hooks/useThemeMediaQuery';
+import { formatPhoneLocal } from '@/utils/formatContact';
 
 /**
  * Profile page – shows current user account information (no mock APIs).
@@ -125,14 +127,16 @@ function ProfileApp() {
 				: '—');
 	// const username = user?.username ?? '—';
 	// const staffId = user?.staffId ?? '—';
-	const phone = me?.phone ?? user?.phone ?? '—';
+	const phoneRaw = me?.phone ?? user?.phone ?? '';
+	const phone = phoneRaw ? formatPhoneLocal(phoneRaw) : '—';
 	const branch = user?.branch ?? (user?.warehouse as { name?: string })?.name ?? '—';
-	const companyName = me?.company?.name || '—';
-	const companyIndustry = me?.company?.industry || '—';
-	const companyAddress = me?.company?.address || '—';
-	const companyPhone = me?.company?.phone || '—';
-	const companyEmail = me?.company?.email || '—';
 	const roles = role;
+	const canViewCompanyProfile = hasFeatureAndPermission(
+		user,
+		'company_profile.view',
+		undefined,
+		'company_profile.view'
+	);
 	const isMobile = useThemeMediaQuery((theme) => theme.breakpoints.down('md'));
 	const subscriptionAlert = subscriptionExpired ? (
 		<Alert severity="warning" className="rounded-xl">
@@ -149,6 +153,14 @@ function ProfileApp() {
 		}, 350);
 		return () => window.clearTimeout(timer);
 	}, [searchParams, showSubscription]);
+
+	useEffect(() => {
+		if (searchParams.get('section') !== 'company' || !canViewCompanyProfile) return;
+		const timer = window.setTimeout(() => {
+			document.getElementById('company-profile')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+		}, 350);
+		return () => window.clearTimeout(timer);
+	}, [searchParams, canViewCompanyProfile]);
 
 	const prefImageUrl =
 		prefs?.profile?.image_url ??
@@ -391,57 +403,7 @@ function ProfileApp() {
 
 					{showSubscription ? <SubscriptionSection /> : null}
 
-					<Paper className="p-6 rounded-xl shadow-sm">
-						<div className="flex items-center gap-2 mb-5">
-							<Box
-								className="flex items-center justify-center rounded-lg shrink-0"
-								sx={{ width: 40, height: 40, bgcolor: 'primary.main', color: 'primary.contrastText' }}
-							>
-								<FuseSvgIcon size={22}>heroicons-outline:building-office-2</FuseSvgIcon>
-							</Box>
-							<Typography variant="h6" className="font-semibold">
-								Company
-							</Typography>
-						</div>
-						<Box className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-							<Box className="flex items-start gap-3 p-3 rounded-lg" sx={{ bgcolor: 'action.hover' }}>
-								<FuseSvgIcon size={22} color="action" className="shrink-0 mt-0.5">heroicons-outline:building-office-2</FuseSvgIcon>
-								<Box>
-									<Typography variant="caption" color="text.secondary">Company name</Typography>
-									<Typography className="font-medium">{companyName}</Typography>
-								</Box>
-							</Box>
-							{/* Industry is hidden for now.
-							<Box className="flex items-start gap-3 p-3 rounded-lg" sx={{ bgcolor: 'action.hover' }}>
-								<FuseSvgIcon size={22} color="action" className="shrink-0 mt-0.5">heroicons-outline:briefcase</FuseSvgIcon>
-								<Box>
-									<Typography variant="caption" color="text.secondary">Industry</Typography>
-									<Typography className="font-medium">{companyIndustry}</Typography>
-								</Box>
-							</Box> */}
-							<Box className="flex items-start gap-3 p-3 rounded-lg sm:col-span-2" sx={{ bgcolor: 'action.hover' }}>
-								<FuseSvgIcon size={22} color="action" className="shrink-0 mt-0.5">heroicons-outline:map-pin</FuseSvgIcon>
-								<Box>
-									<Typography variant="caption" color="text.secondary">Address</Typography>
-									<Typography className="font-medium">{companyAddress}</Typography>
-								</Box>
-							</Box>
-							<Box className="flex items-start gap-3 p-3 rounded-lg" sx={{ bgcolor: 'action.hover' }}>
-								<FuseSvgIcon size={22} color="action" className="shrink-0 mt-0.5">heroicons-outline:phone</FuseSvgIcon>
-								<Box>
-									<Typography variant="caption" color="text.secondary">Company phone</Typography>
-									<Typography className="font-medium">{companyPhone}</Typography>
-								</Box>
-							</Box>
-							<Box className="flex items-start gap-3 p-3 rounded-lg" sx={{ bgcolor: 'action.hover' }}>
-								<FuseSvgIcon size={22} color="action" className="shrink-0 mt-0.5">heroicons-outline:envelope</FuseSvgIcon>
-								<Box>
-									<Typography variant="caption" color="text.secondary">Company email</Typography>
-									<Typography className="font-medium">{companyEmail}</Typography>
-								</Box>
-							</Box>
-						</Box>
-					</Paper>
+					{canViewCompanyProfile ? <CompanyProfilePage embedded /> : null}
 				</Box>
 			</div>
 

@@ -34,6 +34,9 @@ import { DEFAULT_BULK_DISCOUNT } from '@/utils/bulkDiscount';
 import { normalizeFeePayer, type MomoFeePayer } from '@/utils/momoFeePayer';
 import { URLS } from '@/configs/settingsConfig';
 import toast from 'react-hot-toast';
+import useUser from '@auth/useUser';
+import { hasFeatureAndPermission } from '@auth/permissions';
+import { formatPhoneLocal } from '@/utils/formatContact';
 
 const OTHER_INDUSTRY = 'other';
 const SUPPORT_EMAIL = 'hello@shopynn.app';
@@ -68,11 +71,21 @@ function DetailRow({ label, value }: { label: string; value?: React.ReactNode })
 	);
 }
 
-export default function CompanyProfilePage() {
+export default function CompanyProfilePage({ embedded = false }: { embedded?: boolean }) {
 	const router = useRouter();
+	const { data: user } = useUser();
+	const canViewCompanyProfile = hasFeatureAndPermission(
+		user,
+		'company_profile.view',
+		undefined,
+		'company_profile.view'
+	);
 	const fileInputRef = useRef<HTMLInputElement>(null);
-	const { data: profile, isLoading } = useGetCompanyProfileQuery(undefined, { refetchOnMountOrArgChange: true });
-	const { data: industries = [] } = useGetIndustriesForCompanyQuery();
+	const { data: profile, isLoading } = useGetCompanyProfileQuery(undefined, {
+		refetchOnMountOrArgChange: true,
+		skip: !canViewCompanyProfile
+	});
+	const { data: industries = [] } = useGetIndustriesForCompanyQuery(undefined, { skip: !canViewCompanyProfile });
 	const [updateProfile, { isLoading: submitting }] = useUpdateCompanyProfileMutation();
 	const [uploadLogo, { isLoading: uploading }] = useUploadCompanyLogoMutation();
 
@@ -282,6 +295,10 @@ export default function CompanyProfilePage() {
 		}
 	};
 
+	if (!canViewCompanyProfile) {
+		return null;
+	}
+
 	if (isLoading) {
 		return <FuseLoading />;
 	}
@@ -434,28 +451,71 @@ export default function CompanyProfilePage() {
 				? `${profile.companyName}${profile.organization && profile.organization !== profile.companyName ? ` · ${profile.organization}` : ''}`
 				: 'Receipts and customer app details';
 
+	const openPreferences = () => {
+		setEditingPrefs(true);
+		setTab('preferences');
+	};
+
 	return (
 		<>
-			<GlobalStyles
-				styles={() => ({
-					'#root': {
-						maxHeight: '100vh'
-					}
-				})}
-			/>
-			<div className="w-full h-full flex flex-col px-4" data-tour="settings-company">
-				<CompanyProfileHeader
-					subtitle={headerSubtitle}
-					showEditPreferences={profileAlreadySet && !editingPrefs}
-					onEditPreferences={() => {
-						setEditingPrefs(true);
-						setTab('preferences');
-					}}
+			{embedded ? null : (
+				<GlobalStyles
+					styles={() => ({
+						'#root': {
+							maxHeight: '100vh'
+						}
+					})}
 				/>
+			)}
+			<div
+				id="company-profile"
+				className={embedded ? 'w-full' : 'w-full h-full flex flex-col px-4'}
+				data-tour="settings-company"
+			>
+				{embedded ? (
+					<div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+						<Box className="flex items-center gap-2">
+							<Box
+								className="flex items-center justify-center rounded-lg shrink-0"
+								sx={{ width: 40, height: 40, bgcolor: 'primary.main', color: 'primary.contrastText' }}
+							>
+								<FuseSvgIcon size={22}>heroicons-outline:building-office-2</FuseSvgIcon>
+							</Box>
+							<div>
+								<Typography variant="h6" className="font-semibold">
+									Company profile
+								</Typography>
+								<Typography variant="body2" color="text.secondary">
+									{headerSubtitle}
+								</Typography>
+							</div>
+						</Box>
+						{profileAlreadySet && !editingPrefs ? (
+							<Button
+								variant="outlined"
+								size="small"
+								onClick={openPreferences}
+								startIcon={<FuseSvgIcon size={18}>heroicons-outline:pencil-square</FuseSvgIcon>}
+							>
+								Edit preferences
+							</Button>
+						) : null}
+					</div>
+				) : (
+					<CompanyProfileHeader
+						subtitle={headerSubtitle}
+						showEditPreferences={profileAlreadySet && !editingPrefs}
+						onEditPreferences={openPreferences}
+					/>
+				)}
 
 				{showSetupForm ? (
 					<Paper
-						className="flex flex-auto flex-col overflow-auto rounded-t-lg shadow-1 rounded-b-none"
+						className={
+							embedded
+								? 'flex flex-col overflow-auto rounded-xl shadow-sm'
+								: 'flex flex-auto flex-col overflow-auto rounded-t-lg shadow-1 rounded-b-none'
+						}
 						elevation={0}
 					>
 						<div className="p-4 sm:p-6 max-w-3xl w-full">
@@ -527,7 +587,11 @@ export default function CompanyProfilePage() {
 					</Paper>
 				) : (
 					<Paper
-						className="flex flex-auto flex-col overflow-hidden rounded-t-lg shadow-1 rounded-b-none"
+						className={
+							embedded
+								? 'flex flex-col overflow-hidden rounded-xl shadow-sm'
+								: 'flex flex-auto flex-col overflow-hidden rounded-t-lg shadow-1 rounded-b-none'
+						}
 						elevation={0}
 					>
 						<Tabs
@@ -602,7 +666,10 @@ export default function CompanyProfilePage() {
 									<div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8">
 										<DetailRow label="Company name" value={profile.companyName} />
 										<DetailRow label="Organization" value={profile.organization} />
-										<DetailRow label="Phone" value={profile.phone} />
+										<DetailRow
+											label="Phone"
+											value={profile.phone ? formatPhoneLocal(profile.phone) : profile.phone}
+										/>
 										<DetailRow label="Email" value={profile.email} />
 										<div className="sm:col-span-2">
 											<DetailRow label="Address" value={profile.address} />
