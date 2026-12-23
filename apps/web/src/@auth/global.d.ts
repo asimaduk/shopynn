@@ -2,7 +2,6 @@ import { User } from '@auth/user';
 
 declare module 'next-auth' {
 	interface Session {
-		accessToken?: string;
 		db?: User;
 		/** Set when tenant subscription is missing or not active (app access gated; profile/billing remain available). */
 		subscriptionExpired?: boolean;

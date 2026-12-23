@@ -1,11 +1,10 @@
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
 import { BaseQueryFn, FetchArgs, FetchBaseQueryError, FetchBaseQueryMeta } from '@reduxjs/toolkit/query';
-import { API_BASE_URL } from '@/utils/apiFetch';
-import { getSession, signOut } from 'next-auth/react';
+import { API_BASE_URL, SHOPYNN_REQUEST_HEADER } from '@/utils/apiFetch';
+import { signOut } from 'next-auth/react';
 import { signInCallbackUrl } from '@/@auth/signOutUrl';
 import { clearStepUpToken, getStepUpToken, requestStepUpToken } from '@/utils/stepUp';
 
-export const globalHeaders: Record<string, string> = {}
 let signingOutAfter401 = false;
 const SUBSCRIPTION_GATE_CODES = new Set([
 	'SUBSCRIPTION_EXPIRED',
@@ -27,18 +26,15 @@ const rawBaseQuery = fetchBaseQuery({
 	baseUrl: API_BASE_URL,
 	// Bypass browser HTTP/disk cache. RTK forceRefetch only skips the Redux cache;
 	// Chrome will still serve stale GETs without this (Firefox often does not).
+	credentials: 'include',
 	fetchFn: (input, init) =>
 		fetch(input, {
 			...init,
+			credentials: 'include',
 			cache: init?.cache ?? 'no-store'
 		}),
-	prepareHeaders: async (headers) => {
-		const session = await getSession();
-		globalHeaders.Authorization = `Bearer ${session.accessToken}`;
-
-		Object.entries(globalHeaders).forEach(([key, value]) => {
-			headers.set(key, value);
-		});
+	prepareHeaders: (headers) => {
+		headers.set(SHOPYNN_REQUEST_HEADER, '1');
 		return headers;
 	}
 });

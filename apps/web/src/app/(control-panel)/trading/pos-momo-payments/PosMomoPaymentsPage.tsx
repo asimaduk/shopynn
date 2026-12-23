@@ -277,17 +277,18 @@ export default function PosMomoPaymentsPage() {
 					<Button
 						variant="outlined"
 						size="medium"
+						disabled={isFetching}
 						startIcon={
 							isFetching ? (
-								<CircularProgress size={16} />
+								<CircularProgress size={16} color="inherit" />
 							) : (
 								<FuseSvgIcon size={18}>heroicons-outline:arrow-path</FuseSvgIcon>
 							)
 						}
 						onClick={() => refetch()}
-						sx={{ textTransform: 'none', fontWeight: 600, px: 2, whiteSpace: 'nowrap' }}
+						sx={{ textTransform: 'none', fontWeight: 700, px: 2, whiteSpace: 'nowrap' }}
 					>
-						Refresh
+						{isFetching ? 'Refreshing…' : 'Refresh'}
 					</Button>
 				</motion.div>
 			</div>

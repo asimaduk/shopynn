@@ -6,6 +6,7 @@ import Typography from '@mui/material/Typography';
 import { alpha } from '@mui/material/styles';
 import { Controller, useFormContext } from 'react-hook-form';
 import FuseSvgIcon from '@fuse/core/FuseSvgIcon';
+import { formatPhoneLocal } from '@/utils/formatContact';
 
 type SectionCardProps = {
 	title: string;
@@ -106,8 +107,9 @@ function BasicInfoTab() {
 							{...field}
 							value={field.value ?? ''}
 							onChange={(e) => {
-								const digits = e.target.value.replace(/\D/g, '').slice(0, 10);
-								field.onChange(digits);
+								const digits = e.target.value.replace(/\D/g, '');
+								const local = formatPhoneLocal(digits).replace(/\D/g, '');
+								field.onChange((local.startsWith('0') ? local : digits).slice(0, 10));
 							}}
 							required
 							label="Phone"
@@ -120,10 +122,10 @@ function BasicInfoTab() {
 							sx={textFieldSx}
 							error={!!errors.phone}
 							helperText={
-								(errors?.phone?.message as string) || '10 digits (numbers only)'
+								(errors?.phone?.message as string) || '10 digits starting with 0'
 							}
 							inputProps={{
-								maxLength: 10,
+								maxLength: 16,
 								inputMode: 'numeric',
 								pattern: '[0-9]*'
 							}}

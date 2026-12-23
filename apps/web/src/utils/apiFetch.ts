@@ -1,13 +1,22 @@
 const explicitApiBase =
-	process.env.NEXT_PUBLIC_API_BASE_URL ||
 	process.env.API_BASE_URL ||
+	process.env.NEXT_PUBLIC_API_BASE_URL ||
 	(process.env.NEXT_PUBLIC_PORT ? `http://127.0.0.1:${process.env.NEXT_PUBLIC_PORT}` : '');
 
-export const API_BASE_URL =
-	explicitApiBase ||
-	(process.env.NODE_ENV === 'development'
-		? 'http://127.0.0.1:4001'
-		: process.env.NEXT_PUBLIC_BASE_URL || '/');
+function serverApiBase(): string {
+	if (explicitApiBase) return explicitApiBase.replace(/\/$/, '');
+	if (process.env.NODE_ENV === 'development') return 'http://127.0.0.1:4001';
+	return (process.env.NEXT_PUBLIC_BASE_URL || '').replace(/\/$/, '');
+}
+
+/**
+ * Browser calls stay on the dashboard origin and are forwarded by the Next proxy.
+ * Server auth calls go straight to the Shopynn API.
+ */
+export const API_BASE_URL = typeof window === 'undefined' ? serverApiBase() : '';
+
+/** Header the proxy requires on state-changing browser calls. */
+export const SHOPYNN_REQUEST_HEADER = 'X-Shopynn-Request';
 
 // Define the types for options and configuration
 type FetchOptions = RequestInit;
@@ -42,11 +51,14 @@ export const removeGlobalHeaders = (headerKeys: string[]) => {
 const apiFetch = async (endpoint: string, options: FetchOptions = {}) => {
 	const { headers, ...restOptions } = options;
 	const method = restOptions.method || 'GET';
+	const browser = typeof window !== 'undefined';
 
 	const config: FetchOptions = {
 		...restOptions,
+		credentials: restOptions.credentials ?? (browser ? 'include' : 'same-origin'),
 		headers: {
-			...(method !== 'GET' && { 'Content-Type': 'application/json' }),
+			...(method !== 'GET' && !(restOptions.body instanceof FormData) && { 'Content-Type': 'application/json' }),
+			...(browser && method !== 'GET' && method !== 'HEAD' ? { [SHOPYNN_REQUEST_HEADER]: '1' } : {}),
 			...globalHeaders,
 			...headers
 		},
@@ -55,7 +67,8 @@ const apiFetch = async (endpoint: string, options: FetchOptions = {}) => {
 	};
 
 	try {
-		const _url = `${API_BASE_URL}${endpoint}`;
+		const base = browser ? '' : serverApiBase();
+		const _url = `${base}${endpoint}`;
 		const response = await fetch(_url, config);
 		return response;
 	} catch (error) {

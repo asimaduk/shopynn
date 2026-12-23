@@ -21,6 +21,7 @@ import SupplierHeader from './SupplierHeader';
 import BasicInfoTab from './tabs/BasicInfoTab';
 import { useGetSupplierQuery } from '../../SupplierApi';
 import SupplierModel from '../../models/SupplierModel';
+import { formatPhoneLocal } from '@/utils/formatContact';
 
 const schema = z.object({
 	name: z.string().min(1, 'Name is required'),
@@ -28,7 +29,7 @@ const schema = z.object({
 	phone: z
 		.string()
 		.min(1, 'Phone is required')
-		.regex(/^\d{10}$/, 'Enter a 10-digit phone number'),
+		.regex(/^0\d{9}$/, 'Enter a 10-digit phone number starting with 0'),
 	address: z.string().min(1, 'Address is required'),
 	notes: z.string().optional()
 });
@@ -45,7 +46,10 @@ function normalizeSupplierForForm(supplier: Record<string, unknown>) {
 		...supplier,
 		name: supplier.name != null ? String(supplier.name) : '',
 		manager: supplier.manager != null ? String(supplier.manager) : '',
-		phone: supplier.phone != null ? String(supplier.phone).replace(/\D/g, '').slice(0, 10) : '',
+		phone:
+			supplier.phone != null
+				? formatPhoneLocal(supplier.phone).replace(/\D/g, '').slice(0, 10)
+				: '',
 		address: supplier.address != null ? String(supplier.address) : '',
 		notes
 	});

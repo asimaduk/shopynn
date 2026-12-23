@@ -11,6 +11,8 @@ import { alpha, useTheme } from '@mui/material/styles';
 import FuseSvgIcon from '@fuse/core/FuseSvgIcon';
 import { marketingSiteUrl, signInCallbackUrl } from '@/@auth/signOutUrl';
 import useUser from '@auth/useUser';
+import apiFetch from '@/utils/apiFetch';
+import { clearShopLocalData } from '@/utils/clearShopLocalData';
 
 /** Total idle time before forced sign-out (includes warning window). */
 const IDLE_TIMEOUT_MS = Number(process.env.NEXT_PUBLIC_IDLE_TIMEOUT_MS) || 15 * 60 * 1000;
@@ -66,6 +68,8 @@ export default function InactivityLogout() {
 		setSigningOut(true);
 		clearTimers();
 		try {
+			await apiFetch('/api/users/me/sessions/current', { method: 'DELETE' }).catch(() => undefined);
+			clearShopLocalData();
 			if (isDemo) {
 				await signOut({ redirect: false });
 				window.location.assign(marketingSiteUrl('/'));

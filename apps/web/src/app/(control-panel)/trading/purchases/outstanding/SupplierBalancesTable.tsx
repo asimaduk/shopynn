@@ -9,6 +9,7 @@ import FuseSvgIcon from '@fuse/core/FuseSvgIcon';
 import Link from '@fuse/core/Link';
 import useNavigate from '@fuse/hooks/useNavigate';
 import { purchaseReceiptPath } from '@/utils/recordPaths';
+import { formatPhoneLocal } from '@/utils/formatContact';
 import { formatGhsCurrency } from '../../../dashboards/analytics/daily-sales/formatGhsCurrency';
 
 export type OutstandingSupplierRow = {
@@ -61,7 +62,8 @@ function SupplierBalancesTable(props: SupplierBalancesTableProps) {
 			{
 				accessorKey: 'supplier_phone',
 				header: 'Phone',
-				accessorFn: (row) => row.supplier_phone ?? '—'
+				accessorFn: (row) => (row.supplier_phone ? formatPhoneLocal(row.supplier_phone) : '—'),
+				Cell: ({ row }) => (row.original.supplier_phone ? formatPhoneLocal(row.original.supplier_phone) : '—')
 			},
 			{
 				accessorKey: 'open_purchases',

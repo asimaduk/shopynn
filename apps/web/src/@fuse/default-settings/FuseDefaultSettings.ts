@@ -2,10 +2,34 @@
 
 import { fuseDark } from '@fuse/colors';
 import { lightBlue, red } from '@mui/material/colors';
-import { createTheme } from '@mui/material/styles';
+import { alpha, createTheme } from '@mui/material/styles';
+import type { Theme } from '@mui/material/styles';
 import qs from 'qs';
 import { ThemeOptions } from '@mui/material/styles/createTheme';
 import { FuseSettingsConfigType } from '@fuse/core/FuseSettings/FuseSettingsTypes';
+
+/** Soft filled look for secondary actions that used to be black-border outline buttons. */
+function outlinedActionStyle(theme: Theme, fill: string, color: string, strength: 'neutral' | 'tint' = 'tint') {
+	const rest = strength === 'neutral' ? (theme.palette.mode === 'dark' ? 0.16 : 0.1) : theme.palette.mode === 'dark' ? 0.22 : 0.12;
+	const hover = strength === 'neutral' ? (theme.palette.mode === 'dark' ? 0.24 : 0.16) : theme.palette.mode === 'dark' ? 0.32 : 0.18;
+
+	return {
+		border: 'none',
+		fontWeight: 700,
+		boxShadow: 'none',
+		color,
+		backgroundColor: alpha(fill, rest),
+		'&:hover': {
+			border: 'none',
+			boxShadow: 'none',
+			backgroundColor: alpha(fill, hover)
+		},
+		'&.Mui-disabled': {
+			border: 'none',
+			backgroundColor: alpha(theme.palette.text.primary, 0.04)
+		}
+	};
+}
 
 /**
  * The defaultTheme object defines the default color palette for the application.
@@ -227,7 +251,23 @@ export const defaultThemeOptions = {
 					'&:hover, &:focus': {
 						boxShadow: 'none'
 					}
-				}
+				},
+				outlined: ({ theme }: { theme: Theme }) =>
+					outlinedActionStyle(theme, theme.palette.text.primary, theme.palette.text.primary, 'neutral'),
+				outlinedInherit: ({ theme }: { theme: Theme }) =>
+					outlinedActionStyle(theme, theme.palette.text.primary, theme.palette.text.primary, 'neutral'),
+				outlinedPrimary: ({ theme }: { theme: Theme }) =>
+					outlinedActionStyle(theme, theme.palette.primary.main, theme.palette.primary.main),
+				outlinedSecondary: ({ theme }: { theme: Theme }) =>
+					outlinedActionStyle(theme, theme.palette.secondary.main, theme.palette.secondary.dark),
+				outlinedSuccess: ({ theme }: { theme: Theme }) =>
+					outlinedActionStyle(theme, theme.palette.success.main, theme.palette.success.dark),
+				outlinedError: ({ theme }: { theme: Theme }) =>
+					outlinedActionStyle(theme, theme.palette.error.main, theme.palette.error.dark),
+				outlinedInfo: ({ theme }: { theme: Theme }) =>
+					outlinedActionStyle(theme, theme.palette.info.main, theme.palette.info.dark),
+				outlinedWarning: ({ theme }: { theme: Theme }) =>
+					outlinedActionStyle(theme, theme.palette.warning.main, theme.palette.warning.dark)
 			}
 		},
 		MuiButtonGroup: {

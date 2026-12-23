@@ -3,13 +3,14 @@
 import { useMemo, useState } from 'react';
 import { useParams, usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { Alert, Box, Button, Card, CardContent, Chip, Dialog, DialogContent, Divider, Paper, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Card, CardContent, Dialog, DialogContent, Divider, Paper, Stack, TextField, Typography } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
 import FuseLoading from '@fuse/core/FuseLoading';
 import FuseSvgIcon from '@fuse/core/FuseSvgIcon';
 import PageBreadcrumb from 'src/components/PageBreadcrumb';
 import { useGetPaymentReceiptQuery, useReversePaymentMutation } from '../../billing/SubscriptionApi';
 import { appConfirm } from '@/utils/appConfirm';
+import PaymentStatusPill, { paymentStatusLabel } from 'src/components/PaymentStatusPill';
 
 const formatMoney = (amount: any) => `GHS ${Number(amount || 0).toFixed(2)}`;
 const formatDateTime = (value?: string) => (value ? new Date(value).toLocaleString() : '—');
@@ -28,14 +29,6 @@ const formatMethod = (method?: string) => {
 	if (value.includes('cash')) return 'Cash';
 	if (value.includes('card')) return 'Card';
 	return '—';
-};
-
-const statusPalette = (status?: string) => {
-	const s = String(status || '').toLowerCase();
-	if (['success', 'paid', 'completed'].includes(s)) return { bg: '#dcfce7', fg: '#16a34a' };
-	if (s === 'pending') return { bg: '#fef3c7', fg: '#d97706' };
-	if (['failed', 'error', 'voided'].includes(s)) return { bg: '#fee2e2', fg: '#dc2626' };
-	return { bg: '#f3f4f6', fg: '#6b7280' };
 };
 
 const prettifyEventType = (raw?: string) =>
@@ -171,7 +164,6 @@ export default function OrderPaymentDetailsPage() {
 	};
 
 	if (isLoading) return <FuseLoading />;
-	const palette = statusPalette(data?.status);
 	const summaryItems = [
 		{ label: 'Amount', value: formatMoney(data?.amount), icon: 'heroicons-outline:banknotes' },
 		{ label: 'Method', value: formatMethod(data?.payment_method_type), icon: 'heroicons-outline:credit-card' },
@@ -199,11 +191,7 @@ export default function OrderPaymentDetailsPage() {
 						</Typography>
 					</Box>
 					<Stack direction="row" spacing={1.2} alignItems="center">
-						<Chip
-							size="small"
-							label={String(data?.status || 'unknown').toUpperCase()}
-							sx={{ fontWeight: 800, bgcolor: palette.bg, color: palette.fg }}
-						/>
+						<PaymentStatusPill status={data?.status} />
 						<Button
 							variant="outlined"
 							size="small"
@@ -325,11 +313,6 @@ export default function OrderPaymentDetailsPage() {
 							<Typography variant="h6" sx={{ fontWeight: 800 }}>
 								Receipt Preview
 							</Typography>
-							{/* <Chip
-								size="small"
-								label={String(data?.status || 'unknown').toUpperCase()}
-								sx={{ fontWeight: 700, bgcolor: palette.bg, color: palette.fg }}
-							/> */}
 						</Stack>
 					</Box>
 					<Box sx={{ p: 2.5, backgroundColor: alpha(theme.palette.background.default, 0.5) }}>
@@ -421,7 +404,7 @@ export default function OrderPaymentDetailsPage() {
 				</Typography>
 				<Typography variant="body2"><strong>Order:</strong> {data?.order_number || data?.order_id || '—'}</Typography>
 				<Typography variant="body2"><strong>Amount:</strong> {formatMoney(data?.amount)}</Typography>
-				<Typography variant="body2"><strong>Status:</strong> {String(data?.status || 'unknown').toUpperCase()}</Typography>
+				<Typography variant="body2"><strong>Status:</strong> {paymentStatusLabel(data?.status)}</Typography>
 				<Typography variant="body2"><strong>Method:</strong> {formatMethod(data?.payment_method_type)}</Typography>
 				<Typography variant="body2"><strong>Reference:</strong> {data?.transaction_ref || '—'}</Typography>
 				<Typography variant="body2"><strong>Store:</strong> {data?.warehouse_name || '—'}</Typography>

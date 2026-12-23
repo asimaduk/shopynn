@@ -1231,7 +1231,7 @@ function NewSale() {
                     <Box className="my-2 flex items-center justify-between gap-2">
                         <Typography className="text-sm tracking-tight">
                             Products (
-                            {isLoading
+                            {isLoading && productsTotalCount === 0
                                 ? '…'
                                 : filteredProducts.length === productsTotalCount
                                     ? filteredProducts.length
@@ -1281,7 +1281,7 @@ function NewSale() {
                             outline: 'none'
                         }}
                     >
-                        {isLoading && filteredProducts.length === 0
+                        {isLoading && filteredProducts.length === 0 && products.length === 0
                             ? catalogView === 'grid'
                                 ? Array.from({ length: 12 }).map((_, i) => (
                                         <Box

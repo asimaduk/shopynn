@@ -59,7 +59,7 @@ function ResetPasswordPageForm() {
 	const { isValid, dirtyFields, errors } = formState;
 
 	async function onSubmit() {
-		if (!session?.accessToken) {
+		if (!session) {
 			toast.error('Your session expired. Please sign in again.');
 			navigate('/sign-in');
 			return;
@@ -68,10 +68,7 @@ function ResetPasswordPageForm() {
 		setProcessing(true);
 		try {
 			const v = getValues();
-			const res = await authResetPassword(
-				{ password: v.password, old_password: v.currentPassword },
-				session.accessToken
-			);
+			const res = await authResetPassword({ password: v.password, old_password: v.currentPassword });
 			const resJson = await res.json();
 
 			if (resJson.status === 201) {

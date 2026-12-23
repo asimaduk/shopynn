@@ -100,6 +100,7 @@ export default async function RootLayout({
 					<SessionProvider
 						basePath="/auth"
 						session={session}
+						refetchInterval={60}
 					>
 						<App>{children}</App>
 					</SessionProvider>

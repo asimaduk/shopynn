@@ -101,6 +101,41 @@ export function printAgentHeaders(
 	return key ? { ...extra, 'X-Print-Key': key } : { ...extra };
 }
 
+type PrintAgentAddressSpace = 'local' | 'loopback';
+
+type PrintAgentRequestInit = RequestInit & {
+	targetAddressSpace?: PrintAgentAddressSpace;
+};
+
+/** Loopback for this PC; local for another till's LAN IP or .local name. */
+export function printAgentAddressSpace(host: string): PrintAgentAddressSpace {
+	const normalized = host.replace(/^\[|\]$/g, '').trim().toLowerCase();
+	if (
+		normalized === 'localhost' ||
+		normalized === '::1' ||
+		normalized.endsWith('.localhost') ||
+		/^127(?:\.\d{1,3}){3}$/.test(normalized)
+	) {
+		return 'loopback';
+	}
+	return 'local';
+}
+
+/** Fetch the on-prem print agent, marking LAN/loopback so HTTPS pages can reach HTTP printers. */
+export function printAgentFetch(url: string, init: RequestInit = {}): Promise<Response> {
+	let addressSpace: PrintAgentAddressSpace = 'local';
+	try {
+		addressSpace = printAgentAddressSpace(new URL(url).hostname);
+	} catch {
+		addressSpace = 'local';
+	}
+	const requestInit: PrintAgentRequestInit = {
+		...init,
+		targetAddressSpace: addressSpace
+	};
+	return fetch(url, requestInit);
+}
+
 /** True once this browser has been paired with a print agent. */
 export function hasPairedPrintAgent(): boolean {
 	return Boolean(loadPrintAgentConfig().key);
@@ -117,7 +152,7 @@ export async function sendThermalReceipt(
 ): Promise<ThermalPrintResult> {
 	const config = loadPrintAgentConfig();
 	try {
-		const res = await fetch(getPrintAgentPrintUrl(config), {
+		const res = await printAgentFetch(getPrintAgentPrintUrl(config), {
 			method: 'POST',
 			headers: printAgentHeaders(config, { 'Content-Type': 'application/json' }),
 			body: JSON.stringify({

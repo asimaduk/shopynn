@@ -50,6 +50,7 @@ function ContactListItem(props: ContactListItemPropsType) {
 				className="px-8 py-3.5 gap-3"
 				sx={{ bgcolor: 'background.paper' }}
 				component={NavLinkAdapter}
+				prefetch={false}
 				to={`/users/customers/${contact.id}`}
 			>
 				<ListItemAvatar sx={{ minWidth: 48, mr: 0 }}>

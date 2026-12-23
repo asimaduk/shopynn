@@ -14,6 +14,7 @@ import Link from '@fuse/core/Link';
 import FuseLoading from '@fuse/core/FuseLoading';
 import { useParams } from 'next/navigation';
 import PageBreadcrumb from 'src/components/PageBreadcrumb';
+import { formatPhoneLocal } from '@/utils/formatContact';
 import { useGetSupplierQuery, type Supplier } from '../../SupplierApi';
 
 function initialsFromSupplierName(name: string): string {
@@ -300,7 +301,7 @@ export default function SupplierView() {
 									</ProfileField>
 									<ProfileField icon="heroicons-outline:phone" label="Phone">
 										<Typography variant="body1" fontWeight={600}>
-											{display(supplier, 'phone')}
+											{supplier.phone ? formatPhoneLocal(supplier.phone) : '—'}
 										</Typography>
 									</ProfileField>
 									<ProfileField icon="heroicons-outline:map-pin" label="Address">

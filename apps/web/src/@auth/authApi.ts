@@ -46,13 +46,10 @@ export async function authForgotPassword(email: string) {
 /**
  * Reset password when logged in. Body must include `password` (new) and `old_password` (current / temporary login password) — matches `POST /users/reset-password`.
  */
-export async function authResetPassword(user, access_token) {
+export async function authResetPassword(user) {
 	return apiFetch('/api/users/reset-password', {
 		method: 'POST',
-		body: JSON.stringify(user),
-		headers: {
-			Authorization: `Bearer ${access_token}`
-		}
+		body: JSON.stringify(user)
 	});
 }
 
@@ -63,8 +60,10 @@ export async function authResetPassword(user, access_token) {
 // 	return apiFetch(`/api/mock/auth/user-by-email/${email}`);
 // }
 
-export async function authGetUserData(): Promise<Response> {
-	return apiFetch(`/api/users/me`);
+export async function authGetUserData(accessToken: string): Promise<Response> {
+	return apiFetch(`/api/users/me`, {
+		headers: { Authorization: `Bearer ${accessToken}` }
+	});
 }
 
 /**

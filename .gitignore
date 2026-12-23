@@ -51,3 +51,5 @@ ShopynnPrint-*.pkg
 # Local customer backups (do not commit)
 /cheq-back-up
 /new_backup
+.local*
+.tmp*

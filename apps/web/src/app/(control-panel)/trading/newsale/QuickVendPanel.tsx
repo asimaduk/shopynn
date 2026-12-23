@@ -20,7 +20,7 @@ import FuseSvgIcon from '@fuse/core/FuseSvgIcon';
 import { hasPermissionCodes } from '@auth/permissions';
 import useUser from '@auth/useUser';
 import VasStatusPill from 'src/components/VasStatusPill';
-import { getPrintAgentPrintUrl, loadPrintAgentConfig, printAgentHeaders } from '@/utils/printAgent';
+import { getPrintAgentPrintUrl, loadPrintAgentConfig, printAgentFetch, printAgentHeaders } from '@/utils/printAgent';
 import { formatVasServiceLabel, getVasCategoryMeta, getVasServiceBrand } from '@/utils/vasBrands';
 
 /** Digits only while typing — do not pad leading 0 on every keystroke. */
@@ -412,7 +412,7 @@ export default function QuickVendPanel({ companyName, canThermalPrint }: Props) 
 				return;
 			}
 			try {
-				const res = await fetch(getPrintAgentPrintUrl(cfg), {
+				const res = await printAgentFetch(getPrintAgentPrintUrl(cfg), {
 					method: 'POST',
 					headers: {
 						'Content-Type': 'application/json',

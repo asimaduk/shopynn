@@ -71,8 +71,9 @@ function parseManifestPayload(json: unknown): PrintAgentManifest | null {
 }
 
 export async function fetchPrintAgentManifest(): Promise<PrintAgentManifest | null> {
+	const configured = String(process.env.NEXT_PUBLIC_PRINT_AGENT_MANIFEST_URL || '').trim();
 	const candidates = [
-		String(process.env.NEXT_PUBLIC_PRINT_AGENT_MANIFEST_URL || '').trim() || null,
+		configured && configured.startsWith('/') ? configured : null,
 		apiManifestUrl(),
 		LOCAL_MANIFEST_PATH
 	].filter(Boolean) as string[];

@@ -10,7 +10,7 @@ import Credentials from 'next-auth/providers/credentials';
 // import Facebook from 'next-auth/providers/facebook';
 // import Google from 'next-auth/providers/google';
 import { authEnterDemo, authGetUserData, authLoginUser } from './authApi';
-import { setGlobalHeaders } from '@/utils/apiFetch';
+import { readSessionUserCache, writeSessionUserCache } from './sessionUserCache';
 
 function throwPasswordExpiredCredentials(): never {
 	// Use base CredentialsSignin from `next-auth` (not a local subclass) so `instanceof AuthError`
@@ -154,16 +154,20 @@ const config = {
 
 			return token;
 		},
-		async session({ session, token }) {			
-			if (token.accessToken && typeof token.accessToken === 'string') {
-				session.accessToken = token.accessToken;								
-				setGlobalHeaders({'Authorization': `Bearer ${token.accessToken}`});
-			}
-
+		async session({ session, token }) {
 			if (session) {
 				try {
-					const response = await authGetUserData();
-					const payload = await response.json();
+					if (!token.accessToken || typeof token.accessToken !== 'string') {
+						return null;
+					}
+					const cached = readSessionUserCache(token.accessToken);
+					const response = cached
+						? { ok: cached.status >= 200 && cached.status < 300, status: cached.status }
+						: await authGetUserData(token.accessToken);
+					const payload = cached ? cached.payload : await response.json();
+					if (!cached && (response.ok || response.status === 403)) {
+						writeSessionUserCache(token.accessToken, response.status, payload);
+					}
 					// console.log('get user payload',payload);
 
 					if (payload?.data?.reset_password) {

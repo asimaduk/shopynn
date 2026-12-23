@@ -4,6 +4,7 @@ import DataTable from 'src/components/data-table/DataTable';
 import Link from '@fuse/core/Link';
 import { Paper } from '@mui/material';
 import _ from 'lodash';
+import { formatPhoneLocal } from '@/utils/formatContact';
 import { Supplier } from './SupplierApi';
 
 type SuppliersTableProps = {
@@ -40,7 +41,8 @@ function SuppliersTable({ data: suppliers, isLoading }: SuppliersTableProps) {
 			{
 				accessorKey: 'phone',
 				header: 'Phone',
-				accessorFn: (row) => row.phone
+				accessorFn: (row) => (row.phone ? formatPhoneLocal(row.phone) : '—'),
+				Cell: ({ row }) => (row.original.phone ? formatPhoneLocal(row.original.phone) : '—')
 			},
 			{
 				accessorKey: 'address',

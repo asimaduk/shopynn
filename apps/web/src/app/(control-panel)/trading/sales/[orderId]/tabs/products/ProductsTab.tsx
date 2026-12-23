@@ -4,6 +4,7 @@ import { useParams } from 'next/navigation';
 import { useGetSaleQuery } from '../../../../TradingApi';
 import { URLS } from '@/configs/settingsConfig';
 import { formatGhsCurrency } from '../../../../../dashboards/analytics/daily-sales/formatGhsCurrency';
+import { formatQty } from '@/utils/formatQty';
 
 /**
  * The products tab.
@@ -89,7 +90,7 @@ function ProductsTab() {
 								</span>
 							</td>
 							<td className="w-16 text-right">
-								<span className="truncate">{product.quantity}</span>
+								<span className="truncate">{formatQty(product.quantity)}</span>
 							</td>
 						</tr>
 					))}

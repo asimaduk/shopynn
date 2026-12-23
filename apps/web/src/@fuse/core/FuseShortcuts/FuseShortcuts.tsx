@@ -44,7 +44,7 @@ function FuseShortcuts(props: FuseShortcutsProps) {
 			: ([] as FuseFlatNavItemType[]);
 
 		setShortcutItems(_shortcutItems);
-	}, [shortcuts]);
+	}, [navigation, shortcuts]);
 
 	function addMenuClick(event: React.MouseEvent<HTMLElement>) {
 		setAddMenu(event.currentTarget);

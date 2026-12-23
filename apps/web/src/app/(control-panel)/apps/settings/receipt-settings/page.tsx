@@ -25,6 +25,7 @@ import {
 	loadShowInvoiceAfterSale,
 	normalizePrintAgentHost,
 	normalizePrintAgentPort,
+	printAgentFetch,
 	printAgentHeaders,
 	savePrintAgentConfig,
 	saveShowInvoiceAfterSale
@@ -284,7 +285,7 @@ export default function ReceiptSettingsPage() {
 		try {
 			const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
 			const timer = window.setTimeout(() => controller?.abort(), 5000);
-			const res = await fetch(getPrintAgentHealthUrl(cfg), {
+			const res = await printAgentFetch(getPrintAgentHealthUrl(cfg), {
 				method: 'GET',
 				headers: printAgentHeaders(cfg),
 				signal: controller?.signal
@@ -349,7 +350,7 @@ export default function ReceiptSettingsPage() {
 		}
 		setPairing(true);
 		try {
-			const res = await fetch(
+			const res = await printAgentFetch(
 				getPrintAgentPairUrl({ host, port: normalizePrintAgentPort(printPort), key: '' }),
 				{ method: 'POST' }
 			);

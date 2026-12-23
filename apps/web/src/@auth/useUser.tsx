@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { User } from '@auth/user';
 import { marketingSiteUrl, signInCallbackUrl } from '@/@auth/signOutUrl';
 import apiFetch from '@/utils/apiFetch';
+import { clearShopLocalData } from '@/utils/clearShopLocalData';
 
 type useUser = {
 	data: User | null;
@@ -36,12 +37,10 @@ function useUser(): useUser {
 	 */
 	async function handleSignOut() {
 		// Ends this browser's session on the API too; local sign-out continues if it fails.
-		if (data?.accessToken) {
-			await apiFetch('/api/users/me/sessions/current', {
-				method: 'DELETE',
-				headers: { Authorization: `Bearer ${data.accessToken}` }
-			}).catch(() => undefined);
-		}
+		await apiFetch('/api/users/me/sessions/current', {
+			method: 'DELETE'
+		}).catch(() => undefined);
+		clearShopLocalData();
 		if (isDemo) {
 			await signOut({ redirect: false });
 			window.location.assign(marketingSiteUrl('/'));

@@ -40,16 +40,18 @@ export type UserSession = {
 	current: boolean;
 };
 
-const ProfileApi = api.enhanceEndpoints({ addTagTypes: ['user_sessions'] }).injectEndpoints({
+const ProfileApi = api.enhanceEndpoints({ addTagTypes: ['user_sessions', 'MePreferences'] }).injectEndpoints({
 	endpoints: (build) => ({
 		getMe: build.query<MeResponse | null, void>({
 			query: () => ({ url: '/api/users/me' })
 		}),
 		getMePreferences: build.query<MePreferences | null, void>({
-			query: () => ({ url: '/api/users/me/preferences' })
+			query: () => ({ url: '/api/users/me/preferences' }),
+			providesTags: ['MePreferences']
 		}),
 		updateMePreferences: build.mutation<any, any>({
-			query: (body) => ({ url: '/api/users/me/preferences', method: 'PUT', body })
+			query: (body) => ({ url: '/api/users/me/preferences', method: 'PUT', body }),
+			invalidatesTags: ['MePreferences']
 		}),
 		updateProfileUser: build.mutation<any, { id: string; body: any }>({
 			query: ({ id, body }) => ({ url: `/api/users/${id}`, method: 'PUT', body })

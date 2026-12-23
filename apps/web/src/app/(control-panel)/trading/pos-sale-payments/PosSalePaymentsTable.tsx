@@ -2,9 +2,10 @@
 
 import { useMemo } from 'react';
 import type { MRT_ColumnDef } from 'material-react-table';
-import { Chip, Paper } from '@mui/material';
+import { Paper } from '@mui/material';
 import Link from 'next/link';
 import DataTable from 'src/components/data-table/DataTable';
+import PaymentStatusPill from 'src/components/PaymentStatusPill';
 
 type PosSalePaymentRow = {
 	id?: string;
@@ -19,14 +20,6 @@ type PosSalePaymentRow = {
 	transaction_ref?: string;
 	warehouse_name?: string;
 };
-
-function statusPill(status?: string) {
-	const normalized = String(status || '').toLowerCase();
-	if (['completed', 'success', 'paid'].includes(normalized)) return { bg: '#dcfce7', fg: '#16a34a' };
-	if (['pending', 'otp', 'ongoing', 'send_otp'].includes(normalized)) return { bg: '#fef3c7', fg: '#d97706' };
-	if (['failed', 'error', 'abandoned'].includes(normalized)) return { bg: '#fee2e2', fg: '#dc2626' };
-	return { bg: '#f3f4f6', fg: '#6b7280' };
-}
 
 export default function PosSalePaymentsTable({ rows }: { rows: PosSalePaymentRow[] }) {
 	const columns = useMemo<MRT_ColumnDef<PosSalePaymentRow>[]>(
@@ -70,17 +63,7 @@ export default function PosSalePaymentsTable({ rows }: { rows: PosSalePaymentRow
 			{
 				accessorKey: 'status',
 				header: 'Status',
-				Cell: ({ row }) => {
-					const palette = statusPill(row.original.status);
-					return (
-						<Chip
-							size="small"
-							label={String(row.original.status || '—').toUpperCase()}
-							variant="filled"
-							sx={{ backgroundColor: palette.bg, color: palette.fg, fontWeight: 700 }}
-						/>
-					);
-				}
+				Cell: ({ row }) => <PaymentStatusPill status={row.original.status} />
 			},
 			{
 				accessorKey: 'transaction_ref',

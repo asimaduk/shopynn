@@ -63,7 +63,7 @@ function ProductsTable() {
 		// console.log('table change pageIndex',pagination.pageIndex);
 
 		fetchData(pagination.pageIndex, pagination.pageSize, globalFilter)
-	}, [pagination.pageIndex, pagination.pageSize, globalFilter, rowCount]);
+	}, [pagination.pageIndex, pagination.pageSize, globalFilter]);
 
 	const fetchData = async (pageIndex, pageSize, searchText?) => {
 		const pageNumber = pageIndex + 1;

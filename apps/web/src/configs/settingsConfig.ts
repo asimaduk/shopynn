@@ -65,16 +65,9 @@ const settingsConfig: FuseSettingsConfigType = {
 
 export default settingsConfig;
 
-/** API origin used for `/images?id=…` (and similar). Prefer Railway; never bake S3 keys into the client. */
+/** Browser image and public file URLs stay on the dashboard and go through the Next proxy. */
 function resolveImageApiBase(): string {
-	const raw =
-		process.env.NEXT_PUBLIC_API_BASE_URL ||
-		process.env.API_BASE_URL ||
-		(process.env.NODE_ENV === 'development'
-			? `http://127.0.0.1:${process.env.NEXT_PUBLIC_PORT || 4001}`
-			: 'https://api.shopynn.app');
-	const origin = String(raw).replace(/\/$/, '');
-	return origin.endsWith('/api') ? origin : `${origin}/api`;
+	return '/api';
 }
 
 export const URLS = {

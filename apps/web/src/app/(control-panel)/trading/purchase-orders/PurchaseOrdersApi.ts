@@ -45,7 +45,10 @@ const PurchaseOrdersApi = api
 			}),
 			getPurchaseOrder: build.query<PurchaseOrder, string>({
 				query: (id) => ({ url: `/api/purchase-orders/${encodeURIComponent(id)}` }),
-				providesTags: (_r, _e, id) => [{ type: 'PurchaseOrder', id }]
+				providesTags: (result, _e, id) => [
+					{ type: 'PurchaseOrder', id },
+					...(result?.id && result.id !== id ? [{ type: 'PurchaseOrder' as const, id: result.id }] : [])
+				]
 			}),
 			createPurchaseOrder: build.mutation<PurchaseOrder, Record<string, unknown>>({
 				query: (body) => ({
@@ -64,14 +67,14 @@ const PurchaseOrdersApi = api
 					method: 'PUT',
 					body
 				}),
-				invalidatesTags: (_r, _e, { id }) => ['PurchaseOrders', { type: 'PurchaseOrder', id }]
+				invalidatesTags: ['PurchaseOrders', 'PurchaseOrder']
 			}),
 			cancelPurchaseOrder: build.mutation<PurchaseOrder, string>({
 				query: (id) => ({
 					url: `/api/purchase-orders/${id}/cancel`,
 					method: 'POST'
 				}),
-				invalidatesTags: (_r, _e, id) => ['PurchaseOrders', { type: 'PurchaseOrder', id }]
+				invalidatesTags: ['PurchaseOrders', 'PurchaseOrder']
 			}),
 			receivePurchaseOrder: build.mutation<
 				{ purchase_order: PurchaseOrder; purchase_id?: string | null },
@@ -82,7 +85,7 @@ const PurchaseOrdersApi = api
 					method: 'POST',
 					body: { lines }
 				}),
-				invalidatesTags: (_r, _e, { id }) => ['PurchaseOrders', { type: 'PurchaseOrder', id }]
+				invalidatesTags: ['PurchaseOrders', 'PurchaseOrder']
 			})
 		}),
 		overrideExisting: false

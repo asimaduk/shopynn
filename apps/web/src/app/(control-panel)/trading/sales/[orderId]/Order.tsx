@@ -2,7 +2,9 @@
 
 import FusePageCarded from '@fuse/core/FusePageCarded';
 import Button from '@mui/material/Button';
+import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
+import { alpha } from '@mui/material/styles';
 import { motion } from 'motion/react';
 import { SyntheticEvent, useEffect, useMemo, useState } from 'react';
 import CircularProgress from '@mui/material/CircularProgress';
@@ -24,6 +26,17 @@ import FuseTab from 'src/components/tabs/FuseTab';
 import DetailsTab from './tabs/details/DetailsTab';
 import ProductsTab from './tabs/products/ProductsTab';
 import { useGetSaleQuery } from '../../TradingApi';
+import { saleReturnState } from '../SalesStatus';
+
+const saleActionButtonSx = {
+	textTransform: 'none',
+	fontWeight: 700,
+	borderRadius: 2,
+	px: 1.5,
+	minHeight: 38,
+	boxShadow: 'none',
+	'& .MuiButton-startIcon': { mr: 0.75 }
+} as const;
 
 /**
  * The purchase.
@@ -62,6 +75,11 @@ function Purchase() {
 			: undefined
 	);
 	const canReprint = printerType === 'thermal' || (printerType === 'any' && agentPaired);
+	const returnState = saleReturnState(
+		(order as { total_amount?: unknown } | undefined)?.total_amount,
+		(order as { returned_amount?: unknown } | undefined)?.returned_amount
+	);
+	const fullyReturned = returnState === 'full';
 
 	const receiptOrder = useMemo(() => {
 		if (!order) return null;
@@ -155,38 +173,75 @@ function Purchase() {
 									{`To: ${order.customer || 'Walk-In Customer'}`}
 								</Typography>
 							</div>
-							<div className="flex flex-wrap items-center gap-1">
-								<Button
-									variant="outlined"
-									color="inherit"
-									component={Link}
-									to={`/trading/sales/returns/new?saleId=${encodeURIComponent(orderId)}`}
-									startIcon={<FuseSvgIcon size={18}>heroicons-outline:arrow-uturn-left</FuseSvgIcon>}
+							<div className="flex flex-wrap items-center gap-2">
+								<Box
+									sx={{
+										display: 'flex',
+										flexWrap: 'wrap',
+										alignItems: 'center',
+										gap: 0.75,
+										p: 0.5,
+										borderRadius: 2.5,
+										border: '1px solid',
+										borderColor: 'divider',
+										bgcolor: 'background.paper'
+									}}
 								>
-									Return
-								</Button>
-								{canReprint ? (
 									<Button
-										variant="outlined"
-										color="inherit"
-										onClick={handleReprint}
-										disabled={reprinting}
-										startIcon={
-											reprinting ? (
-												<CircularProgress size={16} color="inherit" />
-											) : (
-												<FuseSvgIcon size={18}>heroicons-outline:printer</FuseSvgIcon>
-											)
+										variant="text"
+										disabled={fullyReturned}
+										component={fullyReturned ? 'button' : Link}
+										to={
+											fullyReturned
+												? undefined
+												: `/trading/sales/returns/new?saleId=${encodeURIComponent(orderId)}`
 										}
+										startIcon={<FuseSvgIcon size={18}>heroicons-outline:arrow-uturn-left</FuseSvgIcon>}
+										sx={{
+											...saleActionButtonSx,
+											color: fullyReturned ? 'text.disabled' : 'warning.dark',
+											bgcolor: (theme) =>
+												fullyReturned
+													? alpha(theme.palette.text.primary, 0.04)
+													: alpha(theme.palette.warning.main, 0.12),
+											'&:hover': {
+												bgcolor: (theme) => alpha(theme.palette.warning.main, 0.2)
+											}
+										}}
 									>
-										Reprint receipt
+										{fullyReturned ? 'Returned' : returnState === 'partial' ? 'Return more' : 'Return'}
 									</Button>
-								) : null}
+									{canReprint ? (
+										<Button
+											variant="text"
+											onClick={handleReprint}
+											disabled={reprinting}
+											startIcon={
+												reprinting ? (
+													<CircularProgress size={16} color="inherit" />
+												) : (
+													<FuseSvgIcon size={18}>heroicons-outline:printer</FuseSvgIcon>
+												)
+											}
+											sx={{
+												...saleActionButtonSx,
+												color: 'text.primary',
+												bgcolor: (theme) => alpha(theme.palette.primary.main, 0.08),
+												'&:hover': {
+													bgcolor: (theme) => alpha(theme.palette.primary.main, 0.14)
+												}
+											}}
+										>
+											{reprinting ? 'Printing…' : 'Reprint receipt'}
+										</Button>
+									) : null}
+								</Box>
 								<Button
 									variant="contained"
 									color="secondary"
 									onClick={() => setInvoiceOpen(true)}
 									startIcon={<FuseSvgIcon size={18}>heroicons-outline:paper-airplane</FuseSvgIcon>}
+									sx={{ ...saleActionButtonSx, minHeight: 48 }}
 								>
 									Send invoice
 								</Button>

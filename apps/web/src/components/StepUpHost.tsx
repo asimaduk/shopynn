@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { getSession } from 'next-auth/react';
 import Dialog from '@mui/material/Dialog';
 import DialogTitle from '@mui/material/DialogTitle';
 import DialogContent from '@mui/material/DialogContent';
@@ -15,10 +14,8 @@ import apiFetch from '@/utils/apiFetch';
 import { StepUpRequest, subscribeStepUp } from '@/utils/stepUp';
 
 async function postStepUp(path: string, body: Record<string, unknown>) {
-	const session = await getSession();
 	const res = await apiFetch(`/api/users/me/step-up/${path}`, {
 		method: 'POST',
-		headers: { Authorization: `Bearer ${session?.accessToken}` },
 		body: JSON.stringify(body)
 	});
 	const json = await res.json().catch(() => ({}));
