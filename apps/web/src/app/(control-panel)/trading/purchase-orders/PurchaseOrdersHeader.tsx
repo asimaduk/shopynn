@@ -33,18 +33,25 @@ export default function PurchaseOrdersHeader({ count, isLoading }: Props) {
 					</Typography>
 				</div>
 			</motion.span>
-			{canCreate ? (
-				<Button
-					component={Link}
-					to="/trading/purchase-orders/new"
-					variant="contained"
-					color="primary"
-					size={isMobile ? 'small' : 'medium'}
-					startIcon={<FuseSvgIcon size={18}>heroicons-outline:plus</FuseSvgIcon>}
-				>
-					New purchase order
-				</Button>
-			) : null}
+			<div className="flex w-full sm:flex-1 flex-wrap items-center justify-start sm:justify-end gap-2">
+				{canCreate ? (
+					<motion.div
+						initial={{ opacity: 0, x: 20 }}
+						animate={{ opacity: 1, x: 0, transition: { delay: 0.2 } }}
+					>
+						<Button
+							component={Link}
+							to="/trading/purchase-orders/new"
+							variant="contained"
+							color="primary"
+							size={isMobile ? 'small' : 'medium'}
+							startIcon={<FuseSvgIcon size={18}>heroicons-outline:plus</FuseSvgIcon>}
+						>
+							New purchase order
+						</Button>
+					</motion.div>
+				) : null}
+			</div>
 		</div>
 	);
 }

@@ -5,7 +5,6 @@ import { type MRT_ColumnDef } from 'material-react-table';
 import DataTable from 'src/components/data-table/DataTable';
 import ListItemIcon from '@mui/material/ListItemIcon';
 import MenuItem from '@mui/material/MenuItem';
-import { Paper } from '@mui/material';
 import Typography from '@mui/material/Typography';
 import FuseSvgIcon from '@fuse/core/FuseSvgIcon';
 import Link from '@fuse/core/Link';
@@ -19,6 +18,7 @@ import { purchaseOrderPath } from '@/utils/recordPaths';
 
 type Props = {
 	orders: PurchaseOrder[];
+	isLoading?: boolean;
 };
 
 function canReceiveStatus(status: PurchaseOrder['status']) {
@@ -29,7 +29,7 @@ function canCancelStatus(status: PurchaseOrder['status']) {
 	return status === 'draft' || status === 'ordered';
 }
 
-export default function PurchaseOrdersTable({ orders }: Props) {
+export default function PurchaseOrdersTable({ orders, isLoading = false }: Props) {
 	const navigate = useNavigate();
 	const { data: user } = useUser();
 	const canReceive = hasPermissionCodes(user, 'purchase_orders.receive');
@@ -87,11 +87,9 @@ export default function PurchaseOrdersTable({ orders }: Props) {
 	);
 
 	return (
-		<Paper
-			className="flex h-full w-full flex-auto flex-col overflow-hidden rounded-t-lg rounded-b-none shadow-1"
-			elevation={0}
-		>
+		<div className="flex flex-col flex-auto min-h-0 w-full">
 			<DataTable
+				state={{ isLoading }}
 				initialState={{
 					density: 'compact',
 					showColumnFilters: false,
@@ -167,6 +165,6 @@ export default function PurchaseOrdersTable({ orders }: Props) {
 					return items;
 				}}
 			/>
-		</Paper>
+		</div>
 	);
 }
