@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { readServerApiToken } from '@auth/serverApiToken';
 import { SHOPYNN_REQUEST_HEADER } from '@/utils/apiFetch';
+import {
+	CLIENT_IP_SPOOF_HEADERS,
+	clientIpFromHeaders,
+	internalProxyHeaders
+} from '@/utils/clientIp';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -94,6 +99,10 @@ async function proxy(request: NextRequest, pathParts: string[]) {
 	});
 	headers.delete('authorization');
 	headers.delete('cookie');
+	// Browser-supplied IP headers are never trusted; only the verified IP below reaches the API.
+	for (const spoofed of CLIENT_IP_SPOOF_HEADERS) headers.delete(spoofed);
+	const clientIp = clientIpFromHeaders(request.headers);
+	for (const [key, value] of Object.entries(internalProxyHeaders(clientIp))) headers.set(key, value);
 	if (accessToken) headers.set('authorization', `Bearer ${accessToken}`);
 
 	const body = mutating ? await request.arrayBuffer() : undefined;

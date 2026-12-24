@@ -1,3 +1,4 @@
+import { getClientIp } from "../util/clientIp.js";
 import { createUserService, deleteMyAccountService, deleteUserService, getAllUsersService, getUserByIdService, updateUserService, toggleUserActiveService, loginService, resetPasswordService, forgotPasswordService, getUserDetailsService, changePasswordWithTemporaryService, resendStaffCredentialsService } from "../models/user.js";
 import { createAuditLogService } from "../models/auditLog.js";
 import { recordAudit } from "../util/audit.js";
@@ -194,7 +195,7 @@ export const updateUser = async (req, res, next) => {
                 details: JSON.stringify({
                     updated_fields: Object.keys(payload),
                 }),
-                ip_address: req.ip,
+                ip_address: getClientIp(req),
             });
             if (payload.role_id) {
                 await recordAudit(req, "USER_ROLE_CHANGE", "user", updatedUser.id, { role_id: payload.role_id });
@@ -221,7 +222,7 @@ export const deleteMyAccount = async (req, res, next) => {
             entity_type: "user",
             entity_id: deleted.id,
             details: JSON.stringify({ source: "self" }),
-            ip_address: req.ip,
+            ip_address: getClientIp(req),
         });
         handleResponse(res, 200, "Your account has been deleted.");
     } catch (error) {
@@ -252,7 +253,7 @@ export const deleteUser = async (req, res, next) => {
                 details: JSON.stringify({
                     deleted_reason: req.body?.reason ?? null,
                 }),
-                ip_address: req.ip,
+                ip_address: getClientIp(req),
             });
         }
 

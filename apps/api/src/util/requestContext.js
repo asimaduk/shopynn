@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { getClientIp } from "./clientIp.js";
 
 const storage = new AsyncLocalStorage();
 
@@ -9,9 +10,10 @@ const header = (req, name, max) => {
 
 /** Makes the caller's IP and device headers available to services that don't receive `req`. */
 export const requestContextMiddleware = (req, _res, next) => {
+    const clientIp = getClientIp(req);
     storage.run(
         {
-            ip: req.ip ? String(req.ip).slice(0, 64) : null,
+            ip: clientIp ? String(clientIp).slice(0, 64) : null,
             userAgent: header(req, "user-agent", 300),
             deviceName: header(req, "x-device-name", 120),
             platform: header(req, "x-platform", 20),

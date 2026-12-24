@@ -1,3 +1,4 @@
+import { getClientIp } from "../util/clientIp.js";
 import dotenv from "dotenv";
 import { handleResponse } from "../util/handleresponse.js";
 import { getPreferencesService, updatePreferencesService } from "../models/userPreferences.js";
@@ -24,7 +25,7 @@ const logProfileImageAudit = async (req, action, details = {}) => {
             entity_type: "user_profile_image",
             entity_id: req.user.id,
             details: JSON.stringify(details),
-            ip_address: req.ip,
+            ip_address: getClientIp(req),
         });
     } catch (err) {
         console.error("[audit] Failed to log profile image action", action, err?.message || err);

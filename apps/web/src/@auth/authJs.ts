@@ -10,6 +10,7 @@ import Credentials from 'next-auth/providers/credentials';
 // import Facebook from 'next-auth/providers/facebook';
 // import Google from 'next-auth/providers/google';
 import { authEnterDemo, authGetUserData, authLoginUser } from './authApi';
+import { clientIpFromHeaders } from '@/utils/clientIp';
 import { readSessionUserCache, writeSessionUserCache } from './sessionUserCache';
 
 function throwPasswordExpiredCredentials(): never {
@@ -72,13 +73,17 @@ export const providers: Provider[] = [
 	Credentials({
 		async authorize(formInput, request) {
 			const ua = request?.headers?.get?.('user-agent') || undefined;
+			const clientIp = clientIpFromHeaders(request?.headers);
 			const mode = String(formInput.mode ?? '')
 				.trim()
 				.toLowerCase();
 
 			if (mode === 'demo') {
 				const captchaToken = String(formInput.captcha_token ?? formInput.captchaToken ?? '').trim();
-				const res = await authEnterDemo(ua, captchaToken ? { captchaToken } : undefined);
+				const res = await authEnterDemo(ua, {
+					...(captchaToken ? { captchaToken } : {}),
+					clientIp
+				});
 				const resJson = await res.json();
 				if (resJson.status === 200 && resJson.data?.token && resJson.data?.email) {
 					const email = String(resJson.data.email).trim().toLowerCase();
@@ -100,7 +105,8 @@ export const providers: Provider[] = [
 					email: emailNormalized,
 					password: String(formInput.password ?? '').trim()
 				},
-				ua
+				ua,
+				clientIp
 			);
 
 			const resJson = await res.json();

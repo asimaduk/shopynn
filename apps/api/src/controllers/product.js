@@ -1,3 +1,4 @@
+import { getClientIp } from "../util/clientIp.js";
 import { createProductService, deleteProductService, getAllProductsService, getProductsByCategoryService, getProductByIdService, getProductVariantsService, getProductBySlugService, updateProductImagesService, updateProductService, toggleProductStatusService, changeProductPriceService, getAllTransfersService, createTransferService, getTransferByIdService, getAllProductsCountService, getProductsForExportService, getCatalogService, getCatalogProductByIdService, importProductRowService } from "../models/product.js";
 import { receiveTransferService } from "../models/transfer.js";
 import { createAuditLogService } from "../models/auditLog.js";
@@ -133,7 +134,7 @@ export const receiveTransfer = async (req, res, next) => {
                     all_received: Boolean(req.body?.all_received ?? req.body?.allReceived),
                     shortfalls: received.shortfalls || [],
                 }),
-                ip_address: req.ip,
+                ip_address: getClientIp(req),
             });
         }
         handleResponse(res, 200, "Transfer received.", received);
@@ -277,7 +278,7 @@ export const changeProductPrice = async (req, res, next) => {
                         alt_price: change.after.alt_price,
                     },
                 }),
-                ip_address: req.ip,
+                ip_address: getClientIp(req),
             });
         }
 

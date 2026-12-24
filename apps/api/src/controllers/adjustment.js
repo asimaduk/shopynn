@@ -1,3 +1,4 @@
+import { getClientIp } from "../util/clientIp.js";
 import { handleResponse } from "../util/handleresponse.js";
 import { assertOwnStockPayload } from "../util/tenantScope.js";
 import { createAdjustmentService, getAdjustmentsSummaryService, getAllAdjustmentDetailsService, getAllAdjustmentsService } from "../models/adjustment.js";
@@ -24,7 +25,7 @@ export const createAdjustment = async (req, res, next) => {
                     description: `Adjustment created for ${req.body?.products?.length ?? 0} item(s).`,
                     items: req.body?.products
                 }),
-                ip_address: req.ip,
+                ip_address: getClientIp(req),
             });
         }
     } catch (error) {

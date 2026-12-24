@@ -1,3 +1,4 @@
+import { getClientIp } from "../util/clientIp.js";
 import { handleResponse } from "../util/handleresponse.js";
 import { assertOwnStockPayload } from "../util/tenantScope.js";
 import { hasMultiStoreAccess } from "../middleware/requirePermission.js";
@@ -109,7 +110,7 @@ export const createStockCorrection = async (req, res, next) => {
                 description: `Corrected ${correction.product_name} from ${correction.system_quantity} to ${correction.counted_quantity}.`,
                 ...correction,
             }),
-            ip_address: req.ip,
+            ip_address: getClientIp(req),
         });
     } catch (error) {
         next(error);

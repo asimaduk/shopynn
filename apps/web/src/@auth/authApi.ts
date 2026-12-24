@@ -1,14 +1,17 @@
 import apiFetch from '@/utils/apiFetch';
+import { internalProxyHeaders } from '@/utils/clientIp';
 
 /**
- * Login user. Runs on the server, so the browser's user agent is forwarded for the signed-in devices list.
+ * Login user. Runs on the server, so the browser's user agent and verified client IP are forwarded
+ * for the signed-in devices list and IP-based rate limits.
  */
-export async function authLoginUser(user, browserUserAgent?: string) {
+export async function authLoginUser(user, browserUserAgent?: string, clientIp?: string | null) {
 	return apiFetch('/api/users/login', {
 		method: 'POST',
 		body: JSON.stringify(user),
 		headers: {
 			'X-Platform': 'web',
+			...internalProxyHeaders(clientIp),
 			...(browserUserAgent ? { 'User-Agent': browserUserAgent } : {})
 		}
 	});
@@ -17,7 +20,7 @@ export async function authLoginUser(user, browserUserAgent?: string) {
 /** One-click public demo: server-side only; never exposes the demo password. */
 export async function authEnterDemo(
 	browserUserAgent?: string,
-	opts?: { captchaToken?: string }
+	opts?: { captchaToken?: string; clientIp?: string | null }
 ) {
 	const secret = (process.env.DEMO_ENTER_SECRET || '').trim();
 	return apiFetch('/api/demo/enter', {
@@ -28,6 +31,7 @@ export async function authEnterDemo(
 		headers: {
 			'X-Platform': 'web',
 			...(secret ? { 'X-Demo-Enter-Secret': secret } : {}),
+			...internalProxyHeaders(opts?.clientIp),
 			...(browserUserAgent ? { 'User-Agent': browserUserAgent } : {})
 		}
 	});

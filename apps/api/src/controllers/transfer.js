@@ -1,3 +1,4 @@
+import { getClientIp } from "../util/clientIp.js";
 import { handleResponse } from "../util/handleresponse.js";
 import {
     createTransferService,
@@ -27,7 +28,7 @@ export const createTransfer = async (req, res, next) => {
                     notes: req.body.note ?? req.body.notes ?? null,
                     status: newTransfer.status,
                 }),
-                ip_address: req.ip,
+                ip_address: getClientIp(req),
             });
         }
 
@@ -52,7 +53,7 @@ export const receiveTransfer = async (req, res, next) => {
                     all_received: Boolean(req.body?.all_received ?? req.body?.allReceived),
                     shortfalls: received.shortfalls || [],
                 }),
-                ip_address: req.ip,
+                ip_address: getClientIp(req),
             });
         }
 

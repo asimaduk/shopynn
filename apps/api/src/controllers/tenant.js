@@ -1,3 +1,4 @@
+import { getClientIp } from "../util/clientIp.js";
 import { handleResponse } from "../util/handleresponse.js";
 import {
     createTenantService,
@@ -115,7 +116,7 @@ async function logCompanyProfileUpdate(req, { tenantId, before, after, source })
                 changed_fields: Object.keys(changes),
                 changes,
             }),
-            ip_address: req.ip,
+            ip_address: getClientIp(req),
         });
     } catch (err) {
         console.error("[audit] Failed to log company profile update", err?.message || err);
