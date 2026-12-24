@@ -75,6 +75,7 @@ const Subscription = ({ navigation, route }) => {
                     amount: Number.isFinite(catalogAmount) && catalogAmount > 0 ? catalogAmount : base.amount,
                     description: base.description,
                     features: base.features,
+                    pilotNote: row?.pilotNote || null,
                 };
             });
             setCatalogPlans(merged);
@@ -332,12 +333,15 @@ const Subscription = ({ navigation, route }) => {
                             color={colors.textSecondary}
                             style={{ marginBottom: 12 }}
                         />
-                        {CHOOSEABLE_SUBSCRIPTION_PLANS.map((plan) => (
+                        {(catalogPlans?.length ? catalogPlans : CHOOSEABLE_SUBSCRIPTION_PLANS).map((plan) => (
                             <View
                                 key={plan.key}
                                 style={[styles.planCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                                 <AppText label={plan.name} variant={1} fontSize={17} color={colors.text} />
                                 <AppText label={plan.description} fontSize={13} color={colors.textSecondary} style={{ marginTop: 4 }} />
+                                {plan.pilotNote ? (
+                                    <AppText label={plan.pilotNote} fontSize={12} color={colors.textSecondary} style={{ marginTop: 6 }} />
+                                ) : null}
                                 {(plan.features || []).map((line) => (
                                     <AppText
                                         key={line}
@@ -409,6 +413,9 @@ const Subscription = ({ navigation, route }) => {
                                         style={[styles.planCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                                         <AppText label={plan.name} variant={1} fontSize={17} color={colors.text} />
                                         <AppText label={plan.description} fontSize={13} color={colors.textSecondary} style={{ marginTop: 4 }} />
+                                        {plan.pilotNote ? (
+                                            <AppText label={plan.pilotNote} fontSize={12} color={colors.textSecondary} style={{ marginTop: 6 }} />
+                                        ) : null}
                                         {(plan.features || []).map((line) => (
                                             <AppText
                                                 key={line}

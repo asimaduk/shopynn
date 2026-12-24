@@ -422,6 +422,14 @@ const ShopOwnerSignup = ({ navigation }) => {
                                                     />
                                                 )}
                                             </View>
+                                            {plan.pilotNote ? (
+                                                <AppText
+                                                    label={plan.pilotNote}
+                                                    fontSize={11}
+                                                    color={colors.textSecondary}
+                                                    style={{ marginTop: 4 }}
+                                                />
+                                            ) : null}
                                             <AppText
                                                 label={plan.description}
                                                 fontSize={11}
@@ -440,7 +448,7 @@ const ShopOwnerSignup = ({ navigation }) => {
                                     >
                                         <Lucide name="info" size={14} color={colors.textSecondary} />
                                         <AppText
-                                            label="Try Free — 14 days to sign in immediately, then upgrade from Subscription when ready."
+                                            label="Paid plans stay pending until you pay in the app. Choose Free — 14 days to sign in immediately, then upgrade from Subscription when ready."
                                             fontSize={11}
                                             color={colors.textSecondary}
                                             style={{ flex: 1, marginLeft: 8 }}

@@ -609,6 +609,15 @@ const MerchantOnboard = ({ navigation }) => {
                                                     style={{ marginLeft: 4 }}
                                                 />
                                             </View>
+                                            {p.pilotNote ? (
+                                                <AppText
+                                                    label={p.pilotNote}
+                                                    variant={2}
+                                                    fontSize={13}
+                                                    color={colors.textSecondary}
+                                                    style={{ marginTop: 8, lineHeight: 19 }}
+                                                />
+                                            ) : null}
                                             <AppText
                                                 label={p.description}
                                                 variant={2}
@@ -779,6 +788,13 @@ const MerchantOnboard = ({ navigation }) => {
                             value={`${selectedPlanSummary.amountBold} ${selectedPlanSummary.amountSub}`}
                             colors={colors}
                         />
+                        {selectedPlanSummary.pilotNote ? (
+                            <SummaryLine
+                                label="Pilot"
+                                value={selectedPlanSummary.pilotNote}
+                                colors={colors}
+                            />
+                        ) : null}
                     </View>
 
                     <View style={[sectionCard, { marginBottom: 12 }]}>

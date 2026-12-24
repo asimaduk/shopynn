@@ -26,6 +26,22 @@ CHOOSEABLE_SUBSCRIPTION_PLANS.forEach((p) => {
 
 const FALLBACK_MONTHLY_GHS = { 1: 0, 5: 99, 2: 149, 3: 349, 4: 649 };
 
+function formatPilotEnd(endsAt) {
+    const date = new Date(endsAt);
+    if (Number.isNaN(date.getTime())) return '';
+    return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+/** "Pilot price. Then GH₵ 99/month from 1 Jan 2027" while pilot pricing is on. */
+export function pilotNoteFromCatalog(catalog, tier) {
+    const regular = Number(catalog?.plans?.[tier]?.subscription_monthly?.regular_amount_ghs);
+    if (!catalog?.pilot || !Number.isFinite(regular) || regular <= 0) return null;
+    const ends = formatPilotEnd(catalog.pilot.ends_at);
+    return ends
+        ? `Pilot price. Then GH₵ ${regular.toFixed(0)}/month from ${ends}`
+        : `Pilot price. Then GH₵ ${regular.toFixed(0)}/month`;
+}
+
 /** @param {import('../services/api').billingCatalogGrouped | null | undefined} catalog */
 export function buildPlansFromCatalog(catalog) {
     const plansMap = catalog?.plans;
@@ -50,14 +66,16 @@ export function buildPlansFromCatalog(catalog) {
         const onboardingAmount = onboarding
             ? Number(onboarding.amount_ghs ?? onboarding.amountGhs ?? onboarding.amount ?? 0)
             : 0;
+        const pilotNote = typeNum === 1 ? null : pilotNoteFromCatalog(catalog, tier);
         plans.push({
             v: typeNum,
             title: meta?.name || tier,
             amountBold:
                 typeNum === 1 ? 'GH₵ 0.00' : `GH₵ ${monthlyAmount.toFixed(2)}`,
-            amountSub: typeNum === 1 ? '14-day trial' : 'per month',
+            amountSub: typeNum === 1 ? '14-day trial' : pilotNote ? 'per month · pilot' : 'per month',
             onboardingGhs: onboardingAmount,
             monthlyGhs: monthlyAmount,
+            pilotNote,
             description:
                 meta?.description ||
                 (typeNum === 1
@@ -81,11 +99,13 @@ export function buildSignupPlansFromCatalog(catalog) {
             : (FALLBACK_MONTHLY_GHS[value] ?? 0);
         const base = SUBSCRIPTION_PLANS.find((p) => p.value === value);
         if (value === 1) {
-            return { ...base, label: 'Free — 14 days' };
+            return { ...base, label: 'Free — 14 days', pilotNote: null };
         }
+        const pilotNote = pilotNoteFromCatalog(catalog, tier);
         return {
             ...base,
-            label: `${FEATURES_BY_KEY[value]?.name || tier} — GH₵ ${amount}/mo`,
+            label: `${FEATURES_BY_KEY[value]?.name || tier} — GH₵ ${amount}/mo${pilotNote ? ' · pilot' : ''}`,
+            pilotNote,
         };
     });
 }

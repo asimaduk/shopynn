@@ -120,29 +120,28 @@ export const SUBSCRIPTION_PLANS = [
         value: 5,
         slug: 'solo',
         label: 'Solo — GH₵ 99/mo',
-        description: 'Account is created now. One branch and one login. Access starts after payment in the app.',
+        description: 'One branch for an owner and one cashier. The same till as Starter.',
         activatesImmediately: false,
     },
     {
         value: 2,
         slug: 'basic',
         label: 'Starter — GH₵ 149/mo',
-        description:
-            'Account is created now. Access starts after you complete payment in the app.',
+        description: 'Two branches and a small team, with stock transfers between them.',
         activatesImmediately: false,
     },
     {
         value: 3,
         slug: 'standard',
         label: 'Business — GH₵ 349/mo',
-        description: 'Account is created now. Complete payment in the app to activate Business.',
+        description: 'Multi-branch ops with stock controls and reporting.',
         activatesImmediately: false,
     },
     {
         value: 4,
         slug: 'premium',
         label: 'Scale — GH₵ 649/mo',
-        description: 'Account is created now. Complete payment in the app to activate Scale.',
+        description: 'Full platform plus customer online ordering.',
         activatesImmediately: false,
     },
 ];

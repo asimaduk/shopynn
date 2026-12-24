@@ -154,6 +154,14 @@ const MerchantUpgradeCollect = ({ navigation, route }) => {
                                         color={colors.textSecondary}
                                         style={{ marginTop: 4 }}
                                     />
+                                    {p.pilotNote ? (
+                                        <AppText
+                                            label={p.pilotNote}
+                                            fontSize={12}
+                                            color={colors.textTertiary}
+                                            style={{ marginTop: 4 }}
+                                        />
+                                    ) : null}
                                     {p.onboardingGhs > 0 ? (
                                         <AppText
                                             label={`+ GH₵ ${Number(p.onboardingGhs).toFixed(2)} onboarding`}
