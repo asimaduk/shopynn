@@ -17,8 +17,9 @@ import { ensureBillingCatalogSeededService } from "./models/billingCatalog.js";
 import { backfillOrderSalesService } from "./models/orderSale.js";
 
 const app = express();
-// Railway terminates TLS in front of us; trust its one proxy hop so req.ip is the client.
-app.set("trust proxy", 1);
+// Railway puts two proxies in front of us and sends "client, edge" in X-Forwarded-For, dropping any value the
+// client sent. With fewer hops req.ip is an edge address that many clients share.
+app.set("trust proxy", 2);
 // Railway injects PORT; fall back to APP_PORT for local/Docker.
 const port = Number(process.env.PORT || process.env.APP_PORT || 4000);
 

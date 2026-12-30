@@ -33,7 +33,7 @@ const validForwardedIp = (value) => {
  *
  * X-Client-IP is trusted only when X-Internal-Proxy-Secret matches INTERNAL_PROXY_SECRET.
  * Anything else (mobile apps, direct callers, spoofed headers, a missing or unset secret)
- * falls back to req.ip, which Express derives from the single Railway proxy hop.
+ * falls back to req.ip, which Express derives from the two Railway proxy hops.
  */
 export const getClientIp = (req) => {
     const expected = String(process.env.INTERNAL_PROXY_SECRET || "").trim();
