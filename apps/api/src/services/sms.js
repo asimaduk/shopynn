@@ -11,6 +11,12 @@
  * Hubtel send uses GET with clientid/clientsecret/from/to/content query params
  * (same shape as Hubtel's account test URL on sms.hubtel.com).
  *
+ * Shared notification-service (required from 1 Jan 2027: Hubtel only accepts its whitelisted IPs):
+ *   SMS_PROVIDER=notify
+ *   NOTIFY_URL=https://...     # notification-service base URL
+ *   NOTIFY_API_KEY=...         # this project's key (SHOPYNN_API_KEY on that service)
+ *   SMS_SENDER_ID=Shopynn
+ *
  * Placeholders (not implemented yet):
  *   SMS_PROVIDER=africastalking|twilio
  */
@@ -35,6 +41,14 @@ function senderId() {
     return String(process.env.SMS_SENDER_ID || "").trim();
 }
 
+function notifyUrl() {
+    return String(process.env.NOTIFY_URL || "").trim().replace(/\/+$/, "");
+}
+
+function notifyApiKey() {
+    return String(process.env.NOTIFY_API_KEY || "").trim();
+}
+
 /** Normalize to digits; convert Ghana local 0XXXXXXXXX → 233XXXXXXXXX. */
 export function normalizeSmsPhone(raw) {
     let digits = String(raw || "").replace(/\D/g, "");
@@ -49,6 +63,9 @@ export function isSmsConfigured() {
     if (!provider) return false;
     if (provider === "hubtel") {
         return Boolean(hubtelClientId() && hubtelClientSecret() && senderId());
+    }
+    if (provider === "notify") {
+        return Boolean(notifyUrl() && notifyApiKey() && senderId());
     }
     // Future providers: require at least an API key so callers can detect intent.
     return Boolean(String(process.env.SMS_API_KEY || "").trim());
@@ -133,6 +150,37 @@ async function sendViaHubtel({ to, message }) {
     };
 }
 
+/** Not retried: after a timeout the text may already have gone out. */
+async function sendViaNotify({ to, message }) {
+    const provider = "notify";
+    const phone = normalizeSmsPhone(to);
+    if (!phone) return { ok: false, error: "Missing phone number", provider };
+
+    try {
+        const res = await fetch(`${notifyUrl()}/v1/sms`, {
+            method: "POST",
+            headers: {
+                Authorization: `Bearer ${notifyApiKey()}`,
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ to: phone, message, from: senderId() }),
+            signal: AbortSignal.timeout(15_000),
+        });
+        const data = await res.json().catch(() => null);
+        if (res.ok && data?.success) {
+            return { ok: true, provider, id: data.messageId || undefined, raw: data };
+        }
+        return {
+            ok: false,
+            provider,
+            error: String(data?.error || `SMS failed (HTTP ${res.status})`).slice(0, 300),
+            raw: data,
+        };
+    } catch (e) {
+        return { ok: false, provider, error: e?.message || "Notification service request failed" };
+    }
+}
+
 /**
  * @param {{ to: string, message: string }} payload
  * @returns {Promise<{ ok: boolean, provider?: string, id?: string, error?: string }>}
@@ -168,6 +216,13 @@ export async function sendSmsService({ to, message }) {
             return { ok: false, error: "SMS not configured" };
         }
         return sendViaHubtel({ to: phone, message: body });
+    }
+
+    if (provider === "notify") {
+        if (!isSmsConfigured()) {
+            return { ok: false, error: "SMS not configured" };
+        }
+        return sendViaNotify({ to: phone, message: body });
     }
 
     if (provider === "africastalking" || provider === "twilio") {
