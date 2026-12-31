@@ -1,6 +1,7 @@
 package com.shopynn
 
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -14,6 +15,13 @@ import org.devio.rn.splashscreen.SplashScreen
 class MainActivity : ReactActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
+    // Drop the Android 12 exit animation. It fades the system icon out before the
+    // launch logo is drawn, which reads as a flicker.
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+      splashScreen.setOnExitAnimationListener { splashScreenView ->
+        splashScreenView.remove()
+      }
+    }
     // Full logo + SHOPYNN label (same asset as iOS). Theme windowBackground covers the
     // first paint; the dialog keeps it until JS calls hide (with a safety timeout).
     SplashScreen.show(this, false)

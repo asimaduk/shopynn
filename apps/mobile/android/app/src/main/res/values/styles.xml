@@ -8,6 +8,12 @@
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
 
+    <!-- No fade when the splash dialog closes; the fade reads as a flicker. -->
+    <style name="SplashScreen_SplashAnimation">
+        <item name="android:windowEnterAnimation">@null</item>
+        <item name="android:windowExitAnimation">@null</item>
+    </style>
+
     <!-- Shown while native splash / RN splash is visible (matches iOS LaunchScreen). -->
     <style name="SplashTheme" parent="Theme.AppCompat.Light.NoActionBar">
         <item name="android:windowBackground">@drawable/launch_screen_background</item>
