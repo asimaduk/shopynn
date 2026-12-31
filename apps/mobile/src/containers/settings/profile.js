@@ -324,6 +324,14 @@ const Profile = ({ navigation, route }) => {
                             <Lucide name="lock" color={colors.textSecondary} size={18} />
                         </TouchableOpacity>
                     ) : null}
+                    {!usesOtpSignIn && !isCustomerProfile ? (
+                        <TouchableOpacity
+                            activeOpacity={.6}
+                            onPress={() => navigation.navigate('MfaSettings')}
+                            style={[styles.headerAction, { marginLeft: 10, backgroundColor: colors.surfaceSecondary }]}>
+                            <Lucide name="shield-check" color={colors.textSecondary} size={18} />
+                        </TouchableOpacity>
+                    ) : null}
                     
                     {/* TODO: Add edit profile button */}
                     {/* <TouchableOpacity

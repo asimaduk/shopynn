@@ -11,6 +11,7 @@ import { sendChangePhoneOtp, verifyChangePhoneOtp, sendStaffChangePhoneOtp, veri
 import { listMySessions, revokeMyOtherSessions, revokeMySession } from "../controllers/userSession.js";
 import { sendStepUpCode, verifyStepUpCode } from "../controllers/stepUp.js";
 import { removeMyProfileImage, setMyProfileImage, uploadProfileImage } from "../controllers/userProfileImage.js";
+import { disableMfa, enableMfa, getMfaStatus, startMfaSetup, verifyMfaLogin } from "../controllers/mfa.js";
 import auth from "../middleware/auth.js";
 import requireActiveSubscription from "../middleware/requireActiveSubscription.js";
 import requireFeature from "../middleware/requireFeature.js";
@@ -22,6 +23,7 @@ const router = express.Router();
 
 // Public auth routes first so they are never captured by `/:id` (e.g. GET /users/login).
 router.post('/login', credentialCheckLimit, loginUser);
+router.post('/login/mfa', credentialCheckLimit, verifyMfaLogin);
 router.post('/phone-login/send-otp', otpSendLimit, sendPhoneLoginOtp);
 router.post('/phone-login/verify', credentialCheckLimit, verifyPhoneLoginOtp);
 router.post('/forgot-password', otpSendLimit, blockDemoForgotPassword, forgotPassword);
@@ -46,6 +48,10 @@ router.put('/me/fcm-token', auth, updateMyFcmToken);
 router.post('/me/delete', auth, blockDemoSensitive, deleteMyAccount);
 router.post('/me/sign-out-everywhere', auth, signOutEverywhere);
 router.get('/me/sessions', auth, listMySessions);
+router.get('/me/mfa', auth, getMfaStatus);
+router.post('/me/mfa/setup', auth, credentialCheckLimit, blockDemoSensitive, startMfaSetup);
+router.post('/me/mfa/enable', auth, credentialCheckLimit, blockDemoSensitive, enableMfa);
+router.post('/me/mfa/disable', auth, credentialCheckLimit, blockDemoSensitive, disableMfa);
 router.post('/me/sessions/revoke-others', auth, revokeMyOtherSessions);
 router.delete('/me/sessions/:id', auth, revokeMySession);
 /** Fresh code before withdrawals and payout changes (see requireStepUp). */

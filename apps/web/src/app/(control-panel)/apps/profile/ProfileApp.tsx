@@ -346,6 +346,15 @@ function ProfileApp() {
 								>
 									Signed-in devices
 								</Button>
+								<Button
+									component={NavLinkAdapter}
+									to="/apps/profile/mfa"
+									variant="outlined"
+									size="small"
+									startIcon={<FuseSvgIcon size={18}>heroicons-outline:shield-check</FuseSvgIcon>}
+								>
+									Two-factor sign-in
+								</Button>
 							</Box>
 						</div>
 						<Box className="grid grid-cols-1 sm:grid-cols-2 gap-4">

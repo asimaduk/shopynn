@@ -101,6 +101,10 @@ const Login = ({ navigation, route }) => {
     const [biometricAvailable, setBiometricAvailable] = useState(false);
     const [biometricEnabled, setBiometricEnabled] = useState(false);
     const [biometricLabel, setBiometricLabel] = useState('Biometrics');
+    const [mfaToken, setMfaToken] = useState('');
+    const [mfaCode, setMfaCode] = useState('');
+    const [mfaEmail, setMfaEmail] = useState('');
+    const [mfaPassword, setMfaPassword] = useState('');
 
     useEffect(() => {
         let mounted = true;
@@ -248,12 +252,49 @@ const Login = ({ navigation, route }) => {
         // Avoid sending a stale Bearer token on /users/login (and clear any bad session).
         await clearTokens();
         const data = await usersApi.login(e, p);
+        const payload = data?.data && typeof data.data === 'object' ? data.data : data;
+        if (payload?.mfaRequired && payload?.mfaToken) {
+            setMfaToken(payload.mfaToken);
+            setMfaEmail(e);
+            setMfaPassword(p);
+            setMfaCode('');
+            return;
+        }
         const token = data?.token ?? data?.data?.token;
         if (!token) {
             AppAlert.alert('Login failed', 'Invalid response from server.');
             return;
         }
         await finishLoginWithToken(token, { email: e, password: p, signInRole: 'email' });
+    };
+
+    const submitMfaCode = async () => {
+        const code = String(mfaCode || '').trim();
+        if (!code || !mfaToken) {
+            AppAlert.alert('Required', 'Enter the code from your authenticator app, or a recovery code.');
+            return;
+        }
+        setLoading(true);
+        try {
+            const data = await usersApi.verifyMfaLogin(mfaToken, code);
+            const token = data?.token;
+            if (!token) {
+                AppAlert.alert('Sign in failed', 'That code is not valid.');
+                return;
+            }
+            const email = mfaEmail;
+            const password = mfaPassword;
+            setMfaToken('');
+            setMfaCode('');
+            await finishLoginWithToken(token, { email, password, signInRole: 'email' });
+        } catch (err) {
+            const serverMsg =
+                (typeof err?.response?.data?.message === 'string' && err.response.data.message) ||
+                'That code is not valid.';
+            AppAlert.alert('Sign in failed', serverMsg);
+        } finally {
+            setLoading(false);
+        }
     };
 
     const finishLoginWithToken = async (token, { email: e = '', password: p = '', skipBio = false, signInRole, phone: signedInPhone } = {}) => {
@@ -724,14 +765,68 @@ const Login = ({ navigation, route }) => {
                             label={
                                 authMode === 'phone'
                                     ? "We'll text you a code"
-                                    : 'Sign in with your work email'
+                                    : 'Sign in with your email'
                             }
                             fontSize={14}
                             color={colors.textSecondary}
                             style={styles.formSubtitle}
                         />
 
-                        {authMode === 'email' ? (
+                        {authMode === 'email' && mfaToken ? (
+                            <>
+                        <AppText
+                            label="Enter the code from your authenticator app, or a recovery code."
+                            fontSize={14}
+                            color={colors.textSecondary}
+                            style={{ marginBottom: 12 }}
+                        />
+                        <View style={styles.fieldGroup}>
+                            <AppText label="Code" fontSize={12} color={colors.textTertiary} style={styles.fieldLabel} />
+                            <View style={[styles.inputRow, { borderBottomColor: colors.border }]}>
+                                <Lucide name="shield-check" size={18} color={colors.placeholder} style={styles.inputIcon} />
+                                <TextInput
+                                    style={[styles.input, { color: colors.text }]}
+                                    placeholder="6-digit code"
+                                    placeholderTextColor={colors.placeholder}
+                                    value={mfaCode}
+                                    onChangeText={setMfaCode}
+                                    autoCapitalize="characters"
+                                    autoCorrect={false}
+                                    autoComplete="one-time-code"
+                                    editable={!loading}
+                                    autoFocus
+                                    returnKeyType="go"
+                                    onSubmitEditing={submitMfaCode}
+                                />
+                            </View>
+                        </View>
+                        <TouchableOpacity
+                            activeOpacity={0.8}
+                            onPress={submitMfaCode}
+                            disabled={loading || !String(mfaCode).trim()}
+                            style={[
+                                styles.primaryBtn,
+                                { backgroundColor: config.THEME_COLOR },
+                                (loading || !String(mfaCode).trim()) && styles.primaryBtnDisabled,
+                            ]}>
+                            {loading ? (
+                                <ActivityIndicator color="#fff" />
+                            ) : (
+                                <AppText label="Verify code" variant={1} fontSize={16} color="#fff" />
+                            )}
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                            activeOpacity={0.8}
+                            onPress={() => {
+                                setMfaToken('');
+                                setMfaCode('');
+                                setMfaPassword('');
+                            }}
+                            style={styles.forgotBtn}>
+                            <AppText label="Back" fontSize={13} color={config.THEME_COLOR} />
+                        </TouchableOpacity>
+                            </>
+                        ) : authMode === 'email' ? (
                             <>
                         <View style={styles.fieldGroup}>
                             <AppText label="Email" fontSize={12} color={colors.textTertiary} style={styles.fieldLabel} />

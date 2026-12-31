@@ -9,6 +9,7 @@ const SELF = (reason) => ({ auth: true, reason });
 
 export const ROUTE_GUARD_ALLOWLIST = {
     "POST /users/login": PUBLIC("Sign-in."),
+    "POST /users/login/mfa": PUBLIC("Second step of sign-in when the shop owner turned on two-factor."),
     "POST /demo/enter": PUBLIC("One-click live demo; rate-limited; issues JWT for demo tenant only."),
     "POST /users/phone-login/send-otp": PUBLIC("Sign-in."),
     "POST /users/phone-login/verify": PUBLIC("Sign-in."),
@@ -54,6 +55,10 @@ export const ROUTE_GUARD_ALLOWLIST = {
     "PUT /users/me/fcm-token": SELF("Own push token."),
     "POST /users/me/sign-out-everywhere": SELF("Revokes only the caller's own tokens."),
     "GET /users/me/sessions": SELF("Lists only the caller's own signed-in devices."),
+    "GET /users/me/mfa": SELF("Own two-factor status."),
+    "POST /users/me/mfa/setup": SELF("Own two-factor setup. Controller allows only the shop owner."),
+    "POST /users/me/mfa/enable": SELF("Own two-factor enable. Controller allows only the shop owner."),
+    "POST /users/me/mfa/disable": SELF("Own two-factor disable. Requires password and a current code."),
     "POST /users/me/sessions/revoke-others": SELF("Revokes only the caller's own sessions."),
     "DELETE /users/me/sessions/:id": SELF("Revokes only the caller's own session (scoped by user_id)."),
     "POST /users/me/step-up/send-otp": SELF("Sends a code to the caller's own phone/email."),

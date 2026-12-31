@@ -304,6 +304,10 @@ export const loginUser = async (req, res, next) => {
             });
             return;
         }
+        if (info?.mfaRequired) {
+            handleResponse(res, 200, "Enter the code from your authenticator app.", info);
+            return;
+        }
         if (info && info.token) {
             handleResponse(res, 200, "Login success.", info);
         }

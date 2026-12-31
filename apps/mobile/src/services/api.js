@@ -185,6 +185,15 @@ export const users = {
                 }
             )
             .then((res) => ({ token: getData(res)?.token ?? getData(res), ...res.data })),
+    verifyMfaLogin: (mfaToken, code) =>
+        axios
+            .post('/users/login/mfa', { mfa_token: mfaToken, code })
+            .then((res) => ({ token: getData(res)?.token ?? getData(res), ...getData(res) })),
+    getMfa: () => axios.get('/users/me/mfa').then((res) => getData(res)),
+    startMfaSetup: () => axios.post('/users/me/mfa/setup', {}).then((res) => getData(res)),
+    enableMfa: (code) => axios.post('/users/me/mfa/enable', { code }).then((res) => getData(res)),
+    disableMfa: (password, code) =>
+        axios.post('/users/me/mfa/disable', { password, code }).then((res) => getData(res)),
     sendPhoneLoginOtp: (phone) =>
         axios.post('/users/phone-login/send-otp', { phone }).then((res) => getData(res)),
     verifyPhoneLoginOtp: (phone, otp) =>

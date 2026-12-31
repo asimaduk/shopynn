@@ -22,6 +22,7 @@ import {
 } from "../utils/vasTenantAccess.js";
 import { maskEmail } from "../util/devOtp.js";
 import { generatePassword } from "../util/secureRandom.js";
+import { issueMfaChallenge, userRequiresMfa } from "./mfa.js";
 
 const saltRounds = 12;
 
@@ -100,6 +101,13 @@ export const loginService = async (payload) => {
                 cmp = true;
             }
             if (cmp) {
+                if (await userRequiresMfa(foundUser.id)) {
+                    return {
+                        mfaRequired: true,
+                        mfaToken: issueMfaChallenge(foundUser.id),
+                        code: "MFA_REQUIRED",
+                    };
+                }
                 const token = await signUserToken(foundUser);
                 updateLastLogin(foundUser.id)
                 return { token };

@@ -17,6 +17,24 @@ export async function authLoginUser(user, browserUserAgent?: string, clientIp?: 
 	});
 }
 
+/** Completes sign-in after the password step returned an MFA challenge. */
+export async function authVerifyMfaLogin(
+	mfaToken: string,
+	code: string,
+	browserUserAgent?: string,
+	clientIp?: string | null
+) {
+	return apiFetch('/api/users/login/mfa', {
+		method: 'POST',
+		body: JSON.stringify({ mfa_token: mfaToken, code }),
+		headers: {
+			'X-Platform': 'web',
+			...internalProxyHeaders(clientIp),
+			...(browserUserAgent ? { 'User-Agent': browserUserAgent } : {})
+		}
+	});
+}
+
 /** One-click public demo: server-side only; never exposes the demo password. */
 export async function authEnterDemo(
 	browserUserAgent?: string,

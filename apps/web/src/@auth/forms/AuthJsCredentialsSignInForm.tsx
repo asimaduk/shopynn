@@ -57,6 +57,9 @@ function AuthJsCredentialsSignInForm() {
 	const { isValid, dirtyFields, errors } = formState;
 	const [processing, setProcessing] = useState(false);
 	const [showPassword, setShowPassword] = useState(false);
+	const [mfaStep, setMfaStep] = useState(false);
+	const [mfaCode, setMfaCode] = useState('');
+	const [pendingLogin, setPendingLogin] = useState<{ email: string; password: string } | null>(null);
 
 	// useEffect(() => {
 	// 	// setValue('email', '', {
@@ -77,18 +80,71 @@ function AuthJsCredentialsSignInForm() {
 	// 	// });
 	// }, [setValue]);
 
+	async function finishSignIn(email: string, password: string, mfa: boolean) {
+		const result = await signIn('credentials', {
+			email,
+			password,
+			...(mfa ? { mode: 'mfa', code: mfaCode.trim() } : {}),
+			formType: 'signin',
+			redirect: false
+		});
+		return result;
+	}
+
 	async function onSubmit(formData: FormType) {
-		const { email, password } = formData;
-		startAuthTransition('Signing you in…');
+		const email = mfaStep && pendingLogin ? pendingLogin.email : formData.email;
+		const password = mfaStep && pendingLogin ? pendingLogin.password : formData.password;
+		startAuthTransition(mfaStep ? 'Checking your code…' : 'Signing you in…');
 		setProcessing(true);
 
 		try {
-			const result = await signIn('credentials', {
-				email,
-				password,
-				formType: 'signin',
-				redirect: false
-			});
+			if (!mfaStep) {
+				const check = await fetch('/api/auth/mfa-start', {
+					method: 'POST',
+					credentials: 'include',
+					headers: {
+						'Content-Type': 'application/json',
+						'X-Shopynn-Request': '1'
+					},
+					body: JSON.stringify({ email, password })
+				});
+				const checkJson = await check.json().catch(() => ({}));
+				if (check.status === 403 && checkJson?.passwordExpired) {
+					endAuthTransition();
+					setProcessing(false);
+					toast.error('Your password has expired. Request a reset link below.');
+					const q = new URLSearchParams({ email: formData.email.trim().toLowerCase() });
+					navigate(`/forgot-password?${q.toString()}`);
+					return false;
+				}
+				if (checkJson?.mfaRequired) {
+					endAuthTransition();
+					setProcessing(false);
+					setPendingLogin({ email, password });
+					setMfaStep(true);
+					setMfaCode('');
+					return false;
+				}
+				if (!check.ok) {
+					endAuthTransition();
+					setProcessing(false);
+					setError('root', {
+						type: 'manual',
+						message:
+							check.status === 403 && checkJson?.inactive
+								? 'Your account is inactive. Contact your administrator.'
+								: signinErrors.CredentialsSignin
+					});
+					return false;
+				}
+			} else if (!mfaCode.trim()) {
+				endAuthTransition();
+				setProcessing(false);
+				setError('root', { type: 'manual', message: 'Enter the 6-digit code or a recovery code.' });
+				return false;
+			}
+
+			const result = await finishSignIn(email, password, mfaStep);
 
 			if (result?.code === 'password_expired') {
 				endAuthTransition();
@@ -102,7 +158,12 @@ function AuthJsCredentialsSignInForm() {
 			if (result?.error) {
 				endAuthTransition();
 				setProcessing(false);
-				setError('root', { type: 'manual', message: signinErrors[result.error] ?? signinErrors.default });
+				setError('root', {
+					type: 'manual',
+					message: mfaStep
+						? 'That code is not valid. Try again, or use a recovery code.'
+						: (signinErrors[result.error] ?? signinErrors.default)
+				});
 				return false;
 			}
 
@@ -174,77 +235,107 @@ function AuthJsCredentialsSignInForm() {
 					{errors?.root?.message}
 				</Alert>
 			)}
-			<Controller
-				name="email"
-				control={control}
-				render={({ field }) => (
-					<TextField
-						{...field}
-						className="mb-6"
-						label="Email"
-						autoFocus
-						type="email"
-						autoComplete="email"
-						error={!!errors.email}
-						helperText={errors?.email?.message}
-						variant="outlined"
-						required
-						fullWidth
+			{mfaStep ? (
+				<TextField
+					className="mb-6"
+					label="Authenticator or recovery code"
+					value={mfaCode}
+					onChange={(e) => setMfaCode(e.target.value)}
+					autoFocus
+					autoComplete="one-time-code"
+					helperText="Enter the 6-digit code from your authenticator app, or a recovery code."
+					variant="outlined"
+					required
+					fullWidth
+				/>
+			) : (
+				<>
+					<Controller
+						name="email"
+						control={control}
+						render={({ field }) => (
+							<TextField
+								{...field}
+								className="mb-6"
+								label="Email"
+								autoFocus
+								type="email"
+								autoComplete="email"
+								error={!!errors.email}
+								helperText={errors?.email?.message}
+								variant="outlined"
+								required
+								fullWidth
+							/>
+						)}
 					/>
-				)}
-			/>
-			<Controller
-				name="password"
-				control={control}
-				render={({ field }) => (
-					<TextField
-						{...field}
-						className="mb-6"
-						label="Password"
-						type={showPassword ? 'text' : 'password'}
-						autoComplete="current-password"
-						error={!!errors.password}
-						helperText={errors?.password?.message}
-						variant="outlined"
-						required
-						fullWidth
-						slotProps={{
-							input: {
-								endAdornment: (
-									<InputAdornment position="end">
-										<IconButton
-											aria-label={showPassword ? 'Hide password' : 'Show password'}
-											onClick={() => setShowPassword((prev) => !prev)}
-											edge="end"
-										>
-											{showPassword ? <VisibilityOff /> : <Visibility />}
-										</IconButton>
-									</InputAdornment>
-								)
-							}
-						}}
+					<Controller
+						name="password"
+						control={control}
+						render={({ field }) => (
+							<TextField
+								{...field}
+								className="mb-6"
+								label="Password"
+								type={showPassword ? 'text' : 'password'}
+								autoComplete="current-password"
+								error={!!errors.password}
+								helperText={errors?.password?.message}
+								variant="outlined"
+								required
+								fullWidth
+								slotProps={{
+									input: {
+										endAdornment: (
+											<InputAdornment position="end">
+												<IconButton
+													aria-label={showPassword ? 'Hide password' : 'Show password'}
+													onClick={() => setShowPassword((prev) => !prev)}
+													edge="end"
+												>
+													{showPassword ? <VisibilityOff /> : <Visibility />}
+												</IconButton>
+											</InputAdornment>
+										)
+									}
+								}}
+							/>
+						)}
 					/>
-				)}
-			/>
-			<div className="flex flex-col items-center justify-end sm:flex-row sm:justify-end mb-2">
-				<Link
-					className="text-sm font-medium"
-					to="/forgot-password"
-				>
-					Forgot password?
-				</Link>
-			</div>
+					<div className="flex flex-col items-center justify-end sm:flex-row sm:justify-end mb-2">
+						<Link
+							className="text-sm font-medium"
+							to="/forgot-password"
+						>
+							Forgot password?
+						</Link>
+					</div>
+				</>
+			)}
 			<Button
 				variant="contained"
 				color="secondary"
 				className="mt-4 w-full"
-				aria-label="Sign in"
-				disabled={processing || _.isEmpty(dirtyFields) || !isValid}
+				aria-label={mfaStep ? 'Verify code' : 'Sign in'}
+				disabled={processing || (!mfaStep && (_.isEmpty(dirtyFields) || !isValid)) || (mfaStep && !mfaCode.trim())}
 				type="submit"
 				size="large"
 			>
-				{processing ? 'Signing in…' : 'Sign in'}
+				{processing ? (mfaStep ? 'Checking…' : 'Signing in…') : mfaStep ? 'Verify code' : 'Sign in'}
 			</Button>
+			{mfaStep ? (
+				<Button
+					className="mt-2 w-full"
+					disabled={processing}
+					onClick={() => {
+						setMfaStep(false);
+						setPendingLogin(null);
+						setMfaCode('');
+					}}
+				>
+					Back
+				</Button>
+			) : null}
 		</form>
 	);
 }

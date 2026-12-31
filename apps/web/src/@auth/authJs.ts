@@ -9,8 +9,9 @@ import type { Provider } from 'next-auth/providers';
 import Credentials from 'next-auth/providers/credentials';
 // import Facebook from 'next-auth/providers/facebook';
 // import Google from 'next-auth/providers/google';
-import { authEnterDemo, authGetUserData, authLoginUser } from './authApi';
+import { authEnterDemo, authGetUserData, authLoginUser, authVerifyMfaLogin } from './authApi';
 import { clientIpFromHeaders } from '@/utils/clientIp';
+import { MFA_CHALLENGE_COOKIE } from '@/utils/mfaCookie';
 import { readSessionUserCache, writeSessionUserCache } from './sessionUserCache';
 
 function throwPasswordExpiredCredentials(): never {
@@ -99,6 +100,27 @@ export const providers: Provider[] = [
 			const emailNormalized = String(formInput.email ?? '')
 				.trim()
 				.toLowerCase();
+
+			if (mode === 'mfa') {
+				const cookieHeader = request?.headers?.get?.('cookie') || '';
+				const match = cookieHeader
+					.split(';')
+					.map((part) => part.trim())
+					.find((part) => part.startsWith(`${MFA_CHALLENGE_COOKIE}=`));
+				const mfaToken = match ? decodeURIComponent(match.slice(MFA_CHALLENGE_COOKIE.length + 1)) : '';
+				const code = String(formInput.code ?? '').trim();
+				if (!mfaToken || !code) return null;
+				const mfaRes = await authVerifyMfaLogin(mfaToken, code, ua, clientIp);
+				const mfaJson = await mfaRes.json();
+				if (mfaJson.status === 200 && mfaJson.data?.token) {
+					return {
+						id: emailNormalized,
+						email: emailNormalized,
+						token: mfaJson.data.token as string
+					};
+				}
+				return null;
+			}
 
 			const res = await authLoginUser(
 				{

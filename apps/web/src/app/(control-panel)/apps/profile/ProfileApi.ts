@@ -40,7 +40,7 @@ export type UserSession = {
 	current: boolean;
 };
 
-const ProfileApi = api.enhanceEndpoints({ addTagTypes: ['user_sessions', 'MePreferences'] }).injectEndpoints({
+const ProfileApi = api.enhanceEndpoints({ addTagTypes: ['user_sessions', 'MePreferences', 'user_mfa'] }).injectEndpoints({
 	endpoints: (build) => ({
 		getMe: build.query<MeResponse | null, void>({
 			query: () => ({ url: '/api/users/me' })
@@ -117,6 +117,27 @@ const ProfileApi = api.enhanceEndpoints({ addTagTypes: ['user_sessions', 'MePref
 				method: 'POST',
 				body
 			})
+		}),
+		getMyMfa: build.query<
+			{ enabled: boolean; available: boolean; recovery_codes_remaining: number },
+			void
+		>({
+			query: () => ({ url: '/api/users/me/mfa' }),
+			providesTags: ['user_mfa']
+		}),
+		startMyMfaSetup: build.mutation<
+			{ secret: string; otpauth_url: string; qr_data_url: string; expires_in_minutes: number },
+			void
+		>({
+			query: () => ({ url: '/api/users/me/mfa/setup', method: 'POST' })
+		}),
+		enableMyMfa: build.mutation<{ enabled: boolean; recovery_codes: string[] }, { code: string }>({
+			query: (body) => ({ url: '/api/users/me/mfa/enable', method: 'POST', body }),
+			invalidatesTags: ['user_mfa']
+		}),
+		disableMyMfa: build.mutation<{ enabled: boolean }, { password: string; code: string }>({
+			query: (body) => ({ url: '/api/users/me/mfa/disable', method: 'POST', body }),
+			invalidatesTags: ['user_mfa']
 		})
 	}),
 	overrideExisting: false
@@ -133,7 +154,11 @@ export const {
 	useGetMySessionsQuery,
 	useRevokeMySessionMutation,
 	useRevokeMyOtherSessionsMutation,
-	useResetMyPasswordMutation
+	useResetMyPasswordMutation,
+	useGetMyMfaQuery,
+	useStartMyMfaSetupMutation,
+	useEnableMyMfaMutation,
+	useDisableMyMfaMutation
 } = ProfileApi;
 
 export default ProfileApi;
