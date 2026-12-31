@@ -11,7 +11,7 @@ import { sendChangePhoneOtp, verifyChangePhoneOtp, sendStaffChangePhoneOtp, veri
 import { listMySessions, revokeMyOtherSessions, revokeMySession } from "../controllers/userSession.js";
 import { sendStepUpCode, verifyStepUpCode } from "../controllers/stepUp.js";
 import { removeMyProfileImage, setMyProfileImage, uploadProfileImage } from "../controllers/userProfileImage.js";
-import { disableMfa, enableMfa, getMfaStatus, startMfaSetup, verifyMfaLogin } from "../controllers/mfa.js";
+import { disableMfa, enableMfa, getMfaStatus, resetStaffMfa, startMfaSetup, verifyMfaLogin } from "../controllers/mfa.js";
 import auth from "../middleware/auth.js";
 import requireActiveSubscription from "../middleware/requireActiveSubscription.js";
 import requireFeature from "../middleware/requireFeature.js";
@@ -66,6 +66,7 @@ router.post('/:id/change-phone/send-otp', auth, requireActiveSubscription, otpSe
 router.post('/:id/change-phone/verify', auth, requireActiveSubscription, credentialCheckLimit, blockDemoSensitive, verifyStaffChangePhoneOtp);
 router.put('/toggle-active', auth, requireActiveSubscription, requirePermission('users.toggle_active'), blockDemoSensitive, toggleUserActive);
 router.post('/:id/resend-credentials', auth, requireActiveSubscription, requireAnyPermission('users.create', 'users.update'), blockDemoSensitive, resendStaffCredentials);
+router.post('/:id/mfa/reset', auth, requireActiveSubscription, credentialCheckLimit, blockDemoSensitive, resetStaffMfa);
 /** Own password, including the first-login change. A pending paid plan must not block this. */
 router.post('/reset-password', auth, blockDemoSensitive, resetPassword);
 router.post('/change-password', auth, blockDemoSensitive, changePasswordWithTemporary);

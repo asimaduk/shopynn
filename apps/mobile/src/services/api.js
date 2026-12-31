@@ -194,6 +194,8 @@ export const users = {
     enableMfa: (code) => axios.post('/users/me/mfa/enable', { code }).then((res) => getData(res)),
     disableMfa: (password, code) =>
         axios.post('/users/me/mfa/disable', { password, code }).then((res) => getData(res)),
+    resetStaffMfa: (id, password, code) =>
+        axios.post(`/users/${id}/mfa/reset`, { password, code }).then((res) => getData(res)),
     sendPhoneLoginOtp: (phone) =>
         axios.post('/users/phone-login/send-otp', { phone }).then((res) => getData(res)),
     verifyPhoneLoginOtp: (phone, otp) =>

@@ -371,7 +371,8 @@ export const getUserDetailsService = async (id) => {
             u.tenant_id,
             u.warehouse_id,
             w.name AS warehouse_name,
-            (u.temporary_password IS NOT NULL AND u.temporary_password = u.password) AS must_reset_password
+            (u.temporary_password IS NOT NULL AND u.temporary_password = u.password) AS must_reset_password,
+            u.mfa_enabled
          FROM users u
          LEFT JOIN warehouses w ON u.warehouse_id = w.id
          WHERE u.id = $1`,

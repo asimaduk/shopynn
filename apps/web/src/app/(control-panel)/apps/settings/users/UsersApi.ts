@@ -23,6 +23,7 @@ export type SystemUser = {
 	deleted_by?: string;
 	role_id?: string | null;
 	must_reset_password?: boolean;
+	mfa_enabled?: boolean;
 };
 
 export type CreateUserResult = {
@@ -113,6 +114,14 @@ const UsersApi = api
 				}),
 				invalidatesTags: (_r, _e, id) => [{ type: 'settings_user', id }]
 			}),
+			resetUserMfa: build.mutation<{ enabled: boolean }, { id: string; password: string; code?: string }>({
+				query: ({ id, password, code }) => ({
+					url: `/api/users/${id}/mfa/reset`,
+					method: 'POST',
+					body: { password, code }
+				}),
+				invalidatesTags: (_r, _e, arg) => [{ type: 'settings_user', id: arg.id }]
+			}),
 			sendUserPhoneOtp: build.mutation<{ phone: string }, { id: string; phone: string }>({
 				query: ({ id, phone }) => ({
 					url: `/api/users/${id}/change-phone/send-otp`,
@@ -146,5 +155,6 @@ export const {
 	useSendUserPhoneOtpMutation,
 	useVerifyUserPhoneOtpMutation,
 	useResendUserCredentialsMutation,
+	useResetUserMfaMutation,
 	useGetRolesQuery
 } = UsersApi;

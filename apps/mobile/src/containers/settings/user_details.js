@@ -26,6 +26,11 @@ const UserDetails = ({ navigation, route }) => {
     const [deleting, setDeleting] = useState(false);
     const [resending, setResending] = useState(false);
     const [loading, setLoading] = useState(!initialUser && !!userId);
+    const [ownerMfaOn, setOwnerMfaOn] = useState(false);
+    const [showMfaReset, setShowMfaReset] = useState(false);
+    const [resetPassword, setResetPassword] = useState('');
+    const [resetCode, setResetCode] = useState('');
+    const [resettingMfa, setResettingMfa] = useState(false);
     const formatDateAndTime = (date) => {
         if (!date) return '';
         const d = new Date(date);
@@ -79,6 +84,12 @@ const UserDetails = ({ navigation, route }) => {
                             [],
                     };
                     setUser(merged);
+                    try {
+                        const mfa = await usersApi.getMfa();
+                        if (mounted) setOwnerMfaOn(Boolean(mfa?.enabled));
+                    } catch {
+                        if (mounted) setOwnerMfaOn(false);
+                    }
                 } catch (err) {
                     const msg =
                         err?.response?.data?.message ||
@@ -229,6 +240,16 @@ const UserDetails = ({ navigation, route }) => {
         !user?.last_login &&
         Boolean(user?.must_reset_password) &&
         hasPermission(currentUser, ['users.create', 'users.update']);
+    const callerIsOwner =
+        targetIsSuperAdmin(currentUser) ||
+        (Array.isArray(currentUser?.settings?.roles) &&
+            currentUser.settings.roles.some((r) => isOwnerRoleName(r?.name || r?.code)));
+    const canResetMfa =
+        callerIsOwner &&
+        !isSelf &&
+        !isSuperAdminTarget &&
+        !user?.deleted &&
+        Boolean(user?.mfa_enabled);
 
     const handleResendWelcome = async () => {
         if (!user?.id || resending) return;
@@ -365,6 +386,28 @@ const UserDetails = ({ navigation, route }) => {
                     </TouchableOpacity>
                 ) : null}
 
+                {!user.deleted && (user.mfa_enabled || canResetMfa) ? (
+                    <View style={{ backgroundColor: colors.surface, borderRadius: 12, padding: 20, marginBottom: 20, elevation: 2, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.1, shadowRadius: 2 }}>
+                        <AppText label="Two-factor sign-in" fontSize={14} variant={1} color={colors.text} />
+                        <AppText
+                            label={user.mfa_enabled ? 'On. Sign-in asks for an authenticator code after the password.' : 'Off.'}
+                            fontSize={12}
+                            color={colors.textSecondary}
+                            style={{ marginTop: 6, lineHeight: 18 }}
+                        />
+                        {canResetMfa ? (
+                            <TouchableOpacity
+                                activeOpacity={0.7}
+                                onPress={() => setShowMfaReset(true)}
+                                style={{ marginTop: 14, flexDirection: 'row', alignItems: 'center' }}
+                            >
+                                <Lucide name="shield-off" size={18} color={colors.error} />
+                                <AppText label="Reset two-factor sign-in" fontSize={14} variant={1} color={colors.error} style={{ marginLeft: 8 }} />
+                            </TouchableOpacity>
+                        ) : null}
+                    </View>
+                ) : null}
+
                 {!user.deleted && canShowActiveToggle ? (
                     <View style={{ backgroundColor: colors.surface, borderRadius: 12, padding: 20, marginBottom: 20, elevation: 2, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.1, shadowRadius: 2 }}>
                         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
@@ -441,6 +484,91 @@ const UserDetails = ({ navigation, route }) => {
                     } */}
                 </View>
             </ScrollView>
+
+            <AppModal
+                title="Reset two-factor sign-in"
+                visible={showMfaReset}
+                handleClose={() => (!resettingMfa ? setShowMfaReset(false) : undefined)}
+                onRequestClose={() => (!resettingMfa ? setShowMfaReset(false) : undefined)}
+            >
+                <View style={{ padding: 16, paddingBottom: 20 }}>
+                    <AppText
+                        label={`This turns off two-factor sign-in for ${user.name || 'this person'} and signs them out. Confirm with your password${ownerMfaOn ? ' and your authenticator or recovery code' : ''}.`}
+                        fontSize={13}
+                        color={colors.textSecondary}
+                        style={{ marginBottom: 12, lineHeight: 18 }}
+                    />
+                    <TextInput
+                        style={{
+                            color: colors.text,
+                            fontSize: 14,
+                            borderWidth: 1,
+                            borderColor: colors.border,
+                            borderRadius: 8,
+                            paddingHorizontal: 10,
+                            paddingVertical: 10,
+                            marginBottom: 10,
+                        }}
+                        value={resetPassword}
+                        onChangeText={setResetPassword}
+                        placeholder="Your password"
+                        placeholderTextColor={colors.textTertiary}
+                        secureTextEntry
+                        autoCapitalize="none"
+                    />
+                    {ownerMfaOn ? (
+                        <TextInput
+                            style={{
+                                color: colors.text,
+                                fontSize: 14,
+                                borderWidth: 1,
+                                borderColor: colors.border,
+                                borderRadius: 8,
+                                paddingHorizontal: 10,
+                                paddingVertical: 10,
+                                marginBottom: 10,
+                            }}
+                            value={resetCode}
+                            onChangeText={setResetCode}
+                            placeholder="Your authenticator or recovery code"
+                            placeholderTextColor={colors.textTertiary}
+                            autoCapitalize="characters"
+                        />
+                    ) : null}
+                    <TouchableOpacity
+                        activeOpacity={0.7}
+                        disabled={resettingMfa || !resetPassword || (ownerMfaOn && !String(resetCode).trim())}
+                        onPress={async () => {
+                            if (!user?.id || resettingMfa) return;
+                            try {
+                                setResettingMfa(true);
+                                await usersApi.resetStaffMfa(user.id, resetPassword, ownerMfaOn ? String(resetCode).trim() : undefined);
+                                setUser((u) => ({ ...u, mfa_enabled: false }));
+                                setShowMfaReset(false);
+                                setResetPassword('');
+                                setResetCode('');
+                                AppAlert.alert('Reset', 'Two-factor sign-in is off for this staff account.');
+                            } catch (err) {
+                                AppAlert.alert(
+                                    'Could not reset',
+                                    err?.response?.data?.message || err?.message || 'Two-factor sign-in could not be reset.',
+                                );
+                            } finally {
+                                setResettingMfa(false);
+                            }
+                        }}
+                        style={{
+                            backgroundColor: colors.error,
+                            borderRadius: 10,
+                            paddingVertical: 12,
+                            alignItems: 'center',
+                            opacity: resettingMfa || !resetPassword || (ownerMfaOn && !String(resetCode).trim()) ? 0.5 : 1,
+                        }}
+                    >
+                        <AppText label={resettingMfa ? 'Resetting…' : 'Reset'} fontSize={15} variant={1} color="#fff" />
+                    </TouchableOpacity>
+                </View>
+            </AppModal>
 
             <AppModal
                 title="Delete user"

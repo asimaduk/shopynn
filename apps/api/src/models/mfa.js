@@ -38,14 +38,58 @@ async function loadUser(userId) {
     return r.rows[0] || null;
 }
 
-async function assertOwnerCanManage(user) {
+async function isCustomerUser(userId) {
+    const byRole = await pool.query(
+        `SELECT 1
+         FROM user_roles ur
+         INNER JOIN roles r ON r.id = ur.role_id
+         WHERE ur.user_id = $1 AND lower(r.name) = 'customer'
+         LIMIT 1`,
+        [userId]
+    );
+    if (byRole.rowCount) return true;
+    const byProfile = await pool.query(
+        `SELECT 1
+         FROM customer_profiles cp
+         WHERE cp.user_id = $1
+           AND (cp.profile_type IS NULL OR lower(trim(cp.profile_type)) = 'customer')
+         LIMIT 1`,
+        [userId]
+    );
+    return byProfile.rowCount > 0;
+}
+
+function usesPasswordSignIn(user) {
+    const email = String(user?.email || "").trim().toLowerCase();
+    return Boolean(email) && !email.endsWith("@otp.shopynn.local");
+}
+
+async function mfaAvailableFor(user) {
+    if (!user || user.deleted || !user.tenant_id) return false;
+    if (!usesPasswordSignIn(user)) return false;
+    if (await isDemoTenantId(user.tenant_id, pool)) return false;
+    if (await isCustomerUser(user.id)) return false;
+    return true;
+}
+
+async function assertCanManageOwnMfa(user) {
     if (!user || user.deleted) throw fail("Not found.", 404);
     if (await isDemoTenantId(user.tenant_id, pool)) {
         throw fail("This action is disabled in the live demo.", 403, "DEMO_ACTION_BLOCKED");
     }
-    if (!(await isSuperAdminUser(user.id, user.tenant_id))) {
-        throw fail("Only the shop owner can manage two-factor sign-in.", 403);
+    if (!(await mfaAvailableFor(user))) {
+        throw fail("Two-factor sign-in is available to shop team accounts that sign in with email and password.", 403);
     }
+}
+
+async function clearMfaFields(userId) {
+    await pool.query(
+        `UPDATE users
+         SET mfa_enabled = false, mfa_secret = NULL, mfa_pending_secret = NULL,
+             mfa_pending_expires_at = NULL, mfa_recovery_hashes = '[]'::jsonb, updated_at = now()
+         WHERE id = $1`,
+        [userId]
+    );
 }
 
 async function consumeRecoveryCode(user, code) {
@@ -75,18 +119,16 @@ async function codeAccepted(user, code, secretCipher) {
 export async function getMfaStatusService(userId) {
     const user = await loadUser(userId);
     if (!user) throw fail("Not found.", 404);
-    const owner = await isSuperAdminUser(user.id, user.tenant_id);
-    const demo = await isDemoTenantId(user.tenant_id, pool);
     return {
         enabled: Boolean(user.mfa_enabled),
-        available: owner && !demo,
+        available: await mfaAvailableFor(user),
         recovery_codes_remaining: Array.isArray(user.mfa_recovery_hashes) ? user.mfa_recovery_hashes.length : 0,
     };
 }
 
 export async function startMfaSetupService(userId) {
     const user = await loadUser(userId);
-    await assertOwnerCanManage(user);
+    await assertCanManageOwnMfa(user);
     if (user.mfa_enabled) throw fail("Two-factor sign-in is already on.");
     const secret = randomBase32Secret();
     await pool.query(
@@ -107,7 +149,7 @@ export async function startMfaSetupService(userId) {
 
 export async function enableMfaService(userId, code) {
     const user = await loadUser(userId);
-    await assertOwnerCanManage(user);
+    await assertCanManageOwnMfa(user);
     if (user.mfa_enabled) throw fail("Two-factor sign-in is already on.");
     if (!user.mfa_pending_secret || !user.mfa_pending_expires_at || new Date(user.mfa_pending_expires_at) < new Date()) {
         throw fail("Start setup again, then enter the code from your authenticator app.");
@@ -136,7 +178,7 @@ export async function enableMfaService(userId, code) {
 
 export async function disableMfaService(userId, { password, code }) {
     const user = await loadUser(userId);
-    await assertOwnerCanManage(user);
+    await assertCanManageOwnMfa(user);
     if (!user.mfa_enabled) throw fail("Two-factor sign-in is already off.");
     const row = await pool.query(`SELECT password FROM users WHERE id = $1`, [userId]);
     const ok = row.rows[0]?.password && (await bcrypt.compare(String(password || ""), row.rows[0].password));
@@ -144,12 +186,44 @@ export async function disableMfaService(userId, { password, code }) {
     if (!(await codeAccepted(user, code, user.mfa_secret))) {
         throw fail("That code is not valid.");
     }
+    await clearMfaFields(userId);
+    return { enabled: false };
+}
+
+/** Shop owner turns off a staff member's two-factor when they cannot sign in. */
+export async function resetStaffMfaService(actorId, targetId, { password, code }) {
+    const actor = await loadUser(actorId);
+    const target = await loadUser(targetId);
+    if (!actor || actor.deleted) throw fail("Not found.", 404);
+    if (!target || target.deleted || String(target.tenant_id) !== String(actor.tenant_id)) {
+        throw fail("Not found.", 404);
+    }
+    if (await isDemoTenantId(actor.tenant_id, pool)) {
+        throw fail("This action is disabled in the live demo.", 403, "DEMO_ACTION_BLOCKED");
+    }
+    if (!(await isSuperAdminUser(actor.id, actor.tenant_id))) {
+        throw fail("Only the shop owner can reset two-factor sign-in.", 403);
+    }
+    if (String(actor.id) === String(target.id)) {
+        throw fail("Turn off your own two-factor sign-in from your profile.");
+    }
+    if (await isSuperAdminUser(target.id, target.tenant_id)) {
+        throw fail("The shop owner's two-factor sign-in cannot be reset from here.");
+    }
+    if (!target.mfa_enabled) throw fail("Two-factor sign-in is already off.");
+
+    const row = await pool.query(`SELECT password FROM users WHERE id = $1`, [actor.id]);
+    const ok = row.rows[0]?.password && (await bcrypt.compare(String(password || ""), row.rows[0].password));
+    if (!ok) throw fail("Password is incorrect.", 403);
+    if (actor.mfa_enabled && !(await codeAccepted(actor, code, actor.mfa_secret))) {
+        throw fail("That code is not valid.");
+    }
+
+    await clearMfaFields(target.id);
     await pool.query(
-        `UPDATE users
-         SET mfa_enabled = false, mfa_secret = NULL, mfa_pending_secret = NULL,
-             mfa_pending_expires_at = NULL, mfa_recovery_hashes = '[]'::jsonb, updated_at = now()
-         WHERE id = $1`,
-        [userId]
+        `UPDATE user_sessions SET revoked_at = now()
+         WHERE user_id = $1 AND revoked_at IS NULL`,
+        [target.id]
     );
     return { enabled: false };
 }

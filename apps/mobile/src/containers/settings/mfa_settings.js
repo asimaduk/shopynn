@@ -201,7 +201,7 @@ const MfaSettings = ({ navigation }) => {
                         {!recoveryCodes && status && !canManage && !enabled ? (
                             <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                                 <AppText
-                                    label="Two-factor sign-in is available to the shop owner."
+                                    label="Two-factor sign-in is for shop team accounts that sign in with email and password."
                                     fontSize={14}
                                     color={colors.textSecondary}
                                 />

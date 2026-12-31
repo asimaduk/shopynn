@@ -9,7 +9,7 @@ const SELF = (reason) => ({ auth: true, reason });
 
 export const ROUTE_GUARD_ALLOWLIST = {
     "POST /users/login": PUBLIC("Sign-in."),
-    "POST /users/login/mfa": PUBLIC("Second step of sign-in when the shop owner turned on two-factor."),
+    "POST /users/login/mfa": PUBLIC("Second step of sign-in when the account turned on two-factor."),
     "POST /demo/enter": PUBLIC("One-click live demo; rate-limited; issues JWT for demo tenant only."),
     "POST /users/phone-login/send-otp": PUBLIC("Sign-in."),
     "POST /users/phone-login/verify": PUBLIC("Sign-in."),
@@ -56,8 +56,8 @@ export const ROUTE_GUARD_ALLOWLIST = {
     "POST /users/me/sign-out-everywhere": SELF("Revokes only the caller's own tokens."),
     "GET /users/me/sessions": SELF("Lists only the caller's own signed-in devices."),
     "GET /users/me/mfa": SELF("Own two-factor status."),
-    "POST /users/me/mfa/setup": SELF("Own two-factor setup. Controller allows only the shop owner."),
-    "POST /users/me/mfa/enable": SELF("Own two-factor enable. Controller allows only the shop owner."),
+    "POST /users/me/mfa/setup": SELF("Own two-factor setup for shop team accounts that sign in with email and password."),
+    "POST /users/me/mfa/enable": SELF("Own two-factor enable for shop team accounts that sign in with email and password."),
     "POST /users/me/mfa/disable": SELF("Own two-factor disable. Requires password and a current code."),
     "POST /users/me/sessions/revoke-others": SELF("Revokes only the caller's own sessions."),
     "DELETE /users/me/sessions/:id": SELF("Revokes only the caller's own session (scoped by user_id)."),
@@ -72,6 +72,7 @@ export const ROUTE_GUARD_ALLOWLIST = {
     "POST /users/me/delete": SELF("The signed-in person deletes their own account and personal details."),
     "POST /users/reset-password": SELF("Own password; requires the current password."),
     "POST /users/change-password": SELF("Own temporary password change."),
+    "POST /users/:id/mfa/reset": SELF("Shop owner resets a staff member's two-factor. Controller checks Super Admin, same shop, and the owner's password."),
     "PUT /users/:id": SELF("Self edits limited to name/phone; editing others checks users.update in the controller."),
     "GET /user-management/me/permissions": SELF("Own permissions."),
     "GET /user-management/me/roles": SELF("Own roles."),

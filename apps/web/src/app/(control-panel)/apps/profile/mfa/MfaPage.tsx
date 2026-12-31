@@ -49,7 +49,7 @@ export default function MfaPage() {
 					</Typography>
 				</div>
 				<Typography color="text.secondary" className="mb-4">
-					Optional for the shop owner. When it is on, sign-in asks for a code from an authenticator app after the
+					Optional for shop team accounts. When it is on, sign-in asks for a code from an authenticator app after the
 					password.
 				</Typography>
 
@@ -84,7 +84,7 @@ export default function MfaPage() {
 				) : null}
 
 				{!recoveryCodes && data && !data.available && !data.enabled ? (
-					<Alert severity="info">Two-factor sign-in is available to the shop owner.</Alert>
+					<Alert severity="info">Two-factor sign-in is for shop team accounts that sign in with email and password.</Alert>
 				) : null}
 
 				{!recoveryCodes && data?.available && !data.enabled && !setup ? (

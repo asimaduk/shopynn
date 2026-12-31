@@ -1,11 +1,17 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import { useState } from 'react';
 import { useParams } from 'next/navigation';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
 import Paper from '@mui/material/Paper';
+import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import Avatar from '@mui/material/Avatar';
 import Stack from '@mui/material/Stack';
@@ -15,7 +21,9 @@ import FuseSvgIcon from '@fuse/core/FuseSvgIcon';
 import FuseLoading from '@fuse/core/FuseLoading';
 import Link from '@fuse/core/Link';
 import PageBreadcrumb from 'src/components/PageBreadcrumb';
-import { useGetUserQuery, useResendUserCredentialsMutation, type SystemUser } from '../../../../apps/settings/users/UsersApi';
+import useUser from '@auth/useUser';
+import { useGetMyMfaQuery } from '../../../../apps/profile/ProfileApi';
+import { useGetUserQuery, useResendUserCredentialsMutation, useResetUserMfaMutation, type SystemUser } from '../../../../apps/settings/users/UsersApi';
 import toast from 'react-hot-toast';
 
 
@@ -27,6 +35,20 @@ function roleLabel(user: SystemUser) {
 
 function userHasCustomerRole(user: SystemUser | null | undefined): boolean {
 	return (user?.roles || []).some((r) => String(r?.name || '').trim().toLowerCase() === 'customer');
+}
+
+function roleNameIsSuperAdmin(name?: string | null) {
+	return String(name || '').trim().toLowerCase() === 'super admin';
+}
+
+function callerIsShopOwner(user: { role?: string[] | string | null; settings?: { roles?: { name?: string }[] } } | null | undefined) {
+	const fromRole = Array.isArray(user?.role) ? user.role : user?.role ? [user.role] : [];
+	const fromSettings = (user?.settings?.roles || []).map((r) => r.name);
+	return [...fromRole, ...fromSettings].some((name) => roleNameIsSuperAdmin(name));
+}
+
+function userIsSuperAdmin(user: SystemUser | null | undefined) {
+	return (user?.roles || []).some((r) => roleNameIsSuperAdmin(r?.name));
 }
 
 function formatWhen(iso?: string) {
@@ -149,7 +171,13 @@ export default function ViewUserPage() {
 	const { data: user, isLoading, isError } = useGetUserQuery(userId ?? '', {
 		skip: !userId
 	});
+	const { data: me } = useUser();
+	const { data: myMfa } = useGetMyMfaQuery();
 	const [resendCredentials, { isLoading: resending }] = useResendUserCredentialsMutation();
+	const [resetUserMfa, { isLoading: resettingMfa }] = useResetUserMfaMutation();
+	const [resetOpen, setResetOpen] = useState(false);
+	const [resetPassword, setResetPassword] = useState('');
+	const [resetCode, setResetCode] = useState('');
 
 	const handleResendCredentials = async () => {
 		if (!userId) return;
@@ -159,6 +187,35 @@ export default function ViewUserPage() {
 		} catch (err: unknown) {
 			const message =
 				(err as { data?: { message?: string } })?.data?.message || 'The welcome email could not be sent.';
+			toast.error(message);
+		}
+	};
+
+	const ownerMfaOn = Boolean(myMfa?.enabled);
+	const canResetMfa =
+		Boolean(user?.mfa_enabled) &&
+		Boolean(user) &&
+		!userIsDeleted(user as SystemUser) &&
+		!userHasCustomerRole(user) &&
+		!userIsSuperAdmin(user) &&
+		String(me?.id || '') !== String(user?.id || '') &&
+		callerIsShopOwner(me);
+
+	const handleResetMfa = async () => {
+		if (!userId) return;
+		try {
+			await resetUserMfa({
+				id: userId,
+				password: resetPassword,
+				code: ownerMfaOn ? resetCode.trim() : undefined
+			}).unwrap();
+			setResetOpen(false);
+			setResetPassword('');
+			setResetCode('');
+			toast.success('Two-factor sign-in is off for this staff account.');
+		} catch (err: unknown) {
+			const message =
+				(err as { data?: { message?: string } })?.data?.message || 'Two-factor sign-in could not be reset.';
 			toast.error(message);
 		}
 	};
@@ -364,6 +421,30 @@ export default function ViewUserPage() {
 								</div>
 							</SectionCard>
 
+							{user.mfa_enabled || canResetMfa ? (
+								<SectionCard title="Two-factor sign-in" icon="heroicons-outline:shield-check">
+									<Stack spacing={2}>
+										<Typography variant="body2" color="text.secondary">
+											{user.mfa_enabled
+												? 'This person signs in with an authenticator code after their password.'
+												: 'Two-factor sign-in is off for this account.'}
+										</Typography>
+										{canResetMfa ? (
+											<Box>
+												<Button
+													variant="outlined"
+													color="warning"
+													onClick={() => setResetOpen(true)}
+													sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}
+												>
+													Reset two-factor sign-in
+												</Button>
+											</Box>
+										) : null}
+									</Stack>
+								</SectionCard>
+							) : null}
+
 							<SectionCard title="Assignment" icon="heroicons-outline:building-office-2">
 								<div className="grid grid-cols-1 md:grid-cols-2 gap-3">
 									<ProfileField icon="heroicons-outline:shield-check" label="Role">
@@ -407,6 +488,49 @@ export default function ViewUserPage() {
 					</Paper>
 				</motion.div>
 			</Box>
+
+			<Dialog open={resetOpen} onClose={() => (!resettingMfa ? setResetOpen(false) : undefined)} fullWidth maxWidth="xs">
+				<DialogTitle>Reset two-factor sign-in</DialogTitle>
+				<DialogContent>
+					<Typography variant="body2" color="text.secondary" className="mb-4">
+						This turns off two-factor sign-in for {fullName} and signs them out of Shopynn. Confirm with your
+						password{ownerMfaOn ? ' and your authenticator or recovery code' : ''}.
+					</Typography>
+					<Stack spacing={2} sx={{ mt: 1 }}>
+						<TextField
+							label="Your password"
+							type="password"
+							value={resetPassword}
+							onChange={(e) => setResetPassword(e.target.value)}
+							autoComplete="current-password"
+							fullWidth
+						/>
+						{ownerMfaOn ? (
+							<TextField
+								label="Your authenticator or recovery code"
+								value={resetCode}
+								onChange={(e) => setResetCode(e.target.value)}
+								autoComplete="one-time-code"
+								fullWidth
+							/>
+						) : null}
+					</Stack>
+				</DialogContent>
+				<DialogActions sx={{ px: 3, pb: 2 }}>
+					<Button onClick={() => setResetOpen(false)} disabled={resettingMfa} sx={{ textTransform: 'none' }}>
+						Cancel
+					</Button>
+					<Button
+						variant="contained"
+						color="warning"
+						disabled={resettingMfa || !resetPassword || (ownerMfaOn && !resetCode.trim())}
+						onClick={() => void handleResetMfa()}
+						sx={{ textTransform: 'none', fontWeight: 600 }}
+					>
+						{resettingMfa ? 'Resetting…' : 'Reset'}
+					</Button>
+				</DialogActions>
+			</Dialog>
 		</div>
 	);
 }

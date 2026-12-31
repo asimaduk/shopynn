@@ -4,6 +4,7 @@ import {
     disableMfaService,
     enableMfaService,
     getMfaStatusService,
+    resetStaffMfaService,
     startMfaSetupService,
     verifyMfaLoginService,
 } from "../models/mfa.js";
@@ -48,6 +49,20 @@ export const disableMfa = async (req, res, next) => {
         });
         handleResponse(res, 200, "Two-factor sign-in is off.", data);
         await recordAudit(req, "MFA_DISABLE", "user", req.user.id);
+    } catch (error) {
+        if (error?.status) return sendError(res, error);
+        next(error);
+    }
+};
+
+export const resetStaffMfa = async (req, res, next) => {
+    try {
+        const data = await resetStaffMfaService(req.user.id, req.params.id, {
+            password: req.body?.password,
+            code: req.body?.code,
+        });
+        handleResponse(res, 200, "Two-factor sign-in is off for this staff account.", data);
+        await recordAudit(req, "MFA_RESET", "user", req.params.id);
     } catch (error) {
         if (error?.status) return sendError(res, error);
         next(error);
